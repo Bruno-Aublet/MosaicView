@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.10.5] - 2026-11-28 - Page resizing fixes, scrolling status bar text, and a split-view fix
+
+- Page resizing:
+  - A page that is already at the requested size is no longer listed among the pages with unusual dimensions, and is left as it is.
+  - A page whose size does not change is no longer re-saved, so a JPEG page no longer loses quality for nothing.
+  - Sizes are now shown in the most suitable unit (KB, MB, GB…) instead of always in MB.
+- Status bar: when the text on the left is too long for the panel, it now scrolls slowly back and forth so it can be read in full, and pauses while the mouse is over it.
+- Split view: when the application starts with the icon column of the second panel closed, the arrow that opens it now points the right way.
+
 ## [1.10.4] - 2026-11-18 - Safer archives, misnamed extensions fixed, new batches, Library improvements, and a few fixes
 
 - Safer archives:

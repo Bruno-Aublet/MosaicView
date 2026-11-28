@@ -9,7 +9,7 @@ Architecture :
   - modules/          : modules logique métier (state, entries, localization…)
 """
 
-__version__ = "1.10.4"
+__version__ = "1.10.5"
 
 import sys
 import os
@@ -733,6 +733,11 @@ class MainWindow(QMainWindow):
             if cfg.get_sidebar_collapsed_panel2():
                 self._panel2._sidebar_visible = False
                 self._panel2._left_panel.setVisible(False)
+                # La barre de menu du panneau 2 est construite avant cette
+                # restauration : son chevron montre encore la colonne ouverte.
+                update_chevron = getattr(self._panel2._menubar, "_update_sidebar_chevron", None)
+                if update_chevron:
+                    update_chevron()
 
             # Minimap panel2 : restaurer état depuis config
             if cfg.get_minimap_visible_panel2():
@@ -1513,7 +1518,6 @@ def main():
                 stream.flush()
         os._exit(exit_code)
     sys.exit(exit_code)
-
 
 if __name__ == "__main__":
     import multiprocessing

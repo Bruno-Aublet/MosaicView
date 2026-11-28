@@ -1,6 +1,6 @@
 ---
 name: status-bar
-description: Localiser ou modifier la barre de statut en bas de chaque panneau (texte répertoires/fichiers/sélection à gauche, indicateurs cliquables renumérotation/ZIP/doublons/marque-pages/pages « Supprimée » à droite, indicateur de mémoire en dernier). Utiliser dès qu'une tâche touche à StatusBar, status_bar_qt.py, _update_status_bar, memory_usage.py (mesure de la mémoire de MosaicView et de ses programmes annexes, maintien des programmes annexes entre deux mesures : HelperHold / hold_helper_programs / helper_programs_finished / forget_helper_programs, estimation d'un panneau, pages déjà lues par un chargement en cours : reading_started / reading_finished / pages_read / state.pages_being_read, seuils de couleur), MainWindow._sample_memory / _refresh_memory_indicators / _show_memory ou aux jauges de memory_gauge/ (tools/make_memory_gauges.py, sources icons/Memory_Gauge_00*.png).
+description: Localiser ou modifier la barre de statut en bas de chaque panneau (texte répertoires/fichiers/sélection à gauche, qui défile quand il ne tient pas : _ScrollingTextLabel, _SCROLL_SPEED_PX_S / _SCROLL_PAUSE_S, indicateurs cliquables renumérotation/ZIP/doublons/marque-pages/pages « Supprimée » à droite, indicateur de mémoire en dernier). Utiliser dès qu'une tâche touche à StatusBar, status_bar_qt.py, _update_status_bar, memory_usage.py (mesure de la mémoire de MosaicView et de ses programmes annexes, maintien des programmes annexes entre deux mesures : HelperHold / hold_helper_programs / helper_programs_finished / forget_helper_programs, estimation d'un panneau, pages déjà lues par un chargement en cours : reading_started / reading_finished / pages_read / state.pages_being_read, seuils de couleur), MainWindow._sample_memory / _refresh_memory_indicators / _show_memory ou aux jauges de memory_gauge/ (tools/make_memory_gauges.py, sources icons/Memory_Gauge_00*.png).
 ---
 
 # Barre de statut — MosaicView
@@ -21,8 +21,9 @@ Hauteur fixe 22px (`setFixedHeight(22)`).
 
 La barre est un unique `QHBoxLayout` avec, dans l'ordre :
 
-1. **Partie gauche — le label texte** (`self._label`, stretch=1, occupe tout
-   l'espace disponible et se fait tronquer en premier si la fenêtre rétrécit) :
+1. **Partie gauche — le texte défilant** (`self._label`, un
+   `_ScrollingTextLabel`, stretch=1, occupe tout l'espace disponible et cède
+   sa place en premier si la fenêtre rétrécit ; détails plus bas) :
    affiche `dirs répertoire(s)  files fichier(s) (total_size)  selected
    sélectionné(s) (selected_size)` — clé `labels.status_bar`
    (dans `StatusBar.refresh`). Calculé
@@ -36,6 +37,29 @@ La barre est un unique `QHBoxLayout` avec, dans l'ordre :
      via `modules/qt/utils.py::format_file_size()` (unités traduites `units.*`,
      séparateur décimal de la langue ; la barre est recalculée au changement de
      langue, `MosaicView._on_language_change`).
+
+   **Défilement** — `_ScrollingTextLabel(QWidget)` (`status_bar_qt.py`)
+   dessine lui-même son texte (`paintEvent`, `QPainter.drawText` : texte
+   brut, jamais interprété comme du HTML). Quand le texte est plus large que
+   le widget (`_overflow()`), un `QTimer` (`_SCROLL_TICK_MS`) le fait défiler
+   en continu vers la fin puis vers le début, à `_SCROLL_SPEED_PX_S` pixels
+   par seconde (déplacement calculé sur le temps écoulé, `time.monotonic()`,
+   pas sur le nombre de tours), avec une pause de `_SCROLL_PAUSE_S` à chaque
+   bout. `_update_scrolling()` démarre ou arrête le timer : appelée par
+   `setText`, `resizeEvent`, `showEvent`, `leaveEvent` et le changement de
+   police (`changeEvent`, `QEvent.FontChange`). Un texte qui change pendant
+   le défilement garde sa position (ramenée dans les limites du nouveau
+   texte) : une sélection qui évolue ne le renvoie pas au début. Timer arrêté
+   quand le texte tient, au survol de la souris (`enterEvent`, reprise à
+   `leaveEvent`) et quand le widget est caché (`hideEvent`) ; un tour ne fait
+   rien tant que la fenêtre est réduite. Interface utilisée par `refresh()` :
+   `setText`, `setFont`, `set_text_color` (couleur du thème ; pas de
+   `setStyleSheet`, sans effet sur un texte dessiné à la main). Tests :
+   `tests/test_status_bar_scrolling.py` (méthodes extraites par AST, horloge
+   et widget simulés : immobile quand le texte tient, aller-retour à la
+   vitesse prévue avec la pause à chaque bout, position gardée quand le
+   texte change, arrêt au survol, caché ou fenêtre réduite) ; un changement
+   de ces méthodes ou de leurs constantes s'y vérifie.
 
 2. **Partie droite — 5 indicateurs cliquables** : renumérotation → ZIP →
    doublons → marque-pages → pages « Supprimée », dans cet ordre visuel de gauche à droite. Les
@@ -393,11 +417,11 @@ ZIP par défaut).
 
 ## Pièges
 
-- **Largeur minimale du label de gauche.** `self._label` a
+- **Largeur minimale du texte de gauche.** `_ScrollingTextLabel` pose
   `setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)` et
-  `setMinimumWidth(0)` **ensemble** — l'un sans l'autre ne suffit pas, Qt
-  utilise quand même le `sizeHint` basé sur le texte complet dans le calcul du
-  minimum du layout sinon, ce qui empêcherait tout le panneau (donc la colonne
+  `setMinimumWidth(0)` **ensemble** — l'un sans l'autre ne suffit pas : son
+  `sizeHint` (largeur du texte complet) entrerait sinon dans le calcul du
+  minimum du layout, ce qui empêcherait tout le panneau (donc la colonne
   d'icônes à côté) de rétrécir en dessous de la largeur du texte de statut. Ne
   pas retirer l'un des deux réglages en le croyant redondant.
 - **Réglages par panneau, pas globaux.** `set_zip_level_getter()` doit

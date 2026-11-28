@@ -7,10 +7,11 @@ contrairement à QMainWindow.setStatusBar() qui s'étend sur toute la largeur.
 """
 
 import os
+import time
 
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QSizePolicy
-from PySide6.QtCore import Qt, QEvent, QUrl
-from PySide6.QtGui import QPixmap, QImage, qGray, qAlpha
+from PySide6.QtCore import Qt, QEvent, QUrl, QTimer, QRectF, QSize
+from PySide6.QtGui import QPixmap, QImage, qGray, qAlpha, QPainter, QColor
 
 from modules.qt.localization import _
 from modules.qt.utils import format_file_size
@@ -221,6 +222,150 @@ class _ClickableLabel(QLabel):
         super().mousePressEvent(event)
 
 
+# Défilement du texte de gauche quand il ne tient pas dans la barre : vitesse
+# en pixels par seconde, pause à chaque bout, intervalle entre deux images.
+_SCROLL_SPEED_PX_S = 35
+_SCROLL_PAUSE_S = 1.5
+_SCROLL_TICK_MS = 30
+
+
+class _ScrollingTextLabel(QWidget):
+    """Texte d'une ligne, dessiné en texte brut (jamais interprété comme du
+    HTML). Quand il est plus large que le widget, il défile en permanence de
+    droite à gauche puis de gauche à droite, avec une pause à chaque bout, pour
+    pouvoir être lu en entier ; défilement suspendu tant que la souris est
+    dessus, et arrêté quand le texte tient ou que le widget est caché ou sa
+    fenêtre réduite."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._text = ""
+        self._color = QColor("#000000")
+        self._offset = 0.0
+        self._direction = 1          # 1 : vers la fin du texte ; -1 : vers le début
+        self._pause_until = 0.0
+        self._last_tick = None
+        self._hovered = False
+        self._timer = QTimer(self)
+        self._timer.setInterval(_SCROLL_TICK_MS)
+        self._timer.setTimerType(Qt.PreciseTimer)
+        self._timer.timeout.connect(self._tick)
+        # Sans ces deux réglages ensemble, la largeur du texte complet
+        # deviendrait la largeur minimale du panneau entier (colonne d'icônes
+        # comprise), qui ne pourrait plus rétrécir.
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+
+    def text(self):
+        return self._text
+
+    def setText(self, text):
+        if text == self._text:
+            return
+        self._text = text
+        self.updateGeometry()
+        self._update_scrolling()
+        self.update()
+
+    def set_text_color(self, color):
+        self._color = QColor(color)
+        self.update()
+
+    def sizeHint(self):
+        fm = self.fontMetrics()
+        return QSize(fm.horizontalAdvance(self._text), fm.height())
+
+    def _overflow(self):
+        """Nombre de pixels du texte qui dépassent la largeur visible."""
+        return max(0, self.fontMetrics().horizontalAdvance(self._text)
+                   - self.contentsRect().width())
+
+    def _update_scrolling(self):
+        """Démarre ou arrête le défilement selon la place, et garde la
+        position dans les limites du texte actuel (un texte qui change pendant
+        le défilement, nouvelle sélection par exemple, ne repart pas au
+        début)."""
+        overflow = self._overflow()
+        if overflow <= 0 or not self.isVisible():
+            self._timer.stop()
+            self._last_tick = None
+            if overflow <= 0:
+                self._offset = 0.0
+                self._direction = 1
+            return
+        self._offset = min(self._offset, float(overflow))
+        if not self._timer.isActive() and not self._hovered:
+            if self._offset == 0.0:
+                self._pause_until = time.monotonic() + _SCROLL_PAUSE_S
+            self._last_tick = None
+            self._timer.start()
+
+    def _tick(self):
+        now = time.monotonic()
+        last, self._last_tick = self._last_tick, now
+        window = self.window()
+        if window is not None and window.isMinimized():
+            return
+        if last is None or now < self._pause_until:
+            return
+        overflow = self._overflow()
+        if overflow <= 0:
+            self._update_scrolling()
+            return
+        self._offset += self._direction * _SCROLL_SPEED_PX_S * (now - last)
+        if self._offset >= overflow:
+            self._offset, self._direction = float(overflow), -1
+            self._pause_until = now + _SCROLL_PAUSE_S
+        elif self._offset <= 0:
+            self._offset, self._direction = 0.0, 1
+            self._pause_until = now + _SCROLL_PAUSE_S
+        self.update()
+
+    def paintEvent(self, event):
+        if not self._text:
+            return
+        painter = QPainter(self)
+        rect = self.contentsRect()
+        painter.setClipRect(rect)
+        painter.setPen(self._color)
+        painter.setFont(self.font())
+        width = self.fontMetrics().horizontalAdvance(self._text)
+        painter.drawText(QRectF(rect.left() - self._offset, rect.top(), width + 1, rect.height()),
+                         Qt.AlignLeft | Qt.AlignVCenter, self._text)
+        painter.end()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._update_scrolling()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.FontChange:
+            self.updateGeometry()
+            self._update_scrolling()
+            self.update()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._update_scrolling()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self._timer.stop()
+        self._last_tick = None
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self._hovered = True
+        self._timer.stop()
+        self._last_tick = None
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self._hovered = False
+        self._update_scrolling()
+
+
 class StatusBar(QWidget):
     """Barre de statut à placer en bas du panneau central."""
 
@@ -236,19 +381,9 @@ class StatusBar(QWidget):
         layout.setContentsMargins(10, 0, 10, 0)
         layout.setSpacing(10)
 
-        self._label = QLabel("")
-        self._label.setTextFormat(Qt.PlainText)
-        self._label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        # Sans ceci, un QLabel réclame comme largeur minimale celle de son
-        # texte complet (setMinimumWidth(0) seul ne suffit pas : la sizePolicy
-        # par défaut fait que Qt utilise quand même le sizeHint basé sur le
-        # texte dans le calcul du minimum du layout), empêchant tout le
-        # panneau (donc la colonne d'icônes à côté) de rétrécir en dessous de
-        # cette largeur — alors que ce label a justement le stretch du layout
-        # pour absorber l'espace disponible et peut légitimement être
-        # compressé/tronqué quand la place manque.
-        self._label.setMinimumWidth(0)
-        self._label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        # Stretch du layout : absorbe l'espace disponible ; quand il en manque,
+        # le texte défile pour rester lisible en entier.
+        self._label = _ScrollingTextLabel()
         layout.addWidget(self._label, 1)
 
         self._renumber_indicator = _ClickableLabel()
@@ -373,7 +508,7 @@ class StatusBar(QWidget):
         self._zip_indicator.setFont(font9)
 
         theme = get_current_theme()
-        self._label.setStyleSheet(f"color: {theme.get('text', '#000000')};")
+        self._label.set_text_color(theme.get('text', '#000000'))
         self._renumber_indicator.setStyleSheet(f"color: {theme.get('text', '#000000')};")
         self._zip_indicator.setStyleSheet(f"color: {theme.get('text', '#000000')};")
 

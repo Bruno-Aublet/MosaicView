@@ -10,6 +10,7 @@ Vérifié sur les pages produites, relues :
   valeur de chaque page ;
 - fenêtre des dimensions aberrantes : une réponse par page, même pour des
   pages de même nom, question sur la seule dimension aberrante et saisie ;
+  dimension aberrante déjà à la taille demandée : ni question ni réencodage ;
 - GIF animé : toutes ses images redimensionnées ;
 - pages 1 bit et à palette : mode gardé, traits fins conservés en réduction ;
 - page sans données ou illisible : signalée, les autres traitées ;
@@ -19,7 +20,8 @@ Vérifié sur les pages produites, relues :
   changement de taille n'est pas déformée ;
 - fenêtre ouverte : elle suit les pages sélectionnées quand elles changent,
   sortent du document ou y reviennent par Annuler (_refresh_from_pages,
-  _current_selection, AppState.add_document_listener).
+  _current_selection, AppState.add_document_listener) ; poids écrits avec
+  l'unité la plus adaptée (_size_text).
 
 resize_dialog_qt.py importe PySide6 : le worker est extrait par AST
 (tests/ast_loader.load_methods), ses signaux sont remplacés.
@@ -124,6 +126,17 @@ def test_outlier_left_untouched_on_request():
     worker._run()
     assert odd["bytes"] is before and odd not in worker.resized
     assert opened(normal).size == (800, 1200)
+
+
+def test_page_already_at_the_requested_size_is_not_reencoded():
+    done = page("p01.jpg", (100, 150), fmt="JPEG")
+    other = page("p02.jpg", (200, 300), fmt="JPEG")
+    before = done["bytes"]
+    worker = Worker([done, other], target_width=100, custom=True)
+    worker._run()
+    assert done["bytes"] is before and done not in worker.resized
+    assert opened(other).size == (100, 150) and worker.resized == [other]
+    assert worker.failures == []
 
 
 def test_outlier_answer_is_not_shared_with_a_normal_page_of_the_same_name():
@@ -350,6 +363,9 @@ def test_no_dimension_gives_no_reference():
 
 pages_to_ask = ast_loader.load("resize_dialog_qt.py", {"_outlier_pages_to_ask"},
                                page_size=page_size)["_outlier_pages_to_ask"]
+outlier_helpers = ast_loader.load(
+    "resize_dialog_qt.py", {"_outlier_dims_at_target", "_merged_outlier_choices"},
+    page_size=page_size, entry_key=entry_key)
 
 
 def asked(entries, target_width, target_height):
@@ -375,6 +391,52 @@ def test_pages_without_readable_dimensions_are_not_asked_about():
     broken = page("p02.png", (300, 1500))
     broken["bytes"] = b"pas une image"
     assert asked([empty, broken], 500, None) == []
+
+
+def test_aberrant_dimension_already_at_target_is_not_asked_about_and_kept():
+    # Page redimensionnée seule auparavant : aberrante face aux autres, mais
+    # déjà à la taille demandée. Aucune question, et aucun réencodage.
+    done, narrow = page("p01.png", (500, 1500)), page("p02.png", (300, 1500))
+    width_outliers = {300, 500}
+    assert [p["entry"] for p in pages_to_ask([done, narrow], width_outliers, set(), 500, None)] \
+        == [narrow]
+    at_target = outlier_helpers["_outlier_dims_at_target"](
+        [done, narrow], width_outliers, set(), 500, None)
+    assert at_target == {entry_key(done): {"width_mult": 0}}
+    before = done["bytes"]
+    worker = Worker([done], target_width=500, custom=True, multi_page=True,
+                    width_mapping={1000: 1}, outlier_choices=at_target)
+    worker._run()
+    assert done["bytes"] is before and done not in worker.resized
+
+
+def test_only_the_dimension_already_at_target_is_kept():
+    # Largeur déjà à la cible, hauteur aberrante : seule la hauteur est demandée
+    both = page("p01.png", (500, 4500))
+    assert [(p["has_width_outlier"], p["has_height_outlier"])
+            for p in pages_to_ask([both], {500}, {4500}, 500, 800)] == [(False, True)]
+    at_target = outlier_helpers["_outlier_dims_at_target"]([both], {500}, {4500}, 500, 800)
+    assert at_target == {entry_key(both): {"width_mult": 0}}
+    # La réponse de la fenêtre (None pour la largeur, non demandée) ne l'efface pas
+    merged = outlier_helpers["_merged_outlier_choices"](
+        at_target, {entry_key(both): {"width_mult": None, "height_mult": 1}})
+    assert merged == {entry_key(both): {"width_mult": 0, "height_mult": 1}}
+
+
+def test_validation_keeps_a_page_already_at_target_without_asking():
+    STARTED.clear()
+    done = page("p01.png", (100, 150))
+    others = [page(f"p0{i}.png", (1000, 1500)) for i in range(2, 5)]
+    dlg = in_document(Dialog(), [done] + others)
+    dlg._same_dim, dlg._cur_w, dlg._cur_h = False, 0, 0
+    dlg._width_edit = types.SimpleNamespace(text=lambda: "100")
+    dlg._height_edit = types.SimpleNamespace(text=lambda: "")
+    dlg._free_ratio_cb = types.SimpleNamespace(isChecked=lambda: False)
+    dlg._multi_page_cb = types.SimpleNamespace(isChecked=lambda: True)
+    dlg.close = lambda: None
+    dlg._on_ok()                                          # OutlierDialog=None : pas de question
+    assert len(STARTED) == 1
+    assert STARTED[0][15] == {entry_key(done): {"width_mult": 0}}
 
 
 class _FakeQt:
@@ -435,20 +497,25 @@ Dialog = ast_loader.load_methods(
     entry_key=entry_key, _=tr, _state_module=types.SimpleNamespace(state=None), MsgDialog=None, OutlierDialog=None,
     _start_resize_worker=lambda *args, **options: STARTED.append(args),
     _outlier_pages_to_ask=pages_to_ask, cluster_and_find_reference=cluster_and_find_reference, page_size=page_size,
+    _outlier_dims_at_target=outlier_helpers["_outlier_dims_at_target"],
+    _merged_outlier_choices=outlier_helpers["_merged_outlier_choices"],
     _pages_changed_since=helpers["_pages_changed_since"],
     _selection_summary=helpers["_selection_summary"],
-    _mb_text=ast_loader.load("resize_dialog_qt.py", {"_mb_text"},
-                             decimal_text=ast_loader.load("utils.py", {"decimal_text"})["decimal_text"],
-                             decimal_separator=lambda: ".")["_mb_text"])
+    _size_text=ast_loader.load("resize_dialog_qt.py", {"_size_text"},
+                               format_file_size=lambda size: f"{size} B")["_size_text"])
 
 STARTED = []
 
 
-def test_sizes_use_the_decimal_separator_of_the_language():
-    mb_text = ast_loader.load("resize_dialog_qt.py", {"_mb_text"},
-                              decimal_text=ast_loader.load("utils.py", {"decimal_text"})["decimal_text"],
-                              decimal_separator=lambda: ",")["_mb_text"]
-    assert mb_text(12.5) == "12,50"
+def test_sizes_are_written_with_the_most_suitable_unit():
+    # Poids gardés en Mo par la fenêtre, écrits par format_file_size (unité
+    # adaptée, séparateur de la langue) : une estimation sous 1 Mo s'écrit en Ko.
+    written = []
+    size_text = ast_loader.load("resize_dialog_qt.py", {"_size_text"},
+                                format_file_size=written.append)["_size_text"]
+    size_text(12.5)
+    size_text(0.68)
+    assert written == [13107200, 713032]
 
 
 def in_document(dlg, entries):

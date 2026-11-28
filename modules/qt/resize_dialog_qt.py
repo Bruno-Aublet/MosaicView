@@ -36,13 +36,14 @@ from modules.qt.image_ops import has_several_frames, resize_keeping_mode, transf
 from modules.qt.mosaic_canvas import build_qimage_for_entry
 from modules.qt.dialogs_qt import MsgDialog
 from modules.qt.undo_redo import entry_key
-from modules.qt.utils import decimal_separator, decimal_text
+from modules.qt.utils import format_file_size
 
 
-def _mb_text(size_mb):
-    """Taille en Mo à deux décimales, avec le séparateur décimal de la langue
-    (l'unité est dans le texte traduit : dialogs.reduce_size.*_size)."""
-    return decimal_text(size_mb, 2, decimal_separator())
+def _size_text(size_mb):
+    """Poids donné en Mo, écrit avec l'unité la plus adaptée et le séparateur
+    décimal de la langue (format_file_size ; le texte traduit
+    dialogs.reduce_size.*_size ne contient pas d'unité)."""
+    return format_file_size(round(size_mb * 1024 * 1024))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -419,7 +420,9 @@ def _outlier_pages_to_ask(entries, width_outliers, height_outliers, target_width
     """Pages à présenter dans OutlierDialog : celles dont une dimension est à la
     fois aberrante et saisie. Une dimension non saisie suit les proportions ou
     garde sa valeur, et une dimension normale reçoit son multiplicateur
-    automatique : il n'y a rien à demander pour elles."""
+    automatique : il n'y a rien à demander pour elles. Une dimension aberrante
+    qui vaut déjà la cible (page redimensionnée seule auparavant) n'est pas
+    demandée non plus : elle est gardée telle quelle (_outlier_dims_at_target)."""
     pages = []
     for entry in entries:
         if not entry.get("bytes"):
@@ -429,13 +432,51 @@ def _outlier_pages_to_ask(entries, width_outliers, height_outliers, target_width
         except Exception:
             pass  # repli : page aux dimensions illisibles, signalée ensuite par le worker
         else:
-            has_width = bool(target_width) and page_w in width_outliers
-            has_height = bool(target_height) and page_h in height_outliers
+            has_width = (bool(target_width) and page_w in width_outliers
+                         and page_w != target_width)
+            has_height = (bool(target_height) and page_h in height_outliers
+                          and page_h != target_height)
             if has_width or has_height:
                 pages.append({"entry": entry,
                               "has_width_outlier": has_width,
                               "has_height_outlier": has_height})
     return pages
+
+
+def _outlier_dims_at_target(entries, width_outliers, height_outliers, target_width, target_height):
+    """Choix « ne pas redimensionner » (0, comme dans OutlierDialog) pour chaque
+    dimension aberrante qui vaut déjà la cible : sans lui, le worker lui
+    donnerait le multiplicateur 1, et la page serait réencodée à sa propre
+    taille (perte de qualité d'un JPEG). {entry_key: {"width_mult": 0, …}}."""
+    choices = {}
+    for entry in entries:
+        if not entry.get("bytes"):
+            continue
+        try:
+            page_w, page_h = page_size(entry["bytes"])
+        except Exception:
+            pass  # repli : page aux dimensions illisibles, signalée ensuite par le worker
+        else:
+            choice = {}
+            if target_width and page_w in width_outliers and page_w == target_width:
+                choice["width_mult"] = 0
+            if target_height and page_h in height_outliers and page_h == target_height:
+                choice["height_mult"] = 0
+            if choice:
+                choices[entry_key(entry)] = choice
+    return choices
+
+
+def _merged_outlier_choices(at_target, answers):
+    """Réponses d'OutlierDialog complétées par les dimensions déjà à la cible ;
+    une dimension non demandée vaut None dans les réponses et ne remplace rien."""
+    merged = {key: dict(choice) for key, choice in at_target.items()}
+    for key, choice in answers.items():
+        target = merged.setdefault(key, {})
+        for dim, mult in choice.items():
+            if mult is not None:
+                target[dim] = mult
+    return merged
 
 
 def _page_current_size(entry):
@@ -931,7 +972,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
                 return
             est = self._total_size_mb * (w / self._cur_w) * (h / self._cur_h)
             self._custom_estimated_lbl.setText(
-                _("dialogs.reduce_size.estimated_size", size=_mb_text(est))
+                _("dialogs.reduce_size.estimated_size", size=_size_text(est))
             )
             return
         try:
@@ -946,7 +987,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
         scale = new_w / self._cur_w
         est = self._total_size_mb * (scale ** 2)
         self._custom_estimated_lbl.setText(
-            _("dialogs.reduce_size.estimated_size", size=_mb_text(est))
+            _("dialogs.reduce_size.estimated_size", size=_size_text(est))
         )
 
     def _update_custom_estimate_from_height(self, new_h):
@@ -955,7 +996,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
         scale = new_h / self._cur_h
         est = self._total_size_mb * (scale ** 2)
         self._custom_estimated_lbl.setText(
-            _("dialogs.reduce_size.estimated_size", size=_mb_text(est))
+            _("dialogs.reduce_size.estimated_size", size=_size_text(est))
         )
 
     def _on_pct_selected(self, rb):
@@ -967,7 +1008,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
                 self._width_edit.setText(str(self._cur_w))
                 self._height_edit.setText(str(self._cur_h))
                 self._custom_estimated_lbl.setText(
-                    _("dialogs.reduce_size.estimated_size", size=_mb_text(self._total_size_mb))
+                    _("dialogs.reduce_size.estimated_size", size=_size_text(self._total_size_mb))
                 )
                 self._updating = False
             else:
@@ -985,7 +1026,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
                 scale = (100 - pct_value) / 100
                 est = self._total_size_mb * (scale ** 2)
                 self._custom_estimated_lbl.setText(
-                    _("dialogs.reduce_size.estimated_size", size=_mb_text(est))
+                    _("dialogs.reduce_size.estimated_size", size=_size_text(est))
                 )
         elif pct_type == "enlarge":
             # Vider les champs customs
@@ -997,7 +1038,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
                 scale = (100 + pct_value) / 100
                 est = self._total_size_mb * (scale ** 2)
                 self._custom_estimated_lbl.setText(
-                    _("dialogs.reduce_size.estimated_size", size=_mb_text(est))
+                    _("dialogs.reduce_size.estimated_size", size=_size_text(est))
                 )
 
     def _on_free_ratio_toggled(self, checked):
@@ -1086,7 +1127,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
         self._title_lbl.setStyleSheet(f"color: {theme['text']};")
 
         # Infos
-        size_text = _("dialogs.reduce_size.current_size", size=_mb_text(self._total_size_mb))
+        size_text = _("dialogs.reduce_size.current_size", size=_size_text(self._total_size_mb))
         if self._same_dim:
             dim_text  = _("dialogs.reduce_size.current_dimensions",
                           width=self._cur_w, height=self._cur_h)
@@ -1159,7 +1200,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
         for rb in self._reduc_rbs:
             key = rb.property("pct_key")
             est = rb.property("pct_est")
-            est_text = _("dialogs.reduce_size.estimated_size", size=_mb_text(est))
+            est_text = _("dialogs.reduce_size.estimated_size", size=_size_text(est))
             rb.setText(f"{_('dialogs.reduce_size.' + key)} ({est_text})")
             rb.setFont(font_small)
 
@@ -1167,7 +1208,7 @@ class ResizeDialog(AppWindowMixin, QDialog):
         for rb in self._enlarg_rbs:
             key = rb.property("pct_key")
             est = rb.property("pct_est")
-            est_text = _("dialogs.reduce_size.estimated_size", size=_mb_text(est))
+            est_text = _("dialogs.reduce_size.estimated_size", size=_size_text(est))
             rb.setText(f"{_('dialogs.reduce_size.' + key)} ({est_text})")
             rb.setFont(font_small)
 
@@ -1300,8 +1341,11 @@ class ResizeDialog(AppWindowMixin, QDialog):
 
         # ── Dialogue outliers si nécessaire ───────────────────────────────────
         outlier_pages = []
+        at_target = {}
         if use_custom_dim and multi_page and (width_outliers or height_outliers):
             outlier_pages = _outlier_pages_to_ask(
+                selected_entries, width_outliers, height_outliers, target_width, target_height)
+            at_target = _outlier_dims_at_target(
                 selected_entries, width_outliers, height_outliers, target_width, target_height)
 
         def _finish_resize(outlier_choices):
@@ -1357,11 +1401,11 @@ class ResizeDialog(AppWindowMixin, QDialog):
             def _on_outlier(result):
                 if result is None:
                     return   # annulé → on reste dans ResizeDialog
-                _finish_resize(result)
+                _finish_resize(_merged_outlier_choices(at_target, result))
 
             odlg.ask_async(_on_outlier)
         else:
-            _finish_resize({})
+            _finish_resize(at_target)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1495,6 +1539,11 @@ class _ResizeWorker(QThread):
                 else:
                     new_w = int(img.width  * scale_factor)
                     new_h = int(img.height * scale_factor)
+
+                # Page déjà à la taille demandée : laissée telle quelle, sans
+                # réencodage (un JPEG perdrait de la qualité pour rien).
+                if (new_w, new_h) == img.size:
+                    img.close(); continue
 
                 img_resized = resize_keeping_mode(img, (new_w, new_h))
 
