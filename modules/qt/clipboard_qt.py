@@ -86,6 +86,23 @@ def copy_archive_to_clipboard(parent):
 # Copie / Coupe vers le presse-papiers système
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Pages de la dernière copie faite par MosaicView, par fichier écrit pour le
+# presse-papiers : {chemin normalisé: jeton de la page (undo_redo.entry_key)}.
+# Lu au collage pour placer une copie à côté de sa source (paste_placement).
+# Un fichier venu d'ailleurs (Explorateur, autre instance) n'y est pas.
+_copied_pages = {}
+
+
+def _clipboard_path_key(path):
+    return os.path.normcase(os.path.normpath(path))
+
+
+def copied_page_token(path):
+    """Jeton de la page dont `path` est la copie écrite pour le presse-papiers
+    par la dernière copie de MosaicView, None pour tout autre fichier."""
+    return _copied_pages.get(_clipboard_path_key(path))
+
+
 def copy_to_system_clipboard(get_temp_dir_func, parent=None):
     """Copie les fichiers sélectionnés vers le presse-papiers Windows (CF_HDROP).
 
@@ -151,6 +168,7 @@ def _copy_entries_to_system_clipboard(entries: list, get_temp_dir_func, parent=N
         )
         os.makedirs(temp_dir, exist_ok=True)
         file_list = []
+        page_tokens = []  # jeton de la page de chaque fichier de file_list
         skipped = 0
         unreadable = []   # [(nom, raison () -> str)] des pages impossibles à relire
 
@@ -179,6 +197,8 @@ def _copy_entries_to_system_clipboard(entries: list, get_temp_dir_func, parent=N
                     unreadable.append((entry.get("orig_name", "?"), reason))
                     continue
             file_list.append(temp_path)
+            from modules.qt.undo_redo import entry_key
+            page_tokens.append(entry_key(entry))
 
         if unreadable:
             import shutil
@@ -203,6 +223,10 @@ def _copy_entries_to_system_clipboard(entries: list, get_temp_dir_func, parent=N
             win32clipboard.SetClipboardData(win32con.CF_HDROP, data)
         finally:
             win32clipboard.CloseClipboard()
+
+        _copied_pages.clear()
+        _copied_pages.update(
+            (_clipboard_path_key(path), token) for path, token in zip(file_list, page_tokens))
 
         if skipped > 0:
             _warn_unsafe_paths_skipped(parent, skipped)

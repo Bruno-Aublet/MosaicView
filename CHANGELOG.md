@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.6] - 2026-11-29 - Smarter pasting and faster large comics
+
+- Copy and paste: a page copied from the comic and pasted into it now goes right after the original page (after its earlier copies, in the same folder), instead of at the end. A page coming from elsewhere (Explorer, the other panel), or whose original was cut or deleted, still goes at the end. New automatic tests check it.
+- The mosaic is now redrawn faster after each change in comics of several thousand pages.
+- The internal developer documentation is shorter and easier to follow.
+
 ## [1.10.5] - 2026-11-28 - Page resizing fixes, scrolling status bar text, and a split-view fix
 
 - Page resizing:

@@ -3,7 +3,7 @@ CBZ/EPUB, CBT, CB7, CBR, ComicInfo.xml et PDF passés par les vrais lecteurs
 de MosaicView.
 
 Lancement, depuis la racine du projet :
-    python fuzz/fuzz_files.py [--secondes N] [--graine G] [--cibles images,zip,tar,7z,rar,xml,pdf]
+    python fuzz/fuzz_files.py [--secondes N] [--graine G] [--cibles images,zip,tar,7z,rar,xml,pdf,chaine]
 
 Sans --graine, la graine est tirée au hasard : chaque lancement essaie des
 fichiers différents. Elle est affichée au départ ; --graine la rejoue (même

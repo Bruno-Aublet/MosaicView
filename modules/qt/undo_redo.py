@@ -31,6 +31,13 @@ def entry_key(entry):
     return key[0]
 
 
+def has_entry_key(entry, token):
+    """True si `entry` porte le jeton `token` (entry_key), sans lui en donner
+    un : une copie de l'entrée (id différent) ne le porte pas."""
+    key = entry.get("_undo_key")
+    return key is not None and key[0] == token and key[1] == id(entry)
+
+
 def adopt_entry_key(entry, token):
     """Donne à `entry` (recréée depuis une snapshot) le jeton `token` de
     l'entrée qu'elle remplace, pour que les snapshots suivantes la reconnaissent."""

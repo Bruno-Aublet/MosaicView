@@ -1396,6 +1396,15 @@ class MosaicCanvas(QGraphicsView):
         st.real_to_visual = {}
         st.visual_to_real = {}
 
+        # Position de chaque page dans images_data, par identité de l'objet
+        # (deux pages peuvent porter le même nom) : un parcours de la liste
+        # pour chaque vignette coûterait n² comparaisons (1 s pour 5000 pages).
+        # setdefault garde la première position, comme une recherche du début.
+        # Les id() restent valables : images_data garde les objets en vie.
+        real_idx_of = {}
+        for i, e in enumerate(st.images_data):
+            real_idx_of.setdefault(id(e), i)
+
         for visual_idx, entry in enumerate(visible):
             col = visual_idx % cols
             row = visual_idx // cols
@@ -1411,10 +1420,7 @@ class MosaicCanvas(QGraphicsView):
                 st.visual_to_real[visual_idx] = None   # pas de real_idx
             else:
                 # Image normale — retrouve son real_idx dans images_data
-                real_idx = next(
-                    (i for i, e in enumerate(st.images_data) if e is entry),
-                    None
-                )
+                real_idx = real_idx_of.get(id(entry))
                 if real_idx is None:
                     continue
                 item = ThumbnailItem(entry, real_idx, visual_idx, self._scene,

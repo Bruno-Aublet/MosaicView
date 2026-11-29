@@ -1165,7 +1165,8 @@ def test_merge_result_during_an_operation_dropped_if_the_document_changes(merge)
 class FakeImageWorker:
     created = []
 
-    def __init__(self, files, already_open, image_exts, existing_names=None):
+    def __init__(self, files, already_open, image_exts, existing_names=None,
+                 source_folders=None):
         self._files = list(files)
         self.progress, self.finished, self.cancelled = Signal(), Signal(), Signal()
         self._cancelled = threading.Event()

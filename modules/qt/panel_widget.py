@@ -116,8 +116,12 @@ class _ImageLoadWorker(QThread):
     cancelled = Signal()
 
     def __init__(self, files_to_add: list, already_open: bool, image_exts: tuple,
-                 existing_names: set = None):
+                 existing_names: set = None, source_folders: dict = None):
         super().__init__()
+        # Collage : fichier copié d'une page du document → dossier de cette
+        # page dans l'archive (« A/ »), donné au nom de la copie pour qu'elle
+        # soit placée dans le même dossier que sa source (PanelWidget._pasted_page_sources)
+        self._source_folders = source_folders or {}
         self._files      = files_to_add
         self._already_open = already_open
         self._image_exts = image_exts
@@ -135,6 +139,17 @@ class _ImageLoadWorker(QThread):
         # Pages déjà lues, comptées par l'indicateur de mémoire du panneau
         # pendant le chargement (memory_usage.reading_started)
         self.pages_read = []
+
+    def _mark_pasted_copy(self, entry, filepath):
+        """Copie collée d'une page du document : rangée dans le dossier de sa
+        source, et marquée du fichier d'où elle vient (entry["_pasted_from"]),
+        retiré par le placement (PanelWidget._start_image_load, _append_loaded).
+        Marque portée par l'entrée elle-même : le signal `finished` livre des
+        copies des entrées, que leur id() ne désigne plus."""
+        if filepath not in self._source_folders:
+            return
+        entry["orig_name"] = self._source_folders[filepath] + entry["orig_name"]
+        entry["_pasted_from"] = filepath
 
     def _copy_suffixed_name(self, filename: str, taken_names: set) -> str:
         base, ext = os.path.splitext(filename)
@@ -183,6 +198,7 @@ class _ImageLoadWorker(QThread):
                         errors.append(('unreadable', name, ''))
                     for e in entries:
                         e["source_archive"] = "loose"
+                        self._mark_pasted_copy(e, filepath)
                         if taken_names is not None and e["orig_name"] in taken_names:
                             e["orig_name"] = self._copy_suffixed_name(e["orig_name"], taken_names)
                         if taken_names is not None:
@@ -203,6 +219,7 @@ class _ImageLoadWorker(QThread):
                             # document a déjà son ComicInfo.xml (_append_loaded)
                             pass
                         elif taken_names is not None:
+                            self._mark_pasted_copy(entry, filepath)
                             if entry["orig_name"] in taken_names:
                                 entry["orig_name"] = self._copy_suffixed_name(entry["orig_name"], taken_names)
                             taken_names.add(entry["orig_name"])
@@ -1234,7 +1251,7 @@ class PanelWidget(QWidget):
             _on_chosen)
 
     def _start_image_load(self, files: list, already_open: bool, image_exts: tuple, st,
-                           existing_names: set = None):
+                           existing_names: set = None, paste_sources: dict = None):
         from modules.qt.archive_loader import _natural_sort_key
         from modules.qt.canvas_overlay_qt import show_canvas_text as _show_ct, hide_canvas_text as _hide_ct
         from modules.qt.web_import_qt import _show_cancel_item
@@ -1276,7 +1293,10 @@ class PanelWidget(QWidget):
             _hide()
             self._canvas.render_mosaic()
 
-        worker = _ImageLoadWorker(files, already_open, image_exts, existing_names=existing_names)
+        paste_sources = paste_sources or {}
+        worker = _ImageLoadWorker(files, already_open, image_exts, existing_names=existing_names,
+                                  source_folders={path: folder for path, (_token, folder)
+                                                  in paste_sources.items()})
         self._image_worker = worker
         doc_generation = st.doc_generation
         # Pages lues comptées dans la mémoire du panneau avant d'arriver dans
@@ -1323,9 +1343,18 @@ class PanelWidget(QWidget):
                 if st.images_data:
                     save_state_data(st)
                 name_incoming_comic_infos(new_entries, st.images_data)
-                # À la fin, rangées entre elles par nom : l'ordre du document,
-                # qui peut différer de celui des noms, ne change pas.
-                st.images_data.extend(sorted(new_entries, key=lambda e: _natural_sort_key(e["orig_name"])))
+                # Copie collée d'une page encore dans le document : juste après
+                # sa source et ses copies précédentes. Les autres à la fin,
+                # rangées entre elles par nom. L'ordre du document, qui peut
+                # différer de celui des noms, ne change pas. Source cherchée
+                # par son jeton : supprimée ou coupée depuis, la copie va à la fin.
+                from modules.qt.paste_placement import place_pasted_pages
+                # Marque du worker retirée de chaque page avant le point
+                # d'historique : elle n'entre ni dans l'historique ni dans le fichier
+                place_pasted_pages(
+                    st.images_data, new_entries,
+                    lambda e: paste_sources.get(e.pop("_pasted_from", None), (None,))[0],
+                    _natural_sort_key)
                 st.modified = True
                 st.selected_indices.clear()
                 from modules.qt.comic_info import sync_pages_in_xml_data
@@ -1561,10 +1590,34 @@ class PanelWidget(QWidget):
 
         if image_files or annex_files:
             existing_names = None
+            paste_sources = None
             if rename_collisions_as_copy:
                 existing_names = {e["orig_name"] for e in st.images_data}
+                paste_sources = self._pasted_page_sources(image_files + annex_files)
             self._start_image_load(image_files + annex_files, already_open, IMAGE_EXTS, st,
-                                    existing_names=existing_names)
+                                    existing_names=existing_names,
+                                    paste_sources=paste_sources)
+
+    def _pasted_page_sources(self, paths):
+        """Fichiers collés qui sont la copie d'une page encore présente dans ce
+        document (copiée par MosaicView, clipboard_qt.copied_page_token) :
+        {chemin: (jeton de la page source, dossier de la source dans l'archive)}.
+        Relevé au collage, sur le thread Qt : le worker ne lit pas le document.
+        Un ComicInfo.xml collé n'y est jamais : il suit sa propre règle de
+        nommage (comic_info.name_incoming_comic_infos), à la fin du document."""
+        from modules.qt.clipboard_qt import copied_page_token
+        from modules.qt.comic_info import is_comic_info_name
+        from modules.qt.paste_placement import index_of_page, page_folder
+        images_data = self._state.images_data
+        sources = {}
+        for path in paths:
+            if is_comic_info_name(os.path.basename(path)):
+                continue
+            token = copied_page_token(path)
+            idx = index_of_page(images_data, token)
+            if idx is not None:
+                sources[path] = (token, page_folder(images_data[idx].get("orig_name", "")))
+        return sources
 
     def _merge_pdfs(self, paths: list):
         """Ajoute ces PDF au document ouvert, l'un après l'autre : la question

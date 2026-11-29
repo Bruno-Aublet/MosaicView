@@ -42,7 +42,8 @@ STATE = AppState()
 _CLIP = ast_loader.load("clipboard_qt.py",
                         {"_copy_entries_to_system_clipboard", "copy_to_system_clipboard",
                          "cut_selected", "_warn_unsafe_paths_skipped", "_copy_unread_member",
-                         "_warn_unreadable_not_copied", "_warn_unsupported_not_cut"},
+                         "_warn_unreadable_not_copied", "_warn_unsupported_not_cut",
+                         "_copied_pages", "_clipboard_path_key", "copied_page_token"},
                         os=os, io=io, struct=struct, time=time,
                         _state_module=types.SimpleNamespace(state=STATE), _=_tr, _wt=_tr)
 PAGE2 = bytes(range(256)) * 300
@@ -335,3 +336,27 @@ def test_page_without_member_reference_refuses_copy(tmp_path, clipboard):
     [message] = clipboard["messages"]
     assert message.startswith("messages.warnings.clipboard_unreadable.copy")
     assert "x.jpg" in message
+
+
+# ---------------------------------------------------------------------------
+# Pages copiées reconnues au collage (clipboard_qt.copied_page_token)
+# ---------------------------------------------------------------------------
+
+def test_copied_files_name_their_page_until_the_next_copy(tmp_path, clipboard):
+    """Chaque fichier posé dans le presse-papiers désigne la page copiée (son
+    jeton) : le collage place la copie à côté d'elle. Une nouvelle copie
+    remplace la précédente, et un autre fichier ne désigne aucune page."""
+    from modules.qt.undo_redo import entry_key
+    a, b = create_entry("a.jpg", b"one", IMAGE_EXTS), create_entry("b.jpg", b"two", IMAGE_EXTS)
+    STATE.images_data = [a, b]
+    STATE.selected_indices = {0, 1}
+    assert _CLIP["copy_to_system_clipboard"](lambda: str(tmp_path / "temp")) is True
+    first = clipboard_files(clipboard)
+    assert [_CLIP["copied_page_token"](f) for f in first] == [entry_key(a), entry_key(b)]
+    assert _CLIP["copied_page_token"](first[0].upper()) == entry_key(a)   # casse de Windows
+    assert _CLIP["copied_page_token"](str(tmp_path / "ailleurs.jpg")) is None
+
+    STATE.selected_indices = {1}
+    assert _CLIP["copy_to_system_clipboard"](lambda: str(tmp_path / "temp")) is True
+    assert [_CLIP["copied_page_token"](f) for f in clipboard_files(clipboard)] == [entry_key(b)]
+    assert _CLIP["copied_page_token"](first[0]) is None
