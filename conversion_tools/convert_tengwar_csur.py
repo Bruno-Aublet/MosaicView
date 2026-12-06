@@ -19,6 +19,9 @@ CHARSET = 'tengwar_freemono'
 PRESERVE_RE = re.compile(
     r'(\{[^}]+\}'                                      # {param}
     r'|https?://\S+'                                    # URLs
+    # Module des vignettes de l'Explorateur : dossier d'installation, fichiers et chiffrement
+    # cités par le mode d'emploi. Avant MosaicView et 7z, qui l'emporteraient dans l'alternative.
+    r'|C:\\Program Files\\MosaicView\\Thumbnails|MosaicViewThumbnails\.dll|7z\.dll|AES-256'
     r'|MosaicView|mosaicview'                          # nom de l'appli
     r'|Log_[A-Za-z0-9_]+'                              # noms des fichiers journaux (Log_scan.txt, Log_pdftocbz_…)
     r'|config|json'                                    # mots techniques dans noms de fichiers
@@ -27,7 +30,7 @@ PRESERVE_RE = re.compile(
     r'|ZIP|RAR|7Z|7z|XLSX|\bTAR\b|\bTGZ\b|\bGZ\b|\bzip\b'  # acronymes archives/fichiers
     r'|TrueType'                                       # format de police
     r'|\bAI\b'                                         # sigle IA (bornes de mot : ne pas couper ÚVAIN, ÚNAVAITË...)
-    r'|7-Zip|7-zip'                                    # nom application 7-Zip
+    r'|7-Zip|7-zip|UnRAR|\bminiz\b'                    # noms applications 7-Zip et UnRAR, bibliothèque ZIP miniz
     r'|JPEG|jpeg|JPG|jpg|PNG|png|WEBP|webp'           # formats image courants
     r'|[Ii]con'                                         # terme technique "icône" (avant ICO|ico : "icon" ⊃ "ico")
     r'|BMP|bmp|TIFF|tiff|tif|ICO|ico'                 # formats image suite

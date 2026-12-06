@@ -680,6 +680,18 @@ def _populate_system_menu(menu: QMenu, callbacks: dict):
     _add_action(menu, fs_label, callbacks.get("toggle_fullscreen"), "F11")
     menu.addSeparator()
 
+    # Vignettes de BD dans l'Explorateur : entrées selon leur état
+    # (explorer_thumbnails_qt.menu_entries), grisées pendant une commande
+    thumbnail_entries = callbacks.get("get_explorer_thumbnail_entries", lambda: [])()
+    if thumbnail_entries:
+        thumbnails_busy = callbacks.get("get_explorer_thumbnails_running", lambda: False)()
+        run_thumbnails = callbacks.get("run_explorer_thumbnails")
+        for label_key, action in thumbnail_entries:
+            _add_action(menu, _(label_key),
+                        (lambda checked=False, a=action: run_thumbnails(a)) if run_thumbnails else None,
+                        enabled=not thumbnails_busy)
+        menu.addSeparator()
+
     _add_action(menu, _("context_menu.canvas.reset_label"), callbacks.get("reset_settings"))
     menu.addSeparator()
 
@@ -735,6 +747,7 @@ def _populate_about_menu(menu: QMenu, callbacks: dict):
     lic_menu.addSeparator()
     _add_action(lic_menu, _("labels.license_unrar_full"), callbacks.get("show_full_unrar_license"))
     _add_action(lic_menu, _("labels.license_7zip_full"),  callbacks.get("show_full_7zip_license"))
+    _add_action(lic_menu, _("labels.license_miniz_full"), callbacks.get("show_full_miniz_license"))
     lic_menu.addSeparator()
     _add_action(lic_menu, _("labels.license_piqad_full"),   callbacks.get("show_full_piqad_license"))
     _add_action(lic_menu, _("labels.license_tengwar_full"), callbacks.get("show_full_tengwar_license"))

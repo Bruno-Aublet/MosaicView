@@ -72,3 +72,4 @@ Association automatique impossible — ne pas re-proposer ni re-tenter :
 - L'écriture de `UserChoice` / l'association par défaut — impossible, voir section dédiée.
 - L'ouverture des fichiers double-cliqués dans l'instance existante — skill `single-instance`.
 - La Bibliothèque et le format `.mvdb` lui-même — skill `library`.
+- Les vignettes de BD dans l'Explorateur (fournisseur de miniatures déclaré dans HKLM, sur demande et en administrateur, pas au démarrage) — skill `explorer-thumbnails`.

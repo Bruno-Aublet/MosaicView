@@ -611,6 +611,18 @@ def log_handled_error(exc, title=None, message=None):
                             context=_dialog_text(title, message))
 
 
+def log_handled_trace(trace, title=None, message=None):
+    """log_handled_error pour une erreur survenue dans un process qui ne peut
+    pas écrire lui-même dans ce journal (MosaicView relancé en administrateur,
+    parfois sous un autre compte) : sa pile arrive en texte. Ne lève jamais."""
+    journal = _journal
+    if journal is None or not trace:
+        return
+    parts = [_dialog_text(title, message).rstrip("\n"), _trail_text(), trace.rstrip("\n")]
+    append_entry(_text("error_log.entry.handled"), "\n\n".join(part for part in parts if part),
+                 folder=journal.folder, version=journal.version)
+
+
 # Erreurs attendues venues d'une bibliothèque (archive abîmée, PDF illisible,
 # réseau) : reconnues par le module de leur classe, sans l'importer (PyMuPDF ne
 # se charge jamais dans le process de l'application). gzip, bz2, lzma et

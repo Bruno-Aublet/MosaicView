@@ -21,6 +21,9 @@ PRESERVE_RE = re.compile(
     r'(\{[^}]+\}'                                       # {param}
     r'|https?://\S+'                                     # URLs
     r'|comicvine\.gamespot\.com|comicvine\.com'         # domaines ComicVine (sans schéma)
+    # Module des vignettes de l'Explorateur : dossier d'installation, fichiers et chiffrement
+    # cités par le mode d'emploi. Avant MosaicView et 7z, qui l'emporteraient dans l'alternative.
+    r'|C:\\Program Files\\MosaicView\\Thumbnails|MosaicViewThumbnails\.dll|7z\.dll|AES-256'
     r'|MosaicView|mosaicview'                           # nom de l'appli
     r'|ComicVine|ComicBookInfo|ComicInfo'                # noms techniques ComicVine/ComicBookInfo/ComicInfo
     r'|Log_[A-Za-z0-9_]+'                                # noms des fichiers journaux (Log_scan.txt, Log_pdftocbz_…)
@@ -29,7 +32,7 @@ PRESERVE_RE = re.compile(
     r'|cbz|cbr|cb7|cbt|pdf|gif|epub|EPUB'               # idem minuscules
     r'|ZIP|Zip|zip|RAR|7Z|7z|XLSX|\bTGZ\b|\bGZ\b'        # acronymes archives/fichiers
     r'|TrueType'                                         # format de police
-    r'|7-Zip|7-zip|RARlab|UnRAR'                        # noms applications compression
+    r'|7-Zip|7-zip|RARlab|UnRAR|\bminiz\b'              # noms applications et bibliothèques de compression
     r'|JPEG|jpeg|JPG|jpg|PNG|png|WEBP|webp'             # formats image courants
     r'|[Ii]con'                                          # terme technique "icône" (avant ICO|ico : "icon" ⊃ "ico")
     r'|BMP|bmp|TIFF|tiff|tif|ICO|ico'                   # formats image suite

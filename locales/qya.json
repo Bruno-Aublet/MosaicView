@@ -37,6 +37,8 @@
     "join_button": "Yesta",
     "validate_crop": "Cara i ristië",
     "ok": "Ná",
+    "install": "Panya",
+    "not_now": "Lá sí",
     "close": "Holya",
     "apply_and_save": "Cara i vistier ar hepa i cómë",
     "apply_and_create": "Cara i vistier ar cara cómë CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "I cómi CB7 nar tulcainë i nostalessë 7z, carna ló Igor Pavlov ar mentaina nu i namna GNU LGPL.\n\nMosaicView polë latya cómi CB7 ó 7-Zip, tamma lehta ar ú telpeo.\n\nNatsemen: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Cenë i namna 7-Zip",
     "license_7zip_full": "Namna 7-Zip",
+    "license_miniz_full": "Namna miniz",
     "icon_toolbar_show_thumb_slider": "Tana i lesta höassëo emmincion",
     "icon_toolbar_show_lang_combo": "Tana i cilmë lambëo",
     "adjusting": "Hora: vistier...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Namna"
+    },
+    "explorer_thumbnails": {
+      "title": "Emminci mi Explorer Windows",
+      "update_offer": "Enhanyalë i emmincion emmaparmaron mi Explorer Windows ná férima. Ma merilyë panya sa sí?\nEr i heru i nótaro polë panya sa.\nPanya sa yá merilyë, ho i nyarda Nótar.",
+      "installed": "I emminci emmaparmaron nar yuhtainë mi Explorer Windows.",
+      "updated": "I emminci emmaparmaron mi Explorer Windows nar vinyë.",
+      "uninstalled": "I emminci emmaparmaron nar pustainë mi Explorer Windows.",
+      "restart_uninstall": "I tamma ya tanë te ná tensi latyaina lo Explorer Windows: nauva haitaina yá i nótar ata yestuva.",
+      "restart_update": "I yára tamma, tensi latyaina lo Explorer Windows, nauva haitaina yá i nótar ata yestuva.",
+      "failed": "I carië lá telyaina:\n{error}",
+      "exit_code": "tengwesta mettao {code}"
     },
     "replace_corrupted_image": {
       "title": "Quapta i emma hastaina",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Namna 7-Zip",
     "nfo_editor": "Carië ar tengwistië cómion NFO",
     "nfo_editor_content": "Cómë NFO ná cómë sarmëo (extension .nfo) hepien istalë pá i limna: nauca quenta, essi i carindoron, sarti…\n\nCarien cómë NFO, yuhta i véra airemma i tarmassë airemmaron, i nyarda Cómë, hya i nyarda forma tociëo (forma tocië i saremmassë). I tamma ná férima er yá i saremma lá lusta. Teca essë ar sarmë: i cómë ná mittaina arrongo i saremmanna, ú ettuciëo hya hepiëo imbë.\n\nVistien cómë NFO ya ëa, atatya tocië sassë i saremmassë. I lattin latya quanta ó i essë ar i sarmë ya ëar, yúyo vistimë. Yúyo lúmessë, i carië ná hepina i nyárë Nancara/Encara.",
+    "explorer_thumbnails": "Emminci mi Explorer Windows",
+    "explorer_thumbnails_content": "MosaicView polë tana i túpo emmaparmaron ve emmincë mi Explorer Windows, mí i nómë i airemmo i cómëo, ho cómi CBZ, CBR, CB7, CBT, EPUB ar PDF. I túpo ná i minya parmalassë i emmaparmo, cílina ve i saremmassë MosaicView.\n\n• Yuhtië: i nyarda Nótar, « Yuhta i emminci mi Explorer Windows ». Er i heru i nótaro polë panya sa: Windows maquetë sáquetielya, hya i nulda quetta i heruo i nótaro. Apa sina, i emminci nar tanainë ilyain mi i nótar, ar yá MosaicView ná holyaina.\n• Enhanyalë: yá enhanyalë i emmincion ná férima, MosaicView anta sa lyen er lú, yá yesta. Polilyë panya sa ilya lúmessë, ho i nyarda Nótar, « Enhanya i emminci mi Explorer Windows ».\n• Pustië: i nyarda Nótar, « Pusta i emminci mi Explorer Windows ». Qui i tamma ya tanë i emminci ná tensi latyaina lo Explorer Windows, nauva haitaina yá i nótar ata yestuva. I emminci tanainë lertar lemya cénimë lumincë, tenna Windows avacenë te.\n\nTanien i emminci, Windows yuhta tamma ya MosaicView panya yá yuhtalyë te. Tamma sina, carina ho i cómi MosaicViewThumbnails.dll ar 7z.dll, ná tatyaina mir i colca C:\\Program Files\\MosaicView\\Thumbnails, lá mir i colca MosaicView. Lemya yassë ná qui haitalyë MosaicView: pusta i emminci nó haitalyë sa.\n\nLá ëa emmincë cómin PDF nuldë lo AES-256, hya hastainë. Windows, ya cenda tai carien i emmincë, lá polë latya tai.",
     "metadata": "Istalë ComicVine",
     "metadata_content": "MosaicView lavë tulta imcarila i istalë emmaparmalyaron (essë, téma, nótë, tecindor, nauca quenta...) i istalehaurallo ComicVine, natsemen carna ló uomë.\n\nLé erya emmaparmo: latya emmaparma, san yuhta i cortangwa i tarmo airemmaron hya i nyarda Istalë. Rastando atta patinen latya: cila minyavë i téma, san i nótë ya hilya. I istalë ná tecina cómessë ComicInfo.xml i limnassë.\n\nLé úmëo: lanta er colca hya ambë i saremmanna ar cila « Tulta istalë úmessë », hya yuhta i véra cortangwa i tarmo airemmaron hya i nyarda Istalë. I rastando latya immo ilya cómen hirina (CBZ, CBR, CB7, CBT, PDF), minë apa minë. I cómi ú CBZ nar vistainë imcarila mir CBZ apa i tecië i istaléo.\n\nLatil API: lehta latil API ComicVine ná maurina. I tamma rastuva lyë hirien sa. Ná tultaina comicvine.gamespot.com, apa cariëlyo essë i natsemenessë. I latil lá ná oialë hepina latina: ná nulda ló Windows DPAPI ar ná cendima er ló esselya Windows.\n\nLanyar i API: lanyar sinë nar panyainë ló ComicVine ar lá nar pellimë.\n• 200 iquistar ilya astassë ar ilya lúmessë. Qui lanya sina ná rahtaina, i cesier loitar tenna metta i lúmëo.\n• Ingëa 100 tyardar ilya iquistassë: i cesier témaron ó rimbë nóti maurar rimbë iquistar.\n• 1 iquista ilya lúmincessë ná lavina ló i natsemen. Varnassen, MosaicView hora 2 lúminci imbë ilya iquista, pan ambë lintë iquistar polir tulya lúmëa pustier.\n\nNostali tengession ComicVine: tengessë parmalasseo ComicVine polë náva atta nostalessë, yárierya ve. MosaicView hanya yúyo.\n• Nostalë sí: comicvine.gamespot.com/.../4000-XXXXX nótin, comicvine.gamespot.com/.../4050-XXXXX témen.\n• Yára nostalë: comicvine.com/.../37-XXXXX nótin (i nótë apa i tië ná i imya; er i essë i natsemeno ar i yesta nar vistainë).\n\nTamma sina ná aqua tulcaina i latina tengwestassë {scraper}.",
     "page_types": "Nostalë parmalassëo",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Senya sanga ZIP",
     "show_duplicates": "Mahta i onónar",
     "show_distillat": "Tanië ú naityaleo",
-    "show_error_log": "Latya i nyárë loimaron"
+    "show_error_log": "Latya i nyárë loimaron",
+    "explorer_thumbnails_on": "Yuhta i emminci mi Explorer Windows",
+    "explorer_thumbnails_off": "Pusta i emminci mi Explorer Windows",
+    "explorer_thumbnails_update": "Enhanya i emminci mi Explorer Windows"
   },
   "updates": {
     "dialog_title": "Enhanyalë",

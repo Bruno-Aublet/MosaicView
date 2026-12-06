@@ -37,6 +37,8 @@
     "join_button": "Începe",
     "validate_crop": "Validează decuparea",
     "ok": "OK",
+    "install": "Instalează",
+    "not_now": "Nu acum",
     "close": "Închide",
     "apply_and_save": "Aplică modificările și salvează fișierul",
     "apply_and_create": "Aplică modificările și creează fișier CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "Fișierele CB7 sunt bazate pe formatul 7z, dezvoltat de Igor Pavlov și distribuit sub licența GNU LGPL.\n\nMosaicView poate deschide fișiere CB7 datorită 7-Zip — un utilitar gratuit și open source.\n\nSite oficial: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Vizualizați licența 7-Zip",
     "license_7zip_full": "Licență 7-Zip",
+    "license_miniz_full": "Licență miniz",
     "icon_toolbar_show_thumb_slider": "Afișați glisorul pentru dimensiunea miniaturilor",
     "icon_toolbar_show_lang_combo": "Afișați selectorul de limbă",
     "adjusting": "Așteptați, ajustările sunt în curs...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licență"
+    },
+    "explorer_thumbnails": {
+      "title": "Miniaturi în Explorer",
+      "update_offer": "Este disponibilă o actualizare a afișării miniaturilor benzilor desenate în Explorer-ul Windows. Doriți să o instalați acum?\nInstalarea necesită drepturi de administrator.\nO puteți instala și mai târziu din meniul Sistem.",
+      "installed": "Miniaturile benzilor desenate sunt activate în Explorer-ul Windows.",
+      "updated": "Miniaturile benzilor desenate din Explorer-ul Windows sunt actualizate.",
+      "uninstalled": "Miniaturile benzilor desenate sunt dezactivate în Explorer-ul Windows.",
+      "restart_uninstall": "Modulul care le afișa este încă deschis de Explorer: va fi șters de pe computer la următoarea repornire.",
+      "restart_update": "Versiunea veche a modulului, încă deschisă de Explorer, va fi ștearsă la următoarea repornire a computerului.",
+      "failed": "Operația nu a fost finalizată:\n{error}",
+      "exit_code": "cod de ieșire {code}"
     },
     "replace_corrupted_image": {
       "title": "Înlocuiește imaginea coruptă",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Licență 7-Zip",
     "nfo_editor": "Crearea și editarea fișierelor NFO",
     "nfo_editor_content": "Un fișier NFO este un fișier text (cu extensia .nfo) folosit pentru a stoca informații despre arhivă: sinopsis, credite, note…\n\nPentru a crea un fișier NFO, folosiți pictograma dedicată din bara de instrumente, meniul Fișier sau meniul contextual (clic dreapta pe mozaic). Comanda este disponibilă numai când mozaicul nu este gol. Introduceți un nume și un conținut: fișierul este inserat direct în mozaic fără extragere sau salvare intermediară.\n\nPentru a edita un fișier NFO existent, faceți dublu clic pe el în mozaic. Fereastra se deschide precompletată cu numele și conținutul curent, ambele editabile. În ambele cazuri, operațiunea este înregistrată în istoricul de anulare.",
+    "explorer_thumbnails": "Miniaturi în Explorer",
+    "explorer_thumbnails_content": "MosaicView poate afișa coperta benzilor dumneavoastră desenate ca miniatură în Explorer-ul Windows, în locul pictogramei fișierului, pentru formatele CBZ, CBR, CB7, CBT, EPUB și PDF. Coperta este prima pagină a benzii desenate, aleasă ca în mozaicul MosaicView.\n\n• Activare: meniul Sistem, \"Activează miniaturile în Explorer\". Instalarea necesită drepturi de administrator: Windows vă cere acordul sau parola unui cont de administrator. Miniaturile sunt apoi afișate pentru toate conturile computerului, chiar și când MosaicView este închis.\n• Actualizare: când este disponibilă o actualizare a afișării miniaturilor, MosaicView v-o propune o dată, la pornire. O puteți instala și oricând din meniul Sistem, \"Actualizează miniaturile în Explorer\".\n• Dezactivare: meniul Sistem, \"Dezactivează miniaturile în Explorer\". Dacă modulul care afișa miniaturile este încă deschis de Explorer, el este șters la următoarea repornire a computerului. Miniaturile deja afișate pot rămâne vizibile o vreme, până când Windows le uită.\n\nPentru a afișa miniaturile, Windows folosește un modul pe care MosaicView îl instalează la activare. Acest modul, format din fișierele MosaicViewThumbnails.dll și 7z.dll, este copiat în dosarul C:\\Program Files\\MosaicView\\Thumbnails, și nu în dosarul MosaicView. Prin urmare, rămâne pe loc dacă ștergeți MosaicView: dezactivați miniaturile înainte de a-l șterge.\n\nUnele PDF-uri nu au miniatură: cele protejate cu o criptare AES-256 și cele prea deteriorate. Windows, care le citește pentru a crea miniatura, nu le poate deschide.",
     "metadata": "Metadate ComicVine",
     "metadata_content": "MosaicView permite recuperarea automată a metadatelor benzilor desenate (titlu, serie, număr, autori, rezumat...) din baza de date ComicVine, un site colaborativ întreținut de comunitate.\n\nMod individual: deschideți o bandă desenată, apoi folosiți butonul din bara de instrumente sau meniul Metadate. Se deschide un asistent în două etape: alegeți mai întâi seria, apoi episodul corespunzător. Metadatele sunt scrise în ComicInfo.xml din interiorul arhivei.\n\nMod în lot: plasați unul sau mai multe dosare pe mozaic și alegeți \"Import în lot al metadatelor\", sau folosiți butonul dedicat din bara de instrumente sau meniul Metadate. Asistentul se deschide succesiv pentru fiecare fișier găsit (CBZ, CBR, CB7, CBT, PDF). Fișierele non-CBZ sunt convertite automat în CBZ după scrierea metadatelor.\n\nCheie API: este necesară o cheie API gratuită ComicVine. Aplicația vă va ghida pentru a o obține. Se obține pe comicvine.gamespot.com după crearea unui cont. Cheia nu este niciodată stocată în text simplu: este criptată de Windows DPAPI și poate fi citită doar de contul dvs. Windows.\n\nLimitări API: aceste limitări sunt impuse de ComicVine și nu pot fi evitate.\n• 200 cereri pe resursă pe oră. Dacă această limită este atinsă, căutările eșuează temporar până la sfârșitul orei.\n• Maximum 100 rezultate pe cerere, ceea ce obligă la segmentarea căutărilor în mai multe apeluri pentru seriile cu multe episoade.\n• 1 cerere pe secundă permisă de site. Din motive de siguranță, MosaicView așteaptă 2 secunde între fiecare cerere, deoarece cererile mai rapide sunt foarte susceptibile să provoace blocaje temporare.\n\nFormate de adresă ComicVine: o adresă de pagină ComicVine poate apărea într-unul din două formate, în funcție de vechimea ei. MosaicView le recunoaște pe amândouă la fel.\n• Format actual: comicvine.gamespot.com/.../4000-XXXXX pentru un episod, comicvine.gamespot.com/.../4050-XXXXX pentru o serie.\n• Format vechi: comicvine.com/.../37-XXXXX pentru un episod (numărul de după cratimă este același identificator; s-au schimbat doar domeniul și prefixul).\n\nAceastă funcționalitate se bazează în întregime pe proiectul open source {scraper}.",
     "page_types": "Tip de pagină",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Compresie ZIP implicită",
     "show_duplicates": "Gestionează duplicatele",
     "show_distillat": "Publicitate neobrăzată",
-    "show_error_log": "Deschide jurnalul de erori"
+    "show_error_log": "Deschide jurnalul de erori",
+    "explorer_thumbnails_on": "Activează miniaturile în Explorer",
+    "explorer_thumbnails_off": "Dezactivează miniaturile în Explorer",
+    "explorer_thumbnails_update": "Actualizează miniaturile în Explorer"
   },
   "updates": {
     "dialog_title": "Actualizări",

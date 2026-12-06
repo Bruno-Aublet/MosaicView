@@ -37,6 +37,8 @@
     "join_button": "Starten",
     "validate_crop": "Bijsnijden bevestigen",
     "ok": "OK",
+    "install": "Installeren",
+    "not_now": "Niet nu",
     "close": "Sluiten",
     "apply_and_save": "Wijzigingen toepassen en bestand opslaan",
     "apply_and_create": "Wijzigingen toepassen en CBZ-bestand maken",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7-bestanden zijn gebaseerd op het 7z-formaat, ontwikkeld door Igor Pavlov en gedistribueerd onder de GNU LGPL-licentie.\n\nMosaicView kan CB7-bestanden openen dankzij 7-Zip — een gratis open-sourceprogramma.\n\nOfficiële website: <https://www.7-zip.org/>",
     "view_full_7zip_license": "7-Zip-licentie bekijken",
     "license_7zip_full": "7-Zip-licentie",
+    "license_miniz_full": "miniz-licentie",
     "icon_toolbar_show_thumb_slider": "Schuifregelaar voor miniatuurgrootte weergeven",
     "icon_toolbar_show_lang_combo": "Taalkiezer weergeven",
     "adjusting": "Even geduld, aanpassingen worden uitgevoerd...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licentie"
+    },
+    "explorer_thumbnails": {
+      "title": "Miniaturen in Verkenner",
+      "update_offer": "Er is een update beschikbaar voor de weergave van de miniaturen van strips in Windows Verkenner. Wilt u deze nu installeren?\nVoor de installatie zijn beheerdersrechten vereist.\nU kunt deze ook later installeren via het menu Systeem.",
+      "installed": "De miniaturen van strips zijn ingeschakeld in Windows Verkenner.",
+      "updated": "De miniaturen van strips in Windows Verkenner zijn bijgewerkt.",
+      "uninstalled": "De miniaturen van strips zijn uitgeschakeld in Windows Verkenner.",
+      "restart_uninstall": "De module die ze weergaf, is nog geopend door Verkenner: deze wordt bij de volgende herstart van de computer verwijderd.",
+      "restart_update": "De oude versie van de module, nog geopend door Verkenner, wordt bij de volgende herstart van de computer verwijderd.",
+      "failed": "De bewerking is niet voltooid:\n{error}",
+      "exit_code": "afsluitcode {code}"
     },
     "replace_corrupted_image": {
       "title": "Beschadigde afbeelding vervangen",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip-licentie",
     "nfo_editor": "NFO-bestanden maken en bewerken",
     "nfo_editor_content": "Een NFO-bestand is een tekstbestand (met de extensie .nfo) dat wordt gebruikt om informatie over het archief op te slaan: synopsis, credits, notities…\n\nOm een NFO-bestand te maken, gebruikt u het speciale pictogram in de werkbalk, het menu Bestand of het contextmenu (rechtsklik op het mozaïek). De opdracht is alleen beschikbaar als het mozaïek niet leeg is. Voer een naam en inhoud in: het bestand wordt direct in het mozaïek ingevoegd zonder extractie of tussentijdse opslag.\n\nOm een bestaand NFO-bestand te bewerken, dubbelklikt u erop in het mozaïek. Het venster opent vooraf ingevuld met de huidige naam en inhoud, beide bewerkbaar. In beide gevallen wordt de bewerking vastgelegd in de ongedaan maken-geschiedenis.",
+    "explorer_thumbnails": "Miniaturen in Verkenner",
+    "explorer_thumbnails_content": "MosaicView kan de omslag van uw strips als miniatuur in Windows Verkenner weergeven, in plaats van het bestandspictogram, voor de formaten CBZ, CBR, CB7, CBT, EPUB en PDF. De omslag is de eerste pagina van de strip, gekozen zoals in het mozaïek van MosaicView.\n\n• Inschakelen: menu Systeem, \"Miniaturen in Verkenner inschakelen\". Voor de installatie zijn beheerdersrechten vereist: Windows vraagt om uw toestemming, of om het wachtwoord van een beheerdersaccount. De miniaturen worden daarna voor alle accounts van de computer weergegeven, ook als MosaicView gesloten is.\n• Bijwerken: wanneer er een update van de weergave van de miniaturen beschikbaar is, biedt MosaicView u die eenmaal aan, bij het opstarten. U kunt deze ook op elk moment installeren via het menu Systeem, \"Miniaturen in Verkenner bijwerken\".\n• Uitschakelen: menu Systeem, \"Miniaturen in Verkenner uitschakelen\". Als de module die de miniaturen weergaf nog geopend is door Verkenner, wordt deze bij de volgende herstart van de computer verwijderd. Reeds weergegeven miniaturen kunnen nog een tijdje zichtbaar blijven, totdat Windows ze vergeet.\n\nOm de miniaturen weer te geven gebruikt Windows een module die MosaicView bij het inschakelen installeert. Deze module, bestaande uit de bestanden MosaicViewThumbnails.dll en 7z.dll, wordt gekopieerd naar de map C:\\Program Files\\MosaicView\\Thumbnails, en niet naar de map van MosaicView. Ze blijft dus staan als u MosaicView verwijdert: schakel de miniaturen uit voordat u het verwijdert.\n\nSommige PDF-bestanden hebben geen miniatuur: bestanden die beveiligd zijn met AES-256-versleuteling, en bestanden die te beschadigd zijn. Windows, dat ze leest om de miniatuur te maken, kan ze niet openen.",
     "metadata": "ComicVine metadata",
     "metadata_content": "MosaicView maakt het mogelijk om automatisch metadata voor uw strips op te halen (titel, reeks, nummer, auteurs, samenvatting...) uit de ComicVine-database, een collaboratieve website die door de community wordt onderhouden.\n\nEnkelvoudige modus: open een strip en gebruik vervolgens de knop op de werkbalk of het menu Metadata. Een wizard in twee stappen opent: kies eerst de reeks, dan het bijbehorende nummer. Metadata wordt geschreven naar ComicInfo.xml in het archief.\n\nBatchmodus: sleep een of meer mappen naar het mozaïek en kies \"Batchimport van metadata\", of gebruik de speciale knop op de werkbalk of het menu Metadata. De wizard opent achtereenvolgens voor elk gevonden bestand (CBZ, CBR, CB7, CBT, PDF). Niet-CBZ-bestanden worden na het schrijven van de metadata automatisch geconverteerd naar CBZ.\n\nAPI-sleutel: een gratis ComicVine API-sleutel is vereist. De applicatie begeleidt u bij het verkrijgen ervan. Deze is te verkrijgen op comicvine.gamespot.com na het aanmaken van een account. De sleutel wordt nooit als leesbare tekst opgeslagen: hij wordt versleuteld door Windows DPAPI en kan alleen worden gelezen door uw Windows-account.\n\nAPI-beperkingen: deze beperkingen worden opgelegd door ComicVine en kunnen niet worden omzeild.\n• 200 verzoeken per resource per uur. Als deze limiet bereikt wordt, mislukken zoekopdrachten tijdelijk tot het einde van het uur.\n• Maximaal 100 resultaten per verzoek, wat zoekacties dwingt te verdelen over meerdere aanroepen voor reeksen met veel nummers.\n• 1 verzoek per seconde toegestaan door de site. Voor de veiligheid wacht MosaicView 2 seconden tussen elk verzoek, omdat snellere verzoeken zeer waarschijnlijk tijdelijke blokkades veroorzaken.\n\nComicVine-adresformaten: een ComicVine-pagina-adres kan in een van twee formaten voorkomen, afhankelijk van de ouderdom. MosaicView herkent beide zonder onderscheid.\n• Huidig formaat: comicvine.gamespot.com/.../4000-XXXXX voor een nummer, comicvine.gamespot.com/.../4050-XXXXX voor een reeks.\n• Oud formaat: comicvine.com/.../37-XXXXX voor een nummer (het getal na het streepje is dezelfde ID; alleen het domein en het voorvoegsel zijn veranderd).\n\nDeze functie is volledig gebaseerd op het open source-project {scraper}.",
     "page_types": "Paginatype",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Standaard ZIP-compressie",
     "show_duplicates": "Duplicaten beheren",
     "show_distillat": "Schaamteloze reclame",
-    "show_error_log": "Foutenlogboek openen"
+    "show_error_log": "Foutenlogboek openen",
+    "explorer_thumbnails_on": "Miniaturen in Verkenner inschakelen",
+    "explorer_thumbnails_off": "Miniaturen in Verkenner uitschakelen",
+    "explorer_thumbnails_update": "Miniaturen in Verkenner bijwerken"
   },
   "updates": {
     "dialog_title": "Updates",

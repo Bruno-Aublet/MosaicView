@@ -37,6 +37,8 @@
     "join_button": "Börja",
     "validate_crop": "Bekräfta beskärning",
     "ok": "OK",
+    "install": "Installera",
+    "not_now": "Inte nu",
     "close": "Stäng",
     "apply_and_save": "Tillämpa ändringar och spara filen",
     "apply_and_create": "Tillämpa ändringar och skapa CBZ-fil",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7-filer är baserade på 7z-formatet, utvecklat av Igor Pavlov och distribuerat under GNU LGPL-licensen.\n\nMosaicView kan öppna CB7-filer tack vare 7-Zip — ett gratis program med öppen källkod.\n\nOfficiell webbplats: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Visa 7-Zip-licensen",
     "license_7zip_full": "7-Zip-licens",
+    "license_miniz_full": "miniz-licens",
     "icon_toolbar_show_thumb_slider": "Visa storleksreglage för miniatyrer",
     "icon_toolbar_show_lang_combo": "Visa språkväljare",
     "adjusting": "Vänta, justeringar pågår...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licens"
+    },
+    "explorer_thumbnails": {
+      "title": "Miniatyrer i Utforskaren",
+      "update_offer": "En uppdatering av visningen av seriers miniatyrer i Utforskaren är tillgänglig. Vill du installera den nu?\nInstallationen kräver administratörsbehörighet.\nDu kan också installera den senare från menyn System.",
+      "installed": "Seriernas miniatyrer är aktiverade i Utforskaren.",
+      "updated": "Seriernas miniatyrer i Utforskaren är uppdaterade.",
+      "uninstalled": "Seriernas miniatyrer är inaktiverade i Utforskaren.",
+      "restart_uninstall": "Modulen som visade dem är fortfarande öppen i Utforskaren: den tas bort från datorn vid nästa omstart.",
+      "restart_update": "Den gamla versionen av modulen, som fortfarande är öppen i Utforskaren, tas bort vid nästa omstart av datorn.",
+      "failed": "Åtgärden slutfördes inte:\n{error}",
+      "exit_code": "slutkod {code}"
     },
     "replace_corrupted_image": {
       "title": "Ersätt skadad bild",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip-licens",
     "nfo_editor": "Skapa och redigera NFO-filer",
     "nfo_editor_content": "En NFO-fil är en textfil (med tillägget .nfo) som används för att lagra information om arkivet: synopsis, kreditering, anteckningar…\n\nFör att skapa en NFO-fil, använd den dedikerade ikonen i verktygsfältet, menyn Fil eller snabbmenyn (högerklicka på mosaiken). Kommandot är bara tillgängligt när mosaiken inte är tom. Ange ett namn och innehåll: filen infogas direkt i mosaiken utan extrahering eller mellansparande.\n\nFör att redigera en befintlig NFO-fil dubbelklickar du på den i mosaiken. Fönstret öppnas förifylt med det aktuella namnet och innehållet, båda redigerbara. I båda fallen registreras åtgärden i ångra-historiken.",
+    "explorer_thumbnails": "Miniatyrer i Utforskaren",
+    "explorer_thumbnails_content": "MosaicView kan visa omslaget till dina serier som miniatyr i Utforskaren i stället för filens ikon, för formaten CBZ, CBR, CB7, CBT, EPUB och PDF. Omslaget är seriens första sida, vald som i MosaicViews mosaik.\n\n• Aktivering: menyn System, \"Aktivera miniatyrer i Utforskaren\". Installationen kräver administratörsbehörighet: Windows ber om ditt godkännande, eller om lösenordet till ett administratörskonto. Miniatyrerna visas sedan för alla konton på datorn, även när MosaicView är stängt.\n• Uppdatering: när en uppdatering av visningen av miniatyrer är tillgänglig erbjuder MosaicView dig den en gång, vid start. Du kan också installera den när som helst från menyn System, \"Uppdatera miniatyrer i Utforskaren\".\n• Inaktivering: menyn System, \"Inaktivera miniatyrer i Utforskaren\". Om modulen som visade miniatyrerna fortfarande är öppen i Utforskaren tas den bort vid nästa omstart av datorn. Miniatyrer som redan visas kan förbli synliga en stund, tills Windows glömmer dem.\n\nFör att visa miniatyrerna använder Windows en modul som MosaicView installerar vid aktiveringen. Modulen, som består av filerna MosaicViewThumbnails.dll och 7z.dll, kopieras till mappen C:\\Program Files\\MosaicView\\Thumbnails och inte till MosaicViews mapp. Den ligger därför kvar om du tar bort MosaicView: inaktivera miniatyrerna innan du tar bort det.\n\nVissa PDF-filer har ingen miniatyr: de som skyddas av AES-256-kryptering och de som är för skadade. Windows, som läser dem för att skapa miniatyren, kan inte öppna dem.",
     "metadata": "ComicVine-metadata",
     "metadata_content": "MosaicView gör det möjligt att automatiskt hämta metadata för dina serier (titel, serie, nummer, upphovsmän, sammanfattning...) från ComicVine-databasen, en samarbetswebbplats som underhålls av gemenskapen.\n\nLäge för ett enskilt album: öppna en serie och använd sedan knappen i verktygsfältet eller menyn Metadata. En tvåstegsguide öppnas: välj först serien, sedan motsvarande nummer. Metadata skrivs till ComicInfo.xml inuti arkivet.\n\nBatchläge: släpp en eller flera mappar på mosaiken och välj \"Batchimport av metadata\", eller använd den dedikerade knappen i verktygsfältet eller menyn Metadata. Guiden öppnas successivt för varje hittad fil (CBZ, CBR, CB7, CBT, PDF). Filer som inte är CBZ konverteras automatiskt till CBZ efter att metadata har skrivits.\n\nAPI-nyckel: en gratis ComicVine API-nyckel krävs. Applikationen vägleder dig att skaffa den. Den fås på comicvine.gamespot.com efter att ett konto har skapats. Nyckeln lagras aldrig i klartext: den krypteras av Windows DPAPI och kan endast läsas av ditt Windows-konto.\n\nAPI-begränsningar: dessa begränsningar åläggs av ComicVine och kan inte kringgås.\n• 200 förfrågningar per resurs per timme. Om denna gräns nås misslyckas sökningarna tillfälligt till slutet av timmen.\n• Maximalt 100 resultat per förfrågan, vilket tvingar sökningarna att delas upp i flera anrop för serier med många nummer.\n• 1 förfrågan per sekund tillåten av webbplatsen. För säkerhets skull väntar MosaicView 2 sekunder mellan varje förfrågan, eftersom snabbare förfrågningar är mycket benägna att orsaka tillfälliga blockeringar.\n\nComicVine-adressformat: en ComicVine-sidadress kan förekomma i ett av två format beroende på ålder. MosaicView känner igen båda utan skillnad.\n• Nuvarande format: comicvine.gamespot.com/.../4000-XXXXX för ett nummer, comicvine.gamespot.com/.../4050-XXXXX för en serie.\n• Gammalt format: comicvine.com/.../37-XXXXX för ett nummer (siffran efter bindestrecket är samma identifierare; endast domänen och prefixet har ändrats).\n\nDen här funktionen är helt baserad på öppen källkodsprojektet {scraper}.",
     "page_types": "Sidtyp",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Standard ZIP-komprimering",
     "show_duplicates": "Hantera dubbletter",
     "show_distillat": "Skamlös reklam",
-    "show_error_log": "Öppna felloggen"
+    "show_error_log": "Öppna felloggen",
+    "explorer_thumbnails_on": "Aktivera miniatyrer i Utforskaren",
+    "explorer_thumbnails_off": "Inaktivera miniatyrer i Utforskaren",
+    "explorer_thumbnails_update": "Uppdatera miniatyrer i Utforskaren"
   },
   "updates": {
     "dialog_title": "Uppdateringar",

@@ -37,6 +37,8 @@
     "join_button": "Začni",
     "validate_crop": "Potrdi obrezovanje",
     "ok": "V redu",
+    "install": "Namesti",
+    "not_now": "Ne zdaj",
     "close": "Zapri",
     "apply_and_save": "Uporabi spremembe in shrani datoteko",
     "apply_and_create": "Uporabi spremembe in ustvari datoteko CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "Datoteke CB7 temeljijo na formatu 7z, ki ga je razvil Igor Pavlov in se distribuira pod licenco GNU LGPL.\n\nMosaicView lahko odpira datoteke CB7 zahvaljujoč 7-Zip — brezplačnemu odprtokodnemu programu.\n\nUradno spletno mesto: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Prikaži licenco 7-Zip",
     "license_7zip_full": "Licenca 7-Zip",
+    "license_miniz_full": "Licenca miniz",
     "icon_toolbar_show_thumb_slider": "Pokaži drsnik za velikost sličic",
     "icon_toolbar_show_lang_combo": "Pokaži izbirnik jezika",
     "adjusting": "Prosimo počakajte, prilagoditve potekajo...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licenca"
+    },
+    "explorer_thumbnails": {
+      "title": "Sličice v Raziskovalcu",
+      "update_offer": "Na voljo je posodobitev prikaza sličic stripov v Raziskovalcu Windows. Ali jo želite namestiti zdaj?\nNamestitev zahteva skrbniške pravice.\nNamestite jo lahko tudi pozneje iz menija Sistem.",
+      "installed": "Sličice stripov so vklopljene v Raziskovalcu Windows.",
+      "updated": "Sličice stripov v Raziskovalcu Windows so posodobljene.",
+      "uninstalled": "Sličice stripov so izklopljene v Raziskovalcu Windows.",
+      "restart_uninstall": "Modul, ki jih je prikazoval, je v Raziskovalcu še odprt: z računalnika bo izbrisan ob naslednjem vnovičnem zagonu.",
+      "restart_update": "Stara različica modula, ki je v Raziskovalcu še odprta, bo izbrisana ob naslednjem vnovičnem zagonu računalnika.",
+      "failed": "Operacija ni bila dokončana:\n{error}",
+      "exit_code": "izhodna koda {code}"
     },
     "replace_corrupted_image": {
       "title": "Zamenjaj poškodovano sliko",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Licenca 7-Zip",
     "nfo_editor": "Ustvarjanje in urejanje datotek NFO",
     "nfo_editor_content": "Datoteka NFO je besedilna datoteka (s pripono .nfo), ki se uporablja za shranjevanje informacij o arhivu: povzetek, zasluge, opombe…\n\nZa ustvarjanje datoteke NFO uporabite namensko ikono v orodni vrstici, meni Datoteka ali kontekstni meni (desni klik na mozaik). Ukaz je na voljo samo, ko mozaik ni prazen. Vnesite ime in vsebino: datoteka se vstavi neposredno v mozaik brez ekstrakcije ali vmesnega shranjevanja.\n\nZa urejanje obstoječe datoteke NFO nanjo dvokliknite v mozaiku. Okno se odpre vnaprej izpolnjeno s trenutnim imenom in vsebino, oboje je urejljivo. V obeh primerih se operacija zabeleži v zgodovino razveljavitev.",
+    "explorer_thumbnails": "Sličice v Raziskovalcu",
+    "explorer_thumbnails_content": "MosaicView lahko v Raziskovalcu Windows namesto ikone datoteke prikaže naslovnico vaših stripov kot sličico, za formate CBZ, CBR, CB7, CBT, EPUB in PDF. Naslovnica je prva stran stripa, izbrana tako kot v mozaiku MosaicView.\n\n• Vklop: meni Sistem, \"Vklopi sličice v Raziskovalcu\". Namestitev zahteva skrbniške pravice: Windows vas prosi za soglasje ali za geslo skrbniškega računa. Sličice so nato prikazane za vse račune v računalniku, tudi ko je MosaicView zaprt.\n• Posodobitev: ko je na voljo posodobitev prikaza sličic, vam jo MosaicView enkrat ponudi ob zagonu. Namestite jo lahko tudi kadar koli iz menija Sistem, \"Posodobi sličice v Raziskovalcu\".\n• Izklop: meni Sistem, \"Izklopi sličice v Raziskovalcu\". Če je modul, ki je prikazoval sličice, v Raziskovalcu še odprt, bo izbrisan ob naslednjem vnovičnem zagonu računalnika. Že prikazane sličice lahko še nekaj časa ostanejo vidne, dokler jih Windows ne pozabi.\n\nZa prikaz sličic Windows uporablja modul, ki ga MosaicView namesti ob vklopu. Ta modul, sestavljen iz datotek MosaicViewThumbnails.dll in 7z.dll, se kopira v mapo C:\\Program Files\\MosaicView\\Thumbnails, ne pa v mapo MosaicView. Zato ostane na mestu, če MosaicView izbrišete: pred brisanjem izklopite sličice.\n\nNekateri PDF-ji nimajo sličice: tisti, zaščiteni s šifriranjem AES-256, in tisti, ki so preveč poškodovani. Windows, ki jih bere, da izdela sličico, jih ne zna odpreti.",
     "metadata": "Metapodatki ComicVine",
     "metadata_content": "MosaicView omogoča samodejno pridobivanje metapodatkov za vaše stripe (naslov, serija, številka, avtorji, povzetek...) iz podatkovne zbirke ComicVine, sodelovalnega spletišča, ki ga vzdržuje skupnost.\n\nPosamezni način: odprite strip in uporabite gumb na orodni vrstici ali meni Metapodatki. Odpre se čarovnik v dveh korakih: najprej izberite serijo, nato ustrezno epizodo. Metapodatki se zapišejo v ComicInfo.xml znotraj arhiva.\n\nPaketni način: spustite eno ali več map na mozaik in izberite \"Paketni uvoz metapodatkov\", ali uporabite namenski gumb na orodni vrstici ali meni Metapodatki. Čarovnik se zaporedoma odpre za vsako najdeno datoteko (CBZ, CBR, CB7, CBT, PDF). Datoteke, ki niso CBZ, se po zapisovanju metapodatkov samodejno pretvorijo v CBZ.\n\nKljuč API: potreben je brezplačen ključ API za ComicVine. Aplikacija vas bo vodila pri pridobitvi. Pridobi se na comicvine.gamespot.com po ustvaritvi računa. Ključ ni nikoli shranjen v navadnem besedilu: šifriran je z Windows DPAPI in ga lahko bere samo vaš račun Windows.\n\nOmejitve API: te omejitve nalaga ComicVine in jih ni mogoče zaobiti.\n• 200 zahtevkov na vir na uro. Če je ta omejitev dosežena, iskanja začasno ne uspejo do konca ure.\n• Največ 100 rezultatov na zahtevek, kar prisili k razdelitvi iskanj na več klicev za serije z veliko epizodami.\n• 1 zahtevek na sekundo, ki ga dovoli spletišče. Zaradi varnosti MosaicView čaka 2 sekundi med vsakim zahtevkom, saj so hitrejši zahtevki zelo verjetno vzrok začasnih blokiranj.\n\nOblike naslova ComicVine: naslov strani ComicVine se lahko pojavi v eni od dveh oblik, odvisno od njegove starosti. MosaicView prepozna obe enako.\n• Trenutna oblika: comicvine.gamespot.com/.../4000-XXXXX za številko, comicvine.gamespot.com/.../4050-XXXXX za serijo.\n• Stara oblika: comicvine.com/.../37-XXXXX za številko (številka za vezajem je isti identifikator; spremenila sta se le domena in predpona).\n\nTa funkcija v celoti temelji na odprtokodnem projektu {scraper}.",
     "page_types": "Vrsta strani",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Privzeto stiskanje ZIP",
     "show_duplicates": "Upravljanje podvojitev",
     "show_distillat": "Nesramen oglas",
-    "show_error_log": "Odpri dnevnik napak"
+    "show_error_log": "Odpri dnevnik napak",
+    "explorer_thumbnails_on": "Vklopi sličice v Raziskovalcu",
+    "explorer_thumbnails_off": "Izklopi sličice v Raziskovalcu",
+    "explorer_thumbnails_update": "Posodobi sličice v Raziskovalcu"
   },
   "updates": {
     "dialog_title": "Posodobitve",

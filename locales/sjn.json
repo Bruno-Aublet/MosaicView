@@ -37,6 +37,8 @@
     "join_button": "Iesto",
     "validate_crop": "Cavo i rest",
     "ok": "Ma",
+    "install": "Cýro",
+    "not_now": "Ú hí",
     "close": "Holo",
     "apply_and_save": "Caro i ngwist ar haudho i barlas",
     "apply_and_create": "Caro i ngwist ar echado parlas CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "I pherlais CB7 maethar i gant 7z, echannen na Igor Pavlov ar annen nu theinas GNU LGPL.\n\nMosaicView ce edra i pherlais CB7 na 7-Zip, carf lain.\n\nPalt-nath : <https://www.7-zip.org/>",
     "view_full_7zip_license": "Tíro i theinas 7-Zip",
     "license_7zip_full": "Theinas 7-Zip",
+    "license_miniz_full": "Theinas miniz",
     "icon_toolbar_show_thumb_slider": "Tano i lad daeras emig",
     "icon_toolbar_show_lang_combo": "Tano i narth lem",
     "adjusting": "Dartho, gwistad...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Theinas"
+    },
+    "explorer_thumbnails": {
+      "title": "Emig vi Explorer Windows",
+      "update_offer": "Cýrad an emig i pherf vi Explorer Windows sí. Anírach cýrad hí ?\nErui i hîr i gonodor cýra hen.\nCýro hen ir anírach, o narth Pan.",
+      "installed": "I emig i pherf edrannen vi Explorer Windows.",
+      "updated": "I emig i pherf vi Explorer Windows cýrannen.",
+      "uninstalled": "I emig i pherf hollen vi Explorer Windows.",
+      "restart_uninstall": "I garf eno edrannen vi Explorer Windows : haedannen na i edrad abor i gonodor.",
+      "restart_update": "I garf iaur, eno edrannen vi Explorer Windows, haedannen na i edrad abor i gonodor.",
+      "failed": "Ú-garnen :\n{error}",
+      "exit_code": "noth methed {code}"
     },
     "replace_corrupted_image": {
       "title": "Adpanno i em feithannen",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Theinas 7-Zip",
     "nfo_editor": "Echad a gwistad perlais NFO",
     "nfo_editor_content": "Parlas NFO parlas pith (tâl .nfo) an haudhad golu i levn : narn thent, ceryn, serth…\n\nAn echad parlas NFO, maetho i aerem vi lîr carf, i narth Parlas, egor Apho na forvo vi sarnem. I garf sí ero ir i harnem ú-lost. Anno eneth ar narn : i barlas panna vi sarnem, pen tolthad egor haudhad.\n\nAn gwistad parlas NFO, Apho edaid vi hen vi sarnem. I henneth edra na i eneth ar i narn, ar ce gwistach hin. Vi pain, i garth haudhannen vi narth Dangaro.",
+    "explorer_thumbnails": "Emig vi Explorer Windows",
+    "explorer_thumbnails_content": "MosaicView ce tana i gwael i pherf lín sui emig vi Explorer Windows, sennui i aerem i barlas, an perlais CBZ, CBR, CB7, CBT, EPUB ar PDF. I gwael i balt minui i barf, sui vi sarnem MosaicView.\n\n• Edrad : narth Pan, « Edro i emig vi Explorer Windows ». Erui i hîr i gonodor edra hen : Windows mabed i nunnad lín, egor i beth dolen i hîr i gonodor. Ab hen, Windows tana i emig an pain vi gonodor, ir MosaicView hollen.\n• Cýrad : ir cýrad an emig sí, MosaicView anna hen erlu, ir iesta. Ce cýrach hen ir anírach, o narth Pan, « Cýro i emig vi Explorer Windows ».\n• Holad : narth Pan, « Holo i emig vi Explorer Windows ». Ir i garf eno edrannen vi Explorer Windows, haedannen na i edrad abor i gonodor. I emig tanannen ce dartha lû ; ab hen, Windows lítha hain.\n\nAn tanad i emig, Windows maetha garf i edra MosaicView ir Edro. MosaicView echad adu i garf hen, MosaicViewThumbnails.dll ar 7z.dll, vi colch C:\\Program Files\\MosaicView\\Thumbnails, ú-vi colch MosaicView. Dartha sí ir haedach MosaicView : holo i emig nui haedad MosaicView.\n\nAn perlais PDF dolen na AES-256, egor othovor feithannen, emig ú-sí : Windows henna hain an echad i emig, ar ú-edra hain.",
     "metadata": "Golu ComicVine",
     "metadata_content": "MosaicView ce toltha na gaud i olu i pherf lín (enas, lîr, noth, ceryn, narn thent...) o i dond-golu ComicVine, palt-nath echannen na covas.\n\nRhaed parf er : edro parf, ar maetho i garf vi lîr carf egor i narth Golu. Grest na paid tâd edra : cilo minui i lîr, ar i noth. I olu teithannen vi parlas ComicInfo.xml vi levn.\n\nRhaed hoth : dodo colch egor cylch vi sarnem ar cilo « Tolthad golu na hoth », egor maetho i garf vi lîr carf egor i narth Golu. I grest edra an pain perlais hirnen (CBZ, CBR, CB7, CBT, PDF). I pherlais ú-CBZ gwistannen na gaud na CBZ ab teithad i olu.\n\nLedil API : ledil API ComicVine lain baurannen. I maethas tana i ven an tolthad hen. Tolthannen vi comicvine.gamespot.com ab echad genediad. I ledil ú-haudhannen pen hûl : barn na Windows DPAPI ar hennui ero na genediad Windows lín.\n\nTaeg API : i daeg hin o ComicVine ar ú-gwistui.\n• 200 mabed an eithel ar an oreth. Ir i daeg hirnen, i gestad ú-garnen an i methed i oreth.\n• 100 hirnen beleg an mabed : an lîr na nyth laew, i gestad thagnen vi mabed laew.\n• 1 mabed an s davnen na i balt-nath. An garthad, MosaicView dartha 2 s mîn mabed : mabed lim ce caetha taeg.\n\nCant men ComicVine : men palt ComicVine ce gar cant tâd, o i în tîn. MosaicView ista pain.\n• Cant sain : comicvine.gamespot.com/.../4000-XXXXX an noth, comicvine.gamespot.com/.../4050-XXXXX an lîr.\n• Cant iaur : comicvine.com/.../37-XXXXX an noth (i noth ab - ain ; ero i sad ar i noth minui gwistannen).\n\nI garf hen o i maethas lain {scraper}.",
     "page_types": "Cant palt",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Gwelthad ZIP senu",
     "show_duplicates": "Maetho i ngwenyn",
     "show_distillat": "Edannad ú-dolen",
-    "show_error_log": "Edro i narth dŷl"
+    "show_error_log": "Edro i narth dŷl",
+    "explorer_thumbnails_on": "Edro i emig vi Explorer Windows",
+    "explorer_thumbnails_off": "Holo i emig vi Explorer Windows",
+    "explorer_thumbnails_update": "Cýro i emig vi Explorer Windows"
   },
   "updates": {
     "dialog_title": "Cýrad",

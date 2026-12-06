@@ -37,6 +37,8 @@
     "join_button": "Mulai",
     "validate_crop": "Konfirmasi pemotongan",
     "ok": "OK",
+    "install": "Instal",
+    "not_now": "Tidak sekarang",
     "close": "Tutup",
     "apply_and_save": "Terapkan perubahan dan simpan file",
     "apply_and_create": "Terapkan perubahan dan buat file CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "File CB7 berbasis format 7z, yang dikembangkan oleh Igor Pavlov dan didistribusikan di bawah lisensi GNU LGPL.\n\nMosaicView dapat membuka file CB7 berkat 7-Zip — utilitas gratis dan sumber terbuka.\n\nSitus resmi: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Lihat lisensi 7-Zip",
     "license_7zip_full": "Lisensi 7-Zip",
+    "license_miniz_full": "Lisensi miniz",
     "icon_toolbar_show_thumb_slider": "Tampilkan penggeser ukuran thumbnail",
     "icon_toolbar_show_lang_combo": "Tampilkan pemilih bahasa",
     "adjusting": "Harap tunggu, penyesuaian sedang berlangsung...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Lisensi"
+    },
+    "explorer_thumbnails": {
+      "title": "Thumbnail di Explorer",
+      "update_offer": "Pembaruan untuk tampilan thumbnail komik di Windows Explorer tersedia. Apakah Anda ingin menginstalnya sekarang?\nInstalasi memerlukan hak administrator.\nAnda juga dapat menginstalnya nanti dari menu Sistem.",
+      "installed": "Thumbnail komik diaktifkan di Windows Explorer.",
+      "updated": "Thumbnail komik di Windows Explorer sudah versi terbaru.",
+      "uninstalled": "Thumbnail komik dinonaktifkan di Windows Explorer.",
+      "restart_uninstall": "Modul yang menampilkannya masih dibuka oleh Explorer: modul ini akan dihapus dari komputer saat komputer dimulai ulang berikutnya.",
+      "restart_update": "Versi lama modul, yang masih dibuka oleh Explorer, akan dihapus saat komputer dimulai ulang berikutnya.",
+      "failed": "Operasi tidak selesai:\n{error}",
+      "exit_code": "kode keluar {code}"
     },
     "replace_corrupted_image": {
       "title": "Ganti gambar yang rusak",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Lisensi 7-Zip",
     "nfo_editor": "Membuat dan mengedit file NFO",
     "nfo_editor_content": "File NFO adalah file teks (dengan ekstensi .nfo) yang digunakan untuk menyimpan informasi tentang arsip: sinopsis, kredit, catatan…\n\nUntuk membuat file NFO, gunakan ikon khusus di toolbar, menu File, atau menu konteks (klik kanan pada mosaik). Perintah ini hanya tersedia ketika mosaik tidak kosong. Masukkan nama dan konten: file disisipkan langsung ke dalam mosaik tanpa ekstraksi atau penyimpanan sementara.\n\nUntuk mengedit file NFO yang sudah ada, klik dua kali padanya di mosaik. Jendela terbuka dengan nama dan konten saat ini yang sudah diisi, keduanya dapat diedit. Dalam kedua kasus, operasi dicatat dalam riwayat urungkan.",
+    "explorer_thumbnails": "Thumbnail di Explorer",
+    "explorer_thumbnails_content": "MosaicView dapat menampilkan sampul komik Anda sebagai thumbnail di Windows Explorer, sebagai pengganti ikon file, untuk format CBZ, CBR, CB7, CBT, EPUB, dan PDF. Sampul adalah halaman pertama komik, dipilih seperti pada mosaik MosaicView.\n\n• Mengaktifkan: menu Sistem, \"Aktifkan thumbnail di Explorer\". Instalasi memerlukan hak administrator: Windows meminta persetujuan Anda, atau kata sandi akun administrator. Thumbnail kemudian ditampilkan untuk semua akun di komputer, bahkan saat MosaicView ditutup.\n• Pembaruan: saat pembaruan tampilan thumbnail tersedia, MosaicView menawarkannya kepada Anda satu kali, saat dimulai. Anda juga dapat menginstalnya kapan saja dari menu Sistem, \"Perbarui thumbnail di Explorer\".\n• Menonaktifkan: menu Sistem, \"Nonaktifkan thumbnail di Explorer\". Jika modul yang menampilkan thumbnail masih dibuka oleh Explorer, modul ini dihapus saat komputer dimulai ulang berikutnya. Thumbnail yang sudah ditampilkan dapat tetap terlihat beberapa saat, sampai Windows melupakannya.\n\nUntuk menampilkan thumbnail, Windows menggunakan modul yang diinstal oleh MosaicView saat pengaktifan. Modul ini, yang terdiri dari file MosaicViewThumbnails.dll dan 7z.dll, disalin ke folder C:\\Program Files\\MosaicView\\Thumbnails, bukan ke folder MosaicView. Karena itu, modul ini tetap ada jika Anda menghapus MosaicView: nonaktifkan thumbnail sebelum menghapusnya.\n\nBeberapa PDF tidak memiliki thumbnail: PDF yang dilindungi enkripsi AES-256, dan PDF yang terlalu rusak. Windows, yang membacanya untuk membuat thumbnail, tidak dapat membukanya.",
     "metadata": "Metadata ComicVine",
     "metadata_content": "MosaicView memungkinkan pengambilan metadata komik Anda (judul, seri, nomor, penulis, ringkasan...) secara otomatis dari basis data ComicVine, situs kolaboratif yang dikelola komunitas.\n\nMode tunggal: buka komik, lalu gunakan tombol bilah alat atau menu Metadata. Wizard dua langkah terbuka: pilih dulu seri, lalu nomor yang sesuai. Metadata ditulis ke ComicInfo.xml di dalam arsip.\n\nMode massal: lepaskan satu atau beberapa folder ke mosaik dan pilih \"Impor metadata massal\", atau gunakan tombol khusus di bilah alat atau menu Metadata. Wizard terbuka berturut-turut untuk setiap file yang ditemukan (CBZ, CBR, CB7, CBT, PDF). File non-CBZ dikonversi otomatis ke CBZ setelah penulisan metadata.\n\nKunci API: diperlukan kunci API ComicVine gratis. Aplikasi akan memandu Anda mendapatkannya. Diperoleh di comicvine.gamespot.com setelah membuat akun. Kunci tidak pernah disimpan dalam teks biasa: dienkripsi oleh Windows DPAPI dan hanya dapat dibaca oleh akun Windows Anda.\n\nBatasan API: batasan ini diberlakukan oleh ComicVine dan tidak dapat dihindari.\n• 200 permintaan per sumber daya per jam. Jika batas ini tercapai, pencarian gagal sementara hingga akhir jam.\n• Maksimum 100 hasil per permintaan, yang memaksa pencarian dibagi menjadi beberapa panggilan untuk seri dengan banyak nomor.\n• 1 permintaan per detik diizinkan oleh situs. Demi keamanan, MosaicView menunggu 2 detik di antara setiap permintaan, karena permintaan yang lebih cepat sangat mungkin menyebabkan pemblokiran sementara.\n\nFormat alamat ComicVine: alamat halaman ComicVine dapat muncul dalam salah satu dari dua format tergantung usianya. MosaicView mengenali keduanya tanpa perbedaan.\n• Format saat ini: comicvine.gamespot.com/.../4000-XXXXX untuk nomor, comicvine.gamespot.com/.../4050-XXXXX untuk seri.\n• Format lama: comicvine.com/.../37-XXXXX untuk nomor (angka setelah tanda hubung adalah ID yang sama; hanya domain dan awalan yang berubah).\n\nFitur ini sepenuhnya didasarkan pada proyek sumber terbuka {scraper}.",
     "page_types": "Jenis halaman",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Kompresi ZIP default",
     "show_duplicates": "Kelola duplikat",
     "show_distillat": "Iklan tanpa malu",
-    "show_error_log": "Buka log kesalahan"
+    "show_error_log": "Buka log kesalahan",
+    "explorer_thumbnails_on": "Aktifkan thumbnail di Explorer",
+    "explorer_thumbnails_off": "Nonaktifkan thumbnail di Explorer",
+    "explorer_thumbnails_update": "Perbarui thumbnail di Explorer"
   },
   "updates": {
     "dialog_title": "Pembaruan",

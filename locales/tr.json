@@ -37,6 +37,8 @@
     "join_button": "Başla",
     "validate_crop": "Kırpmayı onayla",
     "ok": "Tamam",
+    "install": "Yükle",
+    "not_now": "Şimdi değil",
     "close": "Kapat",
     "apply_and_save": "Değişiklikleri uygula ve dosyayı kaydet",
     "apply_and_create": "Değişiklikleri uygula ve CBZ dosyası oluştur",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7 dosyaları, Igor Pavlov tarafından geliştirilen ve GNU LGPL lisansı altında dağıtılan 7z biçimine dayanmaktadır.\n\nMosaicView, 7-Zip sayesinde CB7 dosyalarını açabilir — ücretsiz ve açık kaynaklı bir yardımcı program.\n\nResmi web sitesi: <https://www.7-zip.org/>",
     "view_full_7zip_license": "7-Zip lisansını görüntüle",
     "license_7zip_full": "7-Zip Lisansı",
+    "license_miniz_full": "miniz Lisansı",
     "icon_toolbar_show_thumb_slider": "Küçük resim boyutu kaydırıcısını göster",
     "icon_toolbar_show_lang_combo": "Dil seçiciyi göster",
     "adjusting": "Lütfen bekleyin, ayarlamalar devam ediyor...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Lisans"
+    },
+    "explorer_thumbnails": {
+      "title": "Dosya Gezgini'nde küçük resimler",
+      "update_offer": "Windows Dosya Gezgini'nde çizgi roman küçük resimlerinin gösterimi için bir güncelleme mevcut. Şimdi yüklemek istiyor musunuz?\nYükleme, yönetici hakları gerektirir.\nDaha sonra Sistem menüsünden de yükleyebilirsiniz.",
+      "installed": "Çizgi roman küçük resimleri Windows Dosya Gezgini'nde etkinleştirildi.",
+      "updated": "Windows Dosya Gezgini'ndeki çizgi roman küçük resimleri güncel.",
+      "uninstalled": "Çizgi roman küçük resimleri Windows Dosya Gezgini'nde devre dışı bırakıldı.",
+      "restart_uninstall": "Onları gösteren modül Dosya Gezgini tarafından hâlâ açık tutuluyor: bilgisayarın bir sonraki yeniden başlatılmasında silinecek.",
+      "restart_update": "Modülün Dosya Gezgini tarafından hâlâ açık tutulan eski sürümü, bilgisayarın bir sonraki yeniden başlatılmasında silinecek.",
+      "failed": "İşlem tamamlanamadı:\n{error}",
+      "exit_code": "çıkış kodu {code}"
     },
     "replace_corrupted_image": {
       "title": "Bozuk görüntüyü değiştir",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip Lisansı",
     "nfo_editor": "NFO dosyaları oluşturma ve düzenleme",
     "nfo_editor_content": "NFO dosyası, arşiv hakkında bilgi depolamak için kullanılan bir metin dosyasıdır (.nfo uzantılı): özet, katkıda bulunanlar, notlar…\n\nBir NFO dosyası oluşturmak için araç çubuğundaki özel simgeyi, Dosya menüsünü veya bağlam menüsünü (mozaiğe sağ tıklayın) kullanın. Komut yalnızca mozaik boş olmadığında kullanılabilir. Bir ad ve içerik girin: dosya, çıkarma veya ara kaydetme işlemi yapılmadan doğrudan mozaiğe eklenir.\n\nMevcut bir NFO dosyasını düzenlemek için mozaikte üzerine çift tıklayın. Pencere, mevcut ad ve içerikle önceden doldurulmuş olarak açılır; ikisi de düzenlenebilir. Her iki durumda da işlem geri alma geçmişine kaydedilir.",
+    "explorer_thumbnails": "Dosya Gezgini'nde küçük resimler",
+    "explorer_thumbnails_content": "MosaicView, CBZ, CBR, CB7, CBT, EPUB ve PDF biçimleri için çizgi romanlarınızın kapağını Windows Dosya Gezgini'nde dosya simgesi yerine küçük resim olarak gösterebilir. Kapak, çizgi romanın ilk sayfasıdır ve MosaicView mozaiğindeki gibi seçilir.\n\n• Etkinleştirme: Sistem menüsü, \"Dosya Gezgini'nde küçük resimleri etkinleştir\". Yükleme, yönetici hakları gerektirir: Windows onayınızı veya bir yönetici hesabının parolasını ister. Küçük resimler daha sonra, MosaicView kapalıyken bile bilgisayardaki tüm hesaplar için gösterilir.\n• Güncelleme: küçük resimlerin gösterimi için bir güncelleme mevcut olduğunda, MosaicView bunu size başlangıçta bir kez önerir. Bunu istediğiniz zaman Sistem menüsünden, \"Dosya Gezgini'nde küçük resimleri güncelle\" ile de yükleyebilirsiniz.\n• Devre dışı bırakma: Sistem menüsü, \"Dosya Gezgini'nde küçük resimleri devre dışı bırak\". Küçük resimleri gösteren modül Dosya Gezgini tarafından hâlâ açık tutuluyorsa, bilgisayarın bir sonraki yeniden başlatılmasında silinir. Zaten gösterilen küçük resimler, Windows onları unutana kadar bir süre görünür kalabilir.\n\nKüçük resimleri göstermek için Windows, MosaicView'in etkinleştirme sırasında yüklediği bir modül kullanır. MosaicViewThumbnails.dll ve 7z.dll dosyalarından oluşan bu modül, MosaicView klasörüne değil, C:\\Program Files\\MosaicView\\Thumbnails klasörüne kopyalanır. Bu nedenle MosaicView'i silerseniz yerinde kalır: silmeden önce küçük resimleri devre dışı bırakın.\n\nBazı PDF'lerin küçük resmi yoktur: AES-256 şifrelemesiyle korunanlar ve çok hasarlı olanlar. Küçük resmi oluşturmak için onları okuyan Windows, bunları açamaz.",
     "metadata": "ComicVine meta verileri",
     "metadata_content": "MosaicView, çizgi romanlarınızın meta verilerini (başlık, seri, numara, yazarlar, özet...) topluluk tarafından sürdürülen işbirlikçi bir site olan ComicVine veritabanından otomatik olarak almanızı sağlar.\n\nTekli mod: bir çizgi roman açın, ardından araç çubuğundaki düğmeyi veya Meta Veriler menüsünü kullanın. İki adımlı bir sihirbaz açılır: önce seriyi seçin, ardından ilgili sayıyı. Meta veriler arşiv içindeki ComicInfo.xml dosyasına yazılır.\n\nToplu mod: bir veya daha fazla klasörü mozaiğe bırakın ve \"Toplu meta veri içe aktarımı\"nı seçin, veya araç çubuğundaki özel düğmeyi ya da Meta Veriler menüsünü kullanın. Sihirbaz bulunan her dosya için sırayla açılır (CBZ, CBR, CB7, CBT, PDF). CBZ olmayan dosyalar, meta veriler yazıldıktan sonra otomatik olarak CBZ'ye dönüştürülür.\n\nAPI anahtarı: Ücretsiz bir ComicVine API anahtarı gereklidir. Uygulama, anahtarı edinmeniz için sizi yönlendirecektir. comicvine.gamespot.com'da hesap oluşturduktan sonra edinilir. Anahtar asla düz metin olarak saklanmaz: Windows DPAPI tarafından şifrelenir ve yalnızca Windows hesabınız tarafından okunabilir.\n\nAPI sınırlamaları: bu sınırlamalar ComicVine tarafından uygulanmaktadır ve atlatılamaz.\n• Saat başına kaynak başına 200 istek. Bu sınıra ulaşıldığında, saatin sonuna kadar aramalar geçici olarak başarısız olur.\n• İstek başına maksimum 100 sonuç, bu da çok sayıda sayı içeren seriler için aramaların birden fazla çağrıya bölünmesini zorunlu kılar.\n• Site tarafından saniyede 1 istek izin verilmektedir. Güvenlik açısından MosaicView her istek arasında 2 saniye bekler, çünkü daha hızlı istekler geçici engellemelere neden olma olasılığı çok yüksektir.\n\nComicVine adres biçimleri: bir ComicVine sayfa adresi, eskiliğine bağlı olarak iki biçimden birinde görünebilir. MosaicView her ikisini de aynı şekilde tanır.\n• Güncel biçim: bir sayı için comicvine.gamespot.com/.../4000-XXXXX, bir seri için comicvine.gamespot.com/.../4050-XXXXX.\n• Eski biçim: bir sayı için comicvine.com/.../37-XXXXX (tireden sonraki numara aynı kimliktir; yalnızca alan adı ve önek değişmiştir).\n\nBu özellik tamamen açık kaynaklı {scraper} projesine dayanmaktadır.",
     "page_types": "Sayfa türü",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Varsayılan ZIP sıkıştırma",
     "show_duplicates": "Yinelenenleri yönet",
     "show_distillat": "Yüzsüz reklam",
-    "show_error_log": "Hata günlüğünü aç"
+    "show_error_log": "Hata günlüğünü aç",
+    "explorer_thumbnails_on": "Dosya Gezgini'nde küçük resimleri etkinleştir",
+    "explorer_thumbnails_off": "Dosya Gezgini'nde küçük resimleri devre dışı bırak",
+    "explorer_thumbnails_update": "Dosya Gezgini'nde küçük resimleri güncelle"
   },
   "updates": {
     "dialog_title": "Güncellemeler",

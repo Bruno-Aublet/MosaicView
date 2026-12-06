@@ -36,6 +36,10 @@ __pycache__/
 build/
 dist/
 
+# Programmes d'essai de la DLL des vignettes, une fois compilés
+thumbnail_provider/tests/*.exe
+thumbnail_provider/tests/*.obj
+
 # Fichiers temporaires Windows
 Thumbs.db
 desktop.ini

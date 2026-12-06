@@ -37,6 +37,8 @@
     "join_button": "시작",
     "validate_crop": "자르기 확인",
     "ok": "확인",
+    "install": "설치",
+    "not_now": "나중에",
     "close": "닫기",
     "apply_and_save": "변경 사항을 적용하고 파일 저장",
     "apply_and_create": "변경 사항을 적용하고 CBZ 파일 생성",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7 파일은 Igor Pavlov가 개발하고 GNU LGPL 라이선스 하에 배포되는 7z 형식을 기반으로 합니다.\n\nMosaicView는 7-Zip 덕분에 CB7 파일을 열 수 있습니다 — 무료 오픈 소스 유틸리티.\n\n공식 웹사이트: <https://www.7-zip.org/>",
     "view_full_7zip_license": "7-Zip 라이선스 보기",
     "license_7zip_full": "7-Zip 라이선스",
+    "license_miniz_full": "miniz 라이선스",
     "icon_toolbar_show_thumb_slider": "썸네일 크기 슬라이더 표시",
     "icon_toolbar_show_lang_combo": "언어 선택기 표시",
     "adjusting": "잠시 기다려 주세요, 조정 중...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - 라이선스"
+    },
+    "explorer_thumbnails": {
+      "title": "탐색기의 썸네일",
+      "update_offer": "Windows 탐색기의 만화 썸네일 표시 업데이트를 사용할 수 있습니다. 지금 설치하시겠습니까?\n설치하려면 관리자 권한이 필요합니다.\n나중에 시스템 메뉴에서 설치할 수도 있습니다.",
+      "installed": "Windows 탐색기에서 만화 썸네일이 활성화되었습니다.",
+      "updated": "Windows 탐색기의 만화 썸네일이 최신 상태입니다.",
+      "uninstalled": "Windows 탐색기에서 만화 썸네일이 비활성화되었습니다.",
+      "restart_uninstall": "썸네일을 표시하던 모듈이 아직 탐색기에서 열려 있습니다. 다음에 다시 시작할 때 컴퓨터에서 삭제됩니다.",
+      "restart_update": "아직 탐색기에서 열려 있는 이전 버전의 모듈은 컴퓨터를 다음에 다시 시작할 때 삭제됩니다.",
+      "failed": "작업을 완료하지 못했습니다:\n{error}",
+      "exit_code": "종료 코드 {code}"
     },
     "replace_corrupted_image": {
       "title": "손상된 이미지 교체",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip 라이선스",
     "nfo_editor": "NFO 파일 만들기 및 편집",
     "nfo_editor_content": "NFO 파일은 아카이브에 대한 정보(시놉시스, 크레딧, 메모 등)를 저장하는 텍스트 파일(.nfo 확장자)입니다.\n\nNFO 파일을 만들려면 도구 모음의 전용 아이콘, 파일 메뉴 또는 컨텍스트 메뉴(모자이크 우클릭)를 사용하세요. 모자이크가 비어 있지 않을 때만 명령을 사용할 수 있습니다. 이름과 내용을 입력하면 파일이 추출이나 중간 저장 없이 모자이크에 직접 삽입됩니다.\n\n기존 NFO 파일을 편집하려면 모자이크에서 더블 클릭하세요. 창이 현재 이름과 내용으로 미리 채워진 상태로 열리며 둘 다 편집할 수 있습니다. 두 경우 모두 작업이 실행 취소 기록에 저장됩니다.",
+    "explorer_thumbnails": "탐색기의 썸네일",
+    "explorer_thumbnails_content": "MosaicView는 CBZ, CBR, CB7, CBT, EPUB, PDF 형식의 만화에 대해 Windows 탐색기에서 파일 아이콘 대신 표지를 썸네일로 표시할 수 있습니다. 표지는 만화의 첫 페이지이며, MosaicView의 모자이크에서와 같은 방식으로 선택됩니다.\n\n• 활성화: 시스템 메뉴, \"탐색기에서 썸네일 활성화\". 설치하려면 관리자 권한이 필요합니다. Windows가 사용자의 동의 또는 관리자 계정의 암호를 요청합니다. 그 후 썸네일은 MosaicView가 닫혀 있어도 컴퓨터의 모든 계정에서 표시됩니다.\n• 업데이트: 썸네일 표시 업데이트를 사용할 수 있으면 MosaicView가 시작할 때 한 번 제안합니다. 언제든지 시스템 메뉴의 \"탐색기에서 썸네일 업데이트\"에서 설치할 수도 있습니다.\n• 비활성화: 시스템 메뉴, \"탐색기에서 썸네일 비활성화\". 썸네일을 표시하던 모듈이 아직 탐색기에서 열려 있으면 다음에 컴퓨터를 다시 시작할 때 삭제됩니다. 이미 표시된 썸네일은 Windows가 잊을 때까지 잠시 보일 수 있습니다.\n\n썸네일을 표시하기 위해 Windows는 MosaicView가 활성화할 때 설치하는 모듈을 사용합니다. MosaicViewThumbnails.dll과 7z.dll 파일로 구성된 이 모듈은 MosaicView 폴더가 아니라 C:\\Program Files\\MosaicView\\Thumbnails 폴더에 복사됩니다. 따라서 MosaicView를 삭제해도 그대로 남아 있습니다. 삭제하기 전에 썸네일을 비활성화하세요.\n\n일부 PDF에는 썸네일이 없습니다. AES-256 암호화로 보호된 PDF와 너무 손상된 PDF입니다. 썸네일을 만들기 위해 이 파일들을 읽는 Windows가 이를 열 수 없기 때문입니다.",
     "metadata": "ComicVine 메타데이터",
     "metadata_content": "MosaicView를 사용하면 커뮤니티가 유지 관리하는 협업 사이트인 ComicVine 데이터베이스에서 만화책의 메타데이터(제목, 시리즈, 번호, 저자, 요약...)를 자동으로 가져올 수 있습니다.\n\n단일 모드: 만화책을 열고 도구 모음 버튼이나 메타데이터 메뉴를 사용합니다. 2단계 마법사가 열립니다: 먼저 시리즈를 선택하고 해당 에피소드를 선택합니다. 메타데이터는 아카이브 내부의 ComicInfo.xml에 기록됩니다.\n\n일괄 모드: 하나 이상의 폴더를 모자이크에 놓고 \"메타데이터 일괄 가져오기\"를 선택하거나, 도구 모음의 전용 버튼 또는 메타데이터 메뉴를 사용합니다. 마법사는 발견된 각 파일(CBZ, CBR, CB7, CBT, PDF)에 대해 순차적으로 열립니다. 비 CBZ 파일은 메타데이터 작성 후 자동으로 CBZ로 변환됩니다.\n\nAPI 키: 무료 ComicVine API 키가 필요합니다. 애플리케이션이 키 획득 방법을 안내합니다. comicvine.gamespot.com에서 계정 생성 후 얻을 수 있습니다. 키는 절대 일반 텍스트로 저장되지 않습니다. Windows DPAPI로 암호화되며 Windows 계정만 읽을 수 있습니다.\n\nAPI 제한: 이 제한은 ComicVine이 부과한 것으로 우회할 수 없습니다.\n• 시간당 리소스당 200개 요청. 이 한도에 도달하면 시간이 끝날 때까지 검색이 일시적으로 실패합니다.\n• 요청당 최대 100개 결과, 에피소드가 많은 시리즈의 경우 여러 번의 호출로 검색을 분할해야 합니다.\n• 사이트에서 초당 1개 요청이 허용됩니다. 안전을 위해 MosaicView는 각 요청 사이에 2초를 기다립니다. 더 빠른 요청은 일시적인 차단을 일으킬 가능성이 높기 때문입니다.\n\nComicVine 주소 형식: ComicVine 페이지 주소는 오래된 정도에 따라 두 가지 형식 중 하나로 나타날 수 있습니다. MosaicView는 두 형식을 모두 동일하게 인식합니다.\n• 현재 형식: 호는 comicvine.gamespot.com/.../4000-XXXXX, 시리즈는 comicvine.gamespot.com/.../4050-XXXXX.\n• 이전 형식: 호는 comicvine.com/.../37-XXXXX (하이픈 뒤의 번호는 동일한 식별자이며, 도메인과 접두사만 변경되었습니다).\n\n이 기능은 오픈 소스 프로젝트 {scraper}를 완전히 기반으로 합니다.",
     "page_types": "페이지 유형",
@@ -2156,7 +2172,10 @@
     "zip_compression": "기본 ZIP 압축",
     "show_duplicates": "중복 페이지 관리",
     "show_distillat": "뻔뻔한 광고",
-    "show_error_log": "오류 로그 열기"
+    "show_error_log": "오류 로그 열기",
+    "explorer_thumbnails_on": "탐색기에서 썸네일 활성화",
+    "explorer_thumbnails_off": "탐색기에서 썸네일 비활성화",
+    "explorer_thumbnails_update": "탐색기에서 썸네일 업데이트"
   },
   "updates": {
     "dialog_title": "업데이트",

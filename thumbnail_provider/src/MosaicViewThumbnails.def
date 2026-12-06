@@ -1,0 +1,6 @@
+LIBRARY MosaicViewThumbnails
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE
+    MosaicViewTestCover
+    MosaicViewTestPdf

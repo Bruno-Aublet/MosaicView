@@ -37,6 +37,8 @@
     "join_button": "Bắt đầu",
     "validate_crop": "Xác nhận cắt xén",
     "ok": "OK",
+    "install": "Cài đặt",
+    "not_now": "Để sau",
     "close": "Đóng",
     "apply_and_save": "Áp dụng thay đổi và lưu tệp",
     "apply_and_create": "Áp dụng thay đổi và tạo tệp CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "Các tệp CB7 dựa trên định dạng 7z, được phát triển bởi Igor Pavlov và phân phối theo giấy phép GNU LGPL.\n\nMosaicView có thể mở tệp CB7 nhờ 7-Zip — một tiện ích miễn phí và mã nguồn mở.\n\nTrang web chính thức: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Xem giấy phép 7-Zip",
     "license_7zip_full": "Giấy phép 7-Zip",
+    "license_miniz_full": "Giấy phép miniz",
     "icon_toolbar_show_thumb_slider": "Hiển thị thanh trượt kích thước hình thu nhỏ",
     "icon_toolbar_show_lang_combo": "Hiển thị bộ chọn ngôn ngữ",
     "adjusting": "Vui lòng chờ, đang điều chỉnh...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Giấy phép"
+    },
+    "explorer_thumbnails": {
+      "title": "Hình thu nhỏ trong Explorer",
+      "update_offer": "Đã có bản cập nhật cho việc hiển thị hình thu nhỏ truyện tranh trong Windows Explorer. Bạn có muốn cài đặt ngay bây giờ không?\nViệc cài đặt cần quyền quản trị viên.\nBạn cũng có thể cài đặt sau từ menu Hệ thống.",
+      "installed": "Hình thu nhỏ truyện tranh đã được bật trong Windows Explorer.",
+      "updated": "Hình thu nhỏ truyện tranh trong Windows Explorer đã được cập nhật.",
+      "uninstalled": "Hình thu nhỏ truyện tranh đã được tắt trong Windows Explorer.",
+      "restart_uninstall": "Mô-đun hiển thị chúng vẫn đang được Explorer mở: mô-đun này sẽ bị xóa khỏi máy tính ở lần khởi động lại tiếp theo.",
+      "restart_update": "Phiên bản cũ của mô-đun, vẫn đang được Explorer mở, sẽ bị xóa ở lần khởi động lại máy tính tiếp theo.",
+      "failed": "Thao tác chưa hoàn tất:\n{error}",
+      "exit_code": "mã thoát {code}"
     },
     "replace_corrupted_image": {
       "title": "Thay thế hình ảnh bị hỏng",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Giấy phép 7-Zip",
     "nfo_editor": "Tạo và chỉnh sửa tệp NFO",
     "nfo_editor_content": "Tệp NFO là tệp văn bản (với phần mở rộng .nfo) dùng để lưu trữ thông tin về kho lưu trữ: tóm tắt, ghi công, ghi chú…\n\nĐể tạo tệp NFO, hãy dùng biểu tượng chuyên dụng trong thanh công cụ, menu Tệp hoặc menu ngữ cảnh (nhấp chuột phải vào bức khảm). Lệnh chỉ khả dụng khi bức khảm không trống. Nhập tên và nội dung: tệp được chèn trực tiếp vào bức khảm mà không cần trích xuất hay lưu trung gian.\n\nĐể chỉnh sửa tệp NFO hiện có, nhấp đúp vào nó trong bức khảm. Cửa sổ mở ra với tên và nội dung hiện tại được điền sẵn, cả hai đều có thể chỉnh sửa. Trong cả hai trường hợp, thao tác được ghi vào lịch sử hoàn tác.",
+    "explorer_thumbnails": "Hình thu nhỏ trong Explorer",
+    "explorer_thumbnails_content": "MosaicView có thể hiển thị bìa truyện tranh của bạn dưới dạng hình thu nhỏ trong Windows Explorer, thay cho biểu tượng của tệp, với các định dạng CBZ, CBR, CB7, CBT, EPUB và PDF. Bìa là trang đầu tiên của truyện tranh, được chọn giống như trong bức khảm của MosaicView.\n\n• Bật: menu Hệ thống, \"Bật hình thu nhỏ trong Explorer\". Việc cài đặt cần quyền quản trị viên: Windows sẽ hỏi sự đồng ý của bạn, hoặc mật khẩu của một tài khoản quản trị viên. Sau đó, hình thu nhỏ được hiển thị cho mọi tài khoản trên máy tính, kể cả khi MosaicView đã đóng.\n• Cập nhật: khi có bản cập nhật cho việc hiển thị hình thu nhỏ, MosaicView sẽ đề xuất cho bạn một lần, lúc khởi động. Bạn cũng có thể cài đặt bất cứ lúc nào từ menu Hệ thống, \"Cập nhật hình thu nhỏ trong Explorer\".\n• Tắt: menu Hệ thống, \"Tắt hình thu nhỏ trong Explorer\". Nếu mô-đun hiển thị hình thu nhỏ vẫn đang được Explorer mở, mô-đun này sẽ bị xóa ở lần khởi động lại máy tính tiếp theo. Các hình thu nhỏ đã hiển thị có thể vẫn còn thấy được một lúc, cho đến khi Windows quên chúng.\n\nĐể hiển thị hình thu nhỏ, Windows dùng một mô-đun mà MosaicView cài đặt khi bật. Mô-đun này, gồm các tệp MosaicViewThumbnails.dll và 7z.dll, được sao chép vào thư mục C:\\Program Files\\MosaicView\\Thumbnails, chứ không phải vào thư mục của MosaicView. Vì vậy, nó vẫn ở nguyên chỗ nếu bạn xóa MosaicView: hãy tắt hình thu nhỏ trước khi xóa MosaicView.\n\nMột số tệp PDF không có hình thu nhỏ: các tệp được bảo vệ bằng mã hóa AES-256, và các tệp bị hỏng quá nặng. Windows, vốn đọc chúng để tạo hình thu nhỏ, không mở được chúng.",
     "metadata": "Siêu dữ liệu ComicVine",
     "metadata_content": "MosaicView cho phép tự động truy xuất siêu dữ liệu truyện tranh của bạn (tiêu đề, bộ truyện, số, tác giả, tóm tắt...) từ cơ sở dữ liệu ComicVine, một trang web cộng tác do cộng đồng duy trì.\n\nChế độ đơn lẻ: mở một cuốn truyện tranh, sau đó sử dụng nút trên thanh công cụ hoặc menu Siêu dữ liệu. Trình hướng dẫn hai bước mở ra: chọn bộ truyện trước, sau đó chọn số tương ứng. Siêu dữ liệu được ghi vào ComicInfo.xml bên trong kho lưu trữ.\n\nChế độ hàng loạt: thả một hoặc nhiều thư mục vào bức khảm và chọn \"Nhập siêu dữ liệu hàng loạt\", hoặc sử dụng nút chuyên dụng trên thanh công cụ hoặc menu Siêu dữ liệu. Trình hướng dẫn mở lần lượt cho mỗi tệp được tìm thấy (CBZ, CBR, CB7, CBT, PDF). Các tệp không phải CBZ được tự động chuyển đổi sang CBZ sau khi ghi siêu dữ liệu.\n\nKhóa API: cần có khóa API ComicVine miễn phí. Ứng dụng sẽ hướng dẫn bạn lấy khóa. Có thể lấy tại comicvine.gamespot.com sau khi tạo tài khoản. Khóa không bao giờ được lưu trữ dưới dạng văn bản thuần túy: nó được mã hóa bởi Windows DPAPI và chỉ tài khoản Windows của bạn mới có thể đọc được.\n\nGiới hạn API: những giới hạn này do ComicVine áp đặt và không thể vượt qua.\n• 200 yêu cầu mỗi tài nguyên mỗi giờ. Nếu đạt giới hạn này, các tìm kiếm sẽ tạm thời thất bại cho đến cuối giờ.\n• Tối đa 100 kết quả mỗi yêu cầu, buộc phải chia nhỏ tìm kiếm thành nhiều lần gọi cho các bộ truyện có nhiều số.\n• 1 yêu cầu mỗi giây được trang web cho phép. Để an toàn, MosaicView đợi 2 giây giữa mỗi yêu cầu, vì các yêu cầu nhanh hơn rất có khả năng gây ra chặn tạm thời.\n\nĐịnh dạng địa chỉ ComicVine: địa chỉ trang ComicVine có thể xuất hiện theo một trong hai định dạng tùy theo độ cũ. MosaicView nhận diện cả hai như nhau.\n• Định dạng hiện tại: comicvine.gamespot.com/.../4000-XXXXX cho một số, comicvine.gamespot.com/.../4050-XXXXX cho một bộ truyện.\n• Định dạng cũ: comicvine.com/.../37-XXXXX cho một số (số sau dấu gạch ngang là cùng một mã định danh; chỉ tên miền và tiền tố đã thay đổi).\n\nTính năng này hoàn toàn dựa trên dự án mã nguồn mở {scraper}.",
     "page_types": "Loại trang",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Nén ZIP mặc định",
     "show_duplicates": "Quản lý trang trùng lặp",
     "show_distillat": "Quảng cáo trơ trẽn",
-    "show_error_log": "Mở nhật ký lỗi"
+    "show_error_log": "Mở nhật ký lỗi",
+    "explorer_thumbnails_on": "Bật hình thu nhỏ trong Explorer",
+    "explorer_thumbnails_off": "Tắt hình thu nhỏ trong Explorer",
+    "explorer_thumbnails_update": "Cập nhật hình thu nhỏ trong Explorer"
   },
   "updates": {
     "dialog_title": "Cập nhật",

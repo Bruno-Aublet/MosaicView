@@ -53,6 +53,8 @@
     "recall_crop_mask": "Rappeler le masque",
     "forget_crop_mask": "Oublier le masque",
     "ok": "OK",
+    "install": "Installer",
+    "not_now": "Pas maintenant",
     "close": "Fermer",
     "apply_and_save": "Appliquer les modifications et sauvegarder le fichier",
     "apply_and_create": "Appliquer les modifications et créer un fichier CBZ",
@@ -1069,6 +1071,7 @@
     "license_7zip_text": "Les fichiers CB7 sont basés sur le format 7z, développé par Igor Pavlov et distribué sous licence GNU LGPL.\n\nMosaicView peut ouvrir les fichiers CB7 grâce à 7-Zip, un utilitaire libre et gratuit.\n\nSite officiel : <https://www.7-zip.org/>",
     "view_full_7zip_license": "Voir la licence 7-Zip",
     "license_7zip_full": "Licence 7-Zip",
+    "license_miniz_full": "Licence miniz",
     "icon_toolbar_show_thumb_slider": "Afficher la réglette de taille des vignettes",
     "icon_toolbar_show_lang_combo": "Afficher le sélecteur de langue",
     "adjusting": "Patientez, ajustements en cours...\n{current} / {total}",
@@ -1531,6 +1534,17 @@
     "license": {
       "window_title": "MosaicView - Licence"
     },
+    "explorer_thumbnails": {
+      "title": "Vignettes dans l'Explorateur",
+      "update_offer": "Une mise à jour de l'affichage des vignettes de BD dans l'Explorateur Windows est disponible. Voulez-vous l'installer maintenant ?\nL'installation nécessite les droits administrateur.\nVous pourrez aussi l'installer plus tard depuis le menu Système.",
+      "installed": "Les vignettes de BD sont activées dans l'Explorateur Windows.",
+      "updated": "Les vignettes de BD de l'Explorateur Windows sont à jour.",
+      "uninstalled": "Les vignettes de BD sont désactivées dans l'Explorateur Windows.",
+      "restart_uninstall": "Le module qui les affichait est encore ouvert par l'Explorateur : il sera supprimé de l'ordinateur au prochain redémarrage.",
+      "restart_update": "L'ancienne version du module, encore ouverte par l'Explorateur, sera supprimée au prochain redémarrage de l'ordinateur.",
+      "failed": "L'opération n'a pas abouti :\n{error}",
+      "exit_code": "code de sortie {code}"
+    },
     "distillat": {
       "window_title": "Publicité éhontée",
       "title": "Connaissez-vous Distillat ?",
@@ -1906,6 +1920,8 @@
     "other_content": "• Rotation : faites pivoter une ou plusieurs pages\n• Conversion : convertissez les images en différents formats (PNG, JPEG, WEBP, AVIF, BMP, TIFF, GIF). Note : les images en mode CMYK sont automatiquement converties en RGB\n• Impression : imprimez les pages sélectionnées ou toutes les pages\n• Export : exportez les pages sélectionnées dans un dossier (« Exporter les pages sélectionnées »)",
     "nfo_editor": "Création et édition de fichiers NFO",
     "nfo_editor_content": "Un fichier NFO est un fichier texte (extension .nfo) permettant de stocker des informations sur l'archive : synopsis, crédits, notes…\n\nPour créer un fichier NFO, utilisez l'icône dédiée dans la barre d'outils, le menu Fichier, ou le menu contextuel (clic droit sur la mosaïque). La commande est disponible uniquement lorsque la mosaïque n'est pas vide. Saisissez un nom et un contenu : le fichier est inséré directement dans la mosaïque, sans extraction ni sauvegarde intermédiaire.\n\nPour modifier un fichier NFO existant, double-cliquez dessus dans la mosaïque. La fenêtre s'ouvre pré-remplie avec le nom et le contenu existants, tous deux modifiables. Dans les deux cas, l'opération est enregistrée dans l'historique d'annulation.",
+    "explorer_thumbnails": "Vignettes dans l'Explorateur",
+    "explorer_thumbnails_content": "MosaicView peut afficher la couverture de vos BD en vignette dans l'Explorateur Windows, à la place de l'icône du fichier, pour les formats CBZ, CBR, CB7, CBT, EPUB et PDF. La couverture est la première page de la BD, choisie comme dans la mosaïque de MosaicView.\n\n• Activation : menu Système, « Activer les vignettes dans l'Explorateur ». L'installation nécessite les droits administrateur : Windows vous demande votre accord, ou le mot de passe d'un compte administrateur. Les vignettes s'affichent ensuite pour tous les comptes de l'ordinateur, même quand MosaicView est fermé.\n• Mise à jour : quand une mise à jour de l'affichage des vignettes est disponible, MosaicView vous la propose une fois, au démarrage. Vous pouvez aussi l'installer à tout moment par le menu Système, « Mettre à jour les vignettes dans l'Explorateur ».\n• Désactivation : menu Système, « Désactiver les vignettes dans l'Explorateur ». Si le module qui affichait les vignettes est encore ouvert par l'Explorateur, il est supprimé au prochain redémarrage de l'ordinateur. Les vignettes déjà affichées peuvent rester visibles un moment, le temps que Windows les oublie.\n\nPour afficher les vignettes, Windows utilise un module que MosaicView installe à l'activation. Ce module, formé des fichiers MosaicViewThumbnails.dll et 7z.dll, est copié dans le dossier C:\\Program Files\\MosaicView\\Thumbnails, et non dans le dossier de MosaicView. Il reste donc en place si vous supprimez MosaicView : désactivez les vignettes avant de le supprimer.\n\nCertains PDF n'ont pas de vignette : ceux protégés par un chiffrement AES-256, et ceux trop abîmés. Windows, qui les lit pour fabriquer la vignette, ne sait pas les ouvrir.",
     "config_dir": "Fichiers de configuration",
     "config_dir_content": "MosaicView crée un fichier nommé .mosaicview_config.json. Ce fichier contient les réglages de l'application (fenêtre, thème, langue, mode de renumérotation…), la liste des BD et bases de données récemment ouvertes, vos marque-pages, et votre clé API ComicVine (chiffrée). Il se situe dans le répertoire {config_dir} et est conservé d'une session à l'autre : contrairement aux fichiers temporaires, il n'est jamais effacé automatiquement par MosaicView ni par Windows.\nVous pouvez l'effacer manuellement en vous rendant dans le répertoire {config_dir}, ou en cliquant sur le bouton ci-dessous. Il sera recréé avec les valeurs par défaut au prochain démarrage de l'application.",
     "config_files": "Fichiers temporaires",
@@ -2360,7 +2376,10 @@
     "zip_recompress_default": "Recompresser au taux par défaut",
     "zip_compression": "Compression ZIP par défaut",
     "show_distillat": "Publicité éhontée",
-    "show_error_log": "Ouvrir le journal d'erreurs"
+    "show_error_log": "Ouvrir le journal d'erreurs",
+    "explorer_thumbnails_on": "Activer les vignettes dans l'Explorateur",
+    "explorer_thumbnails_off": "Désactiver les vignettes dans l'Explorateur",
+    "explorer_thumbnails_update": "Mettre à jour les vignettes dans l'Explorateur"
   },
   "bookmark": {
     "popup_title": "Marque-page",

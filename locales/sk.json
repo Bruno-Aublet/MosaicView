@@ -37,6 +37,8 @@
     "join_button": "Začať",
     "validate_crop": "Potvrdiť orezanie",
     "ok": "OK",
+    "install": "Nainštalovať",
+    "not_now": "Teraz nie",
     "close": "Zatvoriť",
     "apply_and_save": "Použiť zmeny a uložiť súbor",
     "apply_and_create": "Použiť zmeny a vytvoriť CBZ súbor",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "Súbory CB7 sú založené na formáte 7z, ktorý vyvinul Igor Pavlov a ktorý je distribuovaný pod licenciou GNU LGPL.\n\nMosaicView môže otvárať súbory CB7 vďaka programu 7-Zip — bezplatnému programu s otvoreným zdrojovým kódom.\n\nOficiálna stránka: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Zobraziť licenciu 7-Zip",
     "license_7zip_full": "Licencia 7-Zip",
+    "license_miniz_full": "Licencia miniz",
     "icon_toolbar_show_thumb_slider": "Zobraziť posúvač veľkosti miniatúr",
     "icon_toolbar_show_lang_combo": "Zobraziť výber jazyka",
     "adjusting": "Čakajte prosím, prebieha úprava...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licencia"
+    },
+    "explorer_thumbnails": {
+      "title": "Miniatúry v Prieskumníkovi",
+      "update_offer": "K dispozícii je aktualizácia zobrazenia miniatúr komiksov v Prieskumníkovi Windows. Chcete ju nainštalovať teraz?\nInštalácia vyžaduje oprávnenia správcu.\nMôžete ju nainštalovať aj neskôr z ponuky Systém.",
+      "installed": "Miniatúry komiksov sú v Prieskumníkovi Windows zapnuté.",
+      "updated": "Miniatúry komiksov v Prieskumníkovi Windows sú aktuálne.",
+      "uninstalled": "Miniatúry komiksov sú v Prieskumníkovi Windows vypnuté.",
+      "restart_uninstall": "Modul, ktorý ich zobrazoval, má Prieskumník stále otvorený: z počítača sa odstráni pri ďalšom reštarte.",
+      "restart_update": "Stará verzia modulu, ktorú má Prieskumník stále otvorenú, sa odstráni pri ďalšom reštarte počítača.",
+      "failed": "Operácia nebola dokončená:\n{error}",
+      "exit_code": "návratový kód {code}"
     },
     "replace_corrupted_image": {
       "title": "Nahradiť poškodený obrázok",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Licencia 7-Zip",
     "nfo_editor": "Vytváranie a úprava súborov NFO",
     "nfo_editor_content": "Súbor NFO je textový súbor (s príponou .nfo) slúžiaci na uloženie informácií o archíve: synopsa, autori, poznámky…\n\nPre vytvorenie súboru NFO použite príslušnú ikonu na paneli nástrojov, ponuku Súbor alebo kontextovú ponuku (pravý klik na mozaiku). Príkaz je dostupný iba vtedy, keď mozaika nie je prázdna. Zadajte názov a obsah: súbor sa vloží priamo do mozaiky bez extrakcie alebo medziuloženia.\n\nPre úpravu existujúceho súboru NFO naň dvakrát kliknite v mozaike. Okno sa otvorí predvyplnené aktuálnym názvom a obsahom, pričom oboje je možné upraviť. V oboch prípadoch sa operácia zaznamená do histórie vrátenia zmien.",
+    "explorer_thumbnails": "Miniatúry v Prieskumníkovi",
+    "explorer_thumbnails_content": "MosaicView môže v Prieskumníkovi Windows zobrazovať obálku vašich komiksov ako miniatúru namiesto ikony súboru, pre formáty CBZ, CBR, CB7, CBT, EPUB a PDF. Obálka je prvá strana komiksu, vybraná rovnako ako v mozaike MosaicView.\n\n• Zapnutie: ponuka Systém, \"Zapnúť miniatúry v Prieskumníkovi\". Inštalácia vyžaduje oprávnenia správcu: Windows požiada o váš súhlas alebo o heslo účtu správcu. Miniatúry sa potom zobrazujú pre všetky účty v počítači, aj keď je MosaicView zatvorený.\n• Aktualizácia: keď je k dispozícii aktualizácia zobrazenia miniatúr, MosaicView vám ju raz ponúkne pri spustení. Môžete ju tiež kedykoľvek nainštalovať z ponuky Systém, \"Aktualizovať miniatúry v Prieskumníkovi\".\n• Vypnutie: ponuka Systém, \"Vypnúť miniatúry v Prieskumníkovi\". Ak má Prieskumník modul, ktorý miniatúry zobrazoval, stále otvorený, odstráni sa pri ďalšom reštarte počítača. Už zobrazené miniatúry môžu ešte chvíľu zostať viditeľné, kým ich Windows nezabudne.\n\nNa zobrazenie miniatúr používa Windows modul, ktorý MosaicView nainštaluje pri zapnutí. Tento modul, tvorený súbormi MosaicViewThumbnails.dll a 7z.dll, sa skopíruje do priečinka C:\\Program Files\\MosaicView\\Thumbnails, nie do priečinka MosaicView. Zostane preto na mieste, ak MosaicView odstránite: pred jeho odstránením miniatúry vypnite.\n\nNiektoré PDF nemajú miniatúru: tie chránené šifrovaním AES-256 a tie príliš poškodené. Windows, ktorý ich číta, aby vytvoril miniatúru, ich nevie otvoriť.",
     "metadata": "Metadáta ComicVine",
     "metadata_content": "MosaicView umožňuje automatické načítanie metadát komiksov (názov, séria, číslo, autori, zhrnutie...) z databázy ComicVine, kolaboratívneho webu udržiavaného komunitou.\n\nJednotlivý režim: otvorte komiks a použite tlačidlo na paneli nástrojov alebo ponuku Metadáta. Otvorí sa sprievodca v dvoch krokoch: najprv vyberte sériu, potom zodpovedajúcu epizódu. Metadáta sú zapísané do ComicInfo.xml vnútri archívu.\n\nDávkový režim: presuňte jeden alebo viac priečinkov na mozaiku a zvoľte \"Dávkový import metadát\", alebo použite príslušné tlačidlo na paneli nástrojov alebo ponuku Metadáta. Sprievodca sa otvára postupne pre každý nájdený súbor (CBZ, CBR, CB7, CBT, PDF). Súbory iné ako CBZ sú po zapísaní metadát automaticky skonvertované na CBZ.\n\nAPI kľúč: je potrebný bezplatný API kľúč pre ComicVine. Aplikácia vás prevedie jeho získaním. Získa sa na comicvine.gamespot.com po vytvorení účtu. Kľúč nie je nikdy uložený v čistom texte: je šifrovaný Windows DPAPI a môže ho čítať iba váš účet Windows.\n\nObmedzenia API: tieto obmedzenia stanovuje ComicVine a nemožno ich obísť.\n• 200 požiadaviek na zdroj za hodinu. Po dosiahnutí tohto limitu vyhľadávania dočasne zlyhávajú do konca hodiny.\n• Maximálne 100 výsledkov na požiadavku, čo núti rozdeliť vyhľadávania na viac volaní pre série s mnohými epizódami.\n• 1 požiadavka za sekundu povolená webom. Pre istotu MosaicView čaká 2 sekundy medzi požiadavkami, pretože rýchlejšie požiadavky sú silne náchylné na dočasné zablokovanie.\n\nFormáty adresy ComicVine: adresa stránky ComicVine sa môže vyskytovať v jednom z dvoch formátov podľa jej veku. MosaicView rozpoznáva oba rovnako.\n• Aktuálny formát: comicvine.gamespot.com/.../4000-XXXXX pre číslo, comicvine.gamespot.com/.../4050-XXXXX pre sériu.\n• Starý formát: comicvine.com/.../37-XXXXX pre číslo (číslo za pomlčkou je rovnaký identifikátor; zmenila sa iba doména a predpona).\n\nTáto funkcia je úplne založená na open source projekte {scraper}.",
     "page_types": "Typ stránky",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Predvolená kompresia ZIP",
     "show_duplicates": "Spravovať duplicity",
     "show_distillat": "Nehanebná reklama",
-    "show_error_log": "Otvoriť protokol chýb"
+    "show_error_log": "Otvoriť protokol chýb",
+    "explorer_thumbnails_on": "Zapnúť miniatúry v Prieskumníkovi",
+    "explorer_thumbnails_off": "Vypnúť miniatúry v Prieskumníkovi",
+    "explorer_thumbnails_update": "Aktualizovať miniatúry v Prieskumníkovi"
   },
   "updates": {
     "dialog_title": "Aktualizácie",

@@ -37,6 +37,8 @@
     "join_button": "Začít",
     "validate_crop": "Potvrdit ořez",
     "ok": "OK",
+    "install": "Nainstalovat",
+    "not_now": "Teď ne",
     "close": "Zavřít",
     "apply_and_save": "Použít změny a uložit soubor",
     "apply_and_create": "Použít změny a vytvořit soubor CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "Soubory CB7 jsou založeny na formátu 7z, který vyvinul Igor Pavlov a který je distribuován pod licencí GNU LGPL.\n\nMosaicView může otevírat soubory CB7 díky 7-Zip — bezplatnému programu s otevřeným zdrojovým kódem.\n\nOficiální web: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Zobrazit licenci 7-Zip",
     "license_7zip_full": "Licence 7-Zip",
+    "license_miniz_full": "Licence miniz",
     "icon_toolbar_show_thumb_slider": "Zobrazit posuvník velikosti miniatur",
     "icon_toolbar_show_lang_combo": "Zobrazit výběr jazyka",
     "adjusting": "Čekejte prosím, probíhají úpravy...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licence"
+    },
+    "explorer_thumbnails": {
+      "title": "Miniatury v Průzkumníku",
+      "update_offer": "Je k dispozici aktualizace zobrazení miniatur komiksů v Průzkumníku Windows. Chcete ji nainstalovat nyní?\nInstalace vyžaduje oprávnění správce.\nMůžete ji nainstalovat i později z nabídky Systém.",
+      "installed": "Miniatury komiksů jsou v Průzkumníku Windows zapnuté.",
+      "updated": "Miniatury komiksů v Průzkumníku Windows jsou aktuální.",
+      "uninstalled": "Miniatury komiksů jsou v Průzkumníku Windows vypnuté.",
+      "restart_uninstall": "Modul, který je zobrazoval, má Průzkumník stále otevřený: bude z počítače odstraněn při příštím restartu.",
+      "restart_update": "Stará verze modulu, kterou má Průzkumník stále otevřenou, bude odstraněna při příštím restartu počítače.",
+      "failed": "Operace nebyla dokončena:\n{error}",
+      "exit_code": "návratový kód {code}"
     },
     "replace_corrupted_image": {
       "title": "Nahradit poškozený obrázek",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Licence 7-Zip",
     "nfo_editor": "Vytváření a úprava souborů NFO",
     "nfo_editor_content": "Soubor NFO je textový soubor (s příponou .nfo) sloužící k uložení informací o archivu: synopse, přispěvatelé, poznámky…\n\nPro vytvoření souboru NFO použijte příslušnou ikonu v panelu nástrojů, nabídku Soubor nebo kontextovou nabídku (pravý klik na mozaiku). Příkaz je dostupný pouze tehdy, když mozaika není prázdná. Zadejte název a obsah: soubor je vložen přímo do mozaiky bez extrakce nebo meziuložení.\n\nPro úpravu existujícího souboru NFO na něj v mozaice dvakrát klikněte. Okno se otevře předvyplněné aktuálním názvem a obsahem, přičemž obojí lze upravit. V obou případech je operace zaznamenána do historie zpět.",
+    "explorer_thumbnails": "Miniatury v Průzkumníku",
+    "explorer_thumbnails_content": "MosaicView může v Průzkumníku Windows zobrazovat obálku vašich komiksů jako miniaturu místo ikony souboru, pro formáty CBZ, CBR, CB7, CBT, EPUB a PDF. Obálka je první stránka komiksu, vybraná stejně jako v mozaice MosaicView.\n\n• Zapnutí: nabídka Systém, \"Zapnout miniatury v Průzkumníku\". Instalace vyžaduje oprávnění správce: Windows požádá o váš souhlas nebo o heslo účtu správce. Miniatury se pak zobrazují pro všechny účty v počítači, i když je MosaicView zavřený.\n• Aktualizace: když je k dispozici aktualizace zobrazení miniatur, MosaicView vám ji jednou nabídne při spuštění. Můžete ji také kdykoli nainstalovat z nabídky Systém, \"Aktualizovat miniatury v Průzkumníku\".\n• Vypnutí: nabídka Systém, \"Vypnout miniatury v Průzkumníku\". Pokud má Průzkumník modul, který miniatury zobrazoval, stále otevřený, bude odstraněn při příštím restartu počítače. Již zobrazené miniatury mohou ještě chvíli zůstat viditelné, dokud je Windows nezapomene.\n\nK zobrazení miniatur používá Windows modul, který MosaicView nainstaluje při zapnutí. Tento modul, tvořený soubory MosaicViewThumbnails.dll a 7z.dll, se zkopíruje do složky C:\\Program Files\\MosaicView\\Thumbnails, nikoli do složky MosaicView. Zůstane proto na místě, pokud MosaicView smažete: před jeho smazáním miniatury vypněte.\n\nNěkteré PDF nemají miniaturu: ty chráněné šifrováním AES-256 a ty příliš poškozené. Windows, který je čte, aby vytvořil miniaturu, je neumí otevřít.",
     "metadata": "Metadata ComicVine",
     "metadata_content": "MosaicView umožňuje automatické načítání metadat vašich komiksů (název, série, číslo, autoři, shrnutí...) z databáze ComicVine, kolaborativního webu spravovaného komunitou.\n\nRežim jednoho komiksu: otevřete komiks a použijte tlačítko na panelu nástrojů nebo nabídku Metadata. Otevře se průvodce ve dvou krocích: nejprve vyberte sérii, poté odpovídající epizodu. Metadata jsou zapsána do souboru ComicInfo.xml uvnitř archivu.\n\nDávkový režim: přetáhněte jednu nebo více složek na mozaiku a zvolte „Dávkový import metadat“, nebo použijte příslušné tlačítko na panelu nástrojů nebo nabídku Metadata. Průvodce se otevírá postupně pro každý nalezený soubor (CBZ, CBR, CB7, CBT, PDF). Soubory jiné než CBZ jsou automaticky převedeny na CBZ po zápisu metadat.\n\nAPI klíč: je vyžadován bezplatný API klíč pro ComicVine. Aplikace vás provede jeho získáním. Získá se na comicvine.gamespot.com po vytvoření účtu. Klíč není nikdy uložen v prostém textu: je šifrován Windows DPAPI a může jej číst pouze váš účet Windows.\n\nOmezení API: tato omezení jsou uložena ComicVine a nelze je obejít.\n• 200 požadavků na zdroj za hodinu. Po dosažení tohoto limitu vyhledávání dočasně selhává do konce hodiny.\n• Maximálně 100 výsledků na požadavek, což nutí rozdělit vyhledávání na více volání pro série s mnoha epizodami.\n• 1 požadavek za sekundu povolený webem. Pro jistotu MosaicView čeká 2 sekundy mezi požadavky, rychlejší požadavky jsou silně náchylné k dočasnému zablokování.\n\nFormáty adresy ComicVine: adresa stránky ComicVine se může vyskytovat ve dvou formátech podle svého stáří. MosaicView rozpoznává oba bez rozdílu.\n• Aktuální formát: comicvine.gamespot.com/.../4000-XXXXX pro epizodu, comicvine.gamespot.com/.../4050-XXXXX pro sérii.\n• Starý formát: comicvine.com/.../37-XXXXX pro epizodu (číslo za pomlčkou je stejný identifikátor; změnila se pouze doména a předpona).\n\nTato funkce je zcela založena na projektu s otevřeným zdrojovým kódem {scraper}.",
     "page_types": "Typ stránky",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Výchozí komprese ZIP",
     "show_duplicates": "Spravovat duplicity",
     "show_distillat": "Nestydatá reklama",
-    "show_error_log": "Otevřít protokol chyb"
+    "show_error_log": "Otevřít protokol chyb",
+    "explorer_thumbnails_on": "Zapnout miniatury v Průzkumníku",
+    "explorer_thumbnails_off": "Vypnout miniatury v Průzkumníku",
+    "explorer_thumbnails_update": "Aktualizovat miniatury v Průzkumníku"
   },
   "updates": {
     "dialog_title": "Aktualizace",

@@ -1129,6 +1129,9 @@ class PanelWidget(QWidget):
     def _show_full_7zip_license(self):
         self._main_window._show_full_7zip_license()
 
+    def _show_full_miniz_license(self):
+        self._main_window._show_full_miniz_license()
+
     def _show_full_piqad_license(self):
         self._main_window._show_full_piqad_license()
 

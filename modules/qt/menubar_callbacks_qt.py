@@ -25,6 +25,7 @@ from modules.qt.deskew_qt              import deskew_selected_qt as _deskew_sele
 from modules.qt.macro_tool_qt          import read_macro_on_selection_qt as _read_macro_on_selection_qt
 from modules.qt.web_import_qt          import show_web_import_dialog as _show_web_import_dialog
 from modules.qt.error_log_dialog_qt    import show_error_log as _show_error_log
+from modules.qt                        import explorer_thumbnails_qt as _explorer_thumbnails
 from modules.qt.scan_dialog_qt         import (
     show_scan_dialog as _show_scan_dialog,
     open_scan_log    as _open_scan_log,
@@ -170,6 +171,9 @@ def build_menubar_callbacks(mw) -> dict:
         "toggle_minimap":           mw._toggle_minimap,
         "decrease_thumb_size":      mw._decrease_thumb_size,
         "increase_thumb_size":      mw._increase_thumb_size,
+        "get_explorer_thumbnail_entries": _explorer_thumbnails.menu_entries,
+        "get_explorer_thumbnails_running": _explorer_thumbnails.is_running,
+        "run_explorer_thumbnails":  lambda action: _explorer_thumbnails.run_command(mw, action),
         # ── À propos / maintenance ────────────────────────────────────────────
         "clear_temp_files":         mw._clear_temp_files_with_message,
         "clear_recent_files_about": mw._clear_all_recent,
@@ -193,6 +197,7 @@ def build_menubar_callbacks(mw) -> dict:
         "show_full_gpl_license":    mw._show_full_gpl_license,
         "show_full_unrar_license":  mw._show_full_unrar_license,
         "show_full_7zip_license":   mw._show_full_7zip_license,
+        "show_full_miniz_license":  mw._show_full_miniz_license,
         "show_full_piqad_license":   mw._show_full_piqad_license,
         "show_full_tengwar_license": mw._show_full_tengwar_license,
         # ── Sélection (contexte image) ────────────────────────────────────────

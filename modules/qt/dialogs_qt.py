@@ -129,8 +129,9 @@ class ConfirmDialog(QuestionWindowMixin, QDialog):
     result_signal = Signal(bool)   # True = OK, False = Annuler/fermeture
 
     def __init__(self, parent, title_key: str, message_key: str,
-                 message_kwargs: dict | None = None, ok_key: str = "buttons.ok"):
-        """ok_key : texte du bouton de validation. Message en texte brut :
+                 message_kwargs: dict | None = None, ok_key: str = "buttons.ok",
+                 cancel_key: str = "buttons.cancel"):
+        """ok_key, cancel_key : textes des deux boutons. Message en texte brut :
         message_kwargs peut contenir un texte venu d'un fichier (nom de
         page : règle de sécurité n° 3 de CLAUDE.md)."""
         super().__init__(parent)
@@ -140,6 +141,7 @@ class ConfirmDialog(QuestionWindowMixin, QDialog):
         self._message_key = message_key
         self._message_kwargs = message_kwargs or {}
         self._ok_key = ok_key
+        self._cancel_key = cancel_key
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 12)
@@ -180,7 +182,7 @@ class ConfirmDialog(QuestionWindowMixin, QDialog):
     def _retranslate(self):
         self._lbl.setText(_(self._message_key, **self._message_kwargs))
         self._btn_ok.setText(_(self._ok_key))
-        self._btn_cancel.setText(_("buttons.cancel"))
+        self._btn_cancel.setText(_(self._cancel_key))
         try:
             from modules.qt.font_manager_qt import get_current_font
             font = get_current_font()

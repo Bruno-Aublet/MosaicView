@@ -56,7 +56,10 @@ FREE_IN_SUBFOLDER = {
         "get_font_manager", "get_font_size_offset", "get_is_fullscreen", "get_languages",
         "get_minimap_visible", "get_panel", "get_recent_files", "get_split_active",
         "get_thumb_size", "get_toolbar_visible", "get_zip_compression_level",
-        "has_subdirectory_structure", "scan_available", "scan_log_exists"},
+        "has_subdirectory_structure", "scan_available", "scan_log_exists",
+        "get_explorer_thumbnail_entries", "get_explorer_thumbnails_running"},
+    "vignettes de l'Explorateur : réglage de l'ordinateur, hors BD": {
+        "run_explorer_thumbnails"},
     "affichage seul : ne touchent pas à la BD": {
         "clear_selection", "render_mosaic", "toggle_minimap", "toggle_toolbar",
         "toggle_fullscreen", "increase_thumb_size", "decrease_thumb_size",
@@ -78,6 +81,7 @@ FREE_IN_SUBFOLDER = {
         "reset_settings", "reset_to_defaults", "reveal_scan_log", "save_all_icons",
         "show_changelog", "show_distillat_dialog", "show_donation_dialog",
         "show_error_log", "show_full_7zip_license", "show_full_gpl_license",
+        "show_full_miniz_license",
         "show_full_piqad_license", "show_full_tengwar_license", "show_full_unrar_license",
         "show_license_dialog", "show_user_guide", "toggle_bookmarks_enabled"},
 }

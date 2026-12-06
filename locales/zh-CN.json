@@ -37,6 +37,8 @@
     "join_button": "开始",
     "validate_crop": "确认裁剪",
     "ok": "确定",
+    "install": "安装",
+    "not_now": "以后再说",
     "close": "关闭",
     "apply_and_save": "应用修改并保存文件",
     "apply_and_create": "应用修改并创建 CBZ 文件",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7 文件基于 7z 格式，由 Igor Pavlov 开发，并在 GNU LGPL 许可证下发布。\n\nMosaicView 可以借助 7-Zip 打开 CB7 文件 — 一款免费的开源工具。\n\n官方网站:<https://www.7-zip.org/>",
     "view_full_7zip_license": "查看 7-Zip 许可证",
     "license_7zip_full": "7-Zip 许可证",
+    "license_miniz_full": "miniz 许可证",
     "icon_toolbar_show_thumb_slider": "显示缩略图大小滑块",
     "icon_toolbar_show_lang_combo": "显示语言选择器",
     "adjusting": "请稍候，正在调整...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - 许可证"
+    },
+    "explorer_thumbnails": {
+      "title": "资源管理器中的缩略图",
+      "update_offer": "Windows 资源管理器中漫画缩略图显示的更新已可用。您要现在安装吗？\n安装需要管理员权限。\n您也可以稍后从“系统”菜单中安装。",
+      "installed": "漫画缩略图已在 Windows 资源管理器中启用。",
+      "updated": "Windows 资源管理器中的漫画缩略图已是最新版本。",
+      "uninstalled": "漫画缩略图已在 Windows 资源管理器中禁用。",
+      "restart_uninstall": "显示缩略图的模块仍被资源管理器打开:它将在下次重新启动时从计算机中删除。",
+      "restart_update": "该模块的旧版本仍被资源管理器打开，将在计算机下次重新启动时删除。",
+      "failed": "操作未完成:\n{error}",
+      "exit_code": "退出代码 {code}"
     },
     "replace_corrupted_image": {
       "title": "替换损坏的图片",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip 许可证",
     "nfo_editor": "创建和编辑 NFO 文件",
     "nfo_editor_content": "NFO 文件是一种文本文件（扩展名为 .nfo），用于存储关于压缩包的信息:简介、制作人员、备注…\n\n要创建 NFO 文件，请使用工具栏中的专用图标、文件菜单或上下文菜单（在马赛克上右键单击）。只有当马赛克不为空时，该命令才可用。输入名称和内容:文件直接插入马赛克中，无需解压或中间保存。\n\n要编辑现有的 NFO 文件，请在马赛克中双击它。窗口打开时已预先填入当前名称和内容，两者均可编辑。在两种情况下，操作都会记录在撤销历史记录中。",
+    "explorer_thumbnails": "资源管理器中的缩略图",
+    "explorer_thumbnails_content": "MosaicView 可以在 Windows 资源管理器中以缩略图形式显示漫画的封面，取代文件图标，支持 CBZ、CBR、CB7、CBT、EPUB 和 PDF 格式。封面是漫画的第一页，其选择方式与 MosaicView 的马赛克中相同。\n\n• 启用:“系统”菜单，“在资源管理器中启用缩略图”。安装需要管理员权限:Windows 会征求您的同意，或要求输入管理员账户的密码。之后，即使 MosaicView 已关闭，计算机上的所有账户都会显示缩略图。\n• 更新:当缩略图显示有可用更新时，MosaicView 会在启动时向您提示一次。您也可以随时从“系统”菜单中的“更新资源管理器中的缩略图”进行安装。\n• 禁用:“系统”菜单，“在资源管理器中禁用缩略图”。如果显示缩略图的模块仍被资源管理器打开，它将在计算机下次重新启动时被删除。已经显示的缩略图可能会继续显示一段时间，直到 Windows 将其遗忘。\n\n为了显示缩略图，Windows 会使用 MosaicView 在启用时安装的一个模块。该模块由 MosaicViewThumbnails.dll 和 7z.dll 两个文件组成，被复制到 C:\\Program Files\\MosaicView\\Thumbnails 文件夹，而不是 MosaicView 的文件夹。因此，删除 MosaicView 后它仍会保留:请在删除 MosaicView 之前禁用缩略图。\n\n某些 PDF 没有缩略图:受 AES-256 加密保护的 PDF，以及损坏过于严重的 PDF。Windows 读取它们来生成缩略图，但无法打开它们。",
     "metadata": "ComicVine 元数据",
     "metadata_content": "MosaicView 支持从 ComicVine 数据库（由社区维护的协作网站）自动获取漫画元数据（标题、系列、期号、作者、简介...）。\n\n单本模式:打开一本漫画，然后使用工具栏按钮或元数据菜单。向导分两步打开:先选择系列，再选择对应的期次。元数据将写入压缩包内的 ComicInfo.xml 文件。\n\n批量模式:将一个或多个文件夹拖放到马赛克并选择“批量导入元数据”，或使用工具栏上的专用按钮或元数据菜单。向导依次为找到的每个文件（CBZ、CBR、CB7、CBT、PDF）打开。非 CBZ 文件在写入元数据后会自动转换为 CBZ。\n\nAPI 密钥:需要免费的 ComicVine API 密钥。应用程序将引导您获取。在 comicvine.gamespot.com 上创建账户后即可获得。密钥永远不会以明文存储:它由 Windows DPAPI 加密，只有您的 Windows 账户才能读取。\n\nAPI 限制:以下限制由 ComicVine 施加，无法绕过。\n• 每小时每个资源最多 200 次请求。达到此限制后，搜索将暂时失败直到小时结束。\n• 每次请求最多返回 100 条结果，对于期数较多的系列需将搜索拆分为多次调用。\n• 网站每秒仅允许 1 次请求。为安全起见，MosaicView 在每次请求之间等待 2 秒，因为更快的请求极有可能导致临时封锁。\n\nComicVine地址格式:ComicVine页面地址可能有两种格式之一，取决于其新旧程度。MosaicView可以识别这两种格式，没有区别。\n• 当前格式:单期为comicvine.gamespot.com/.../4000-XXXXX，系列为comicvine.gamespot.com/.../4050-XXXXX。\n• 旧格式:单期为comicvine.com/.../37-XXXXX（连字符后的数字是相同的标识符；只有域名和前缀发生了变化）。\n\n该功能完全基于开源项目 {scraper}。",
     "page_types": "页面类型",
@@ -2156,7 +2172,10 @@
     "zip_compression": "默认 ZIP 压缩",
     "show_duplicates": "管理重复页面",
     "show_distillat": "厚脸皮广告",
-    "show_error_log": "打开错误日志"
+    "show_error_log": "打开错误日志",
+    "explorer_thumbnails_on": "在资源管理器中启用缩略图",
+    "explorer_thumbnails_off": "在资源管理器中禁用缩略图",
+    "explorer_thumbnails_update": "更新资源管理器中的缩略图"
   },
   "updates": {
     "dialog_title": "更新",

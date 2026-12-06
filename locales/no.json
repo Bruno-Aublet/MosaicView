@@ -37,6 +37,8 @@
     "join_button": "Start",
     "validate_crop": "Bekreft beskjæring",
     "ok": "OK",
+    "install": "Installer",
+    "not_now": "Ikke nå",
     "close": "Lukk",
     "apply_and_save": "Bruk endringene og lagre filen",
     "apply_and_create": "Bruk endringene og opprett en CBZ-fil",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7-filer er basert på 7z-formatet, utviklet av Igor Pavlov og distribuert under GNU LGPL-lisensen.\n\nMosaicView kan åpne CB7-filer takket være 7-Zip — et gratis program med åpen kildekode.\n\nOffisielt nettsted: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Se 7-Zip-lisensen",
     "license_7zip_full": "7-Zip-lisens",
+    "license_miniz_full": "miniz-lisens",
     "icon_toolbar_show_thumb_slider": "Vis størrelsesglidebryter for miniatyrbilder",
     "icon_toolbar_show_lang_combo": "Vis språkvelger",
     "adjusting": "Vennligst vent, justeringer pågår...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Lisens"
+    },
+    "explorer_thumbnails": {
+      "title": "Miniatyrbilder i Filutforsker",
+      "update_offer": "En oppdatering av visningen av miniatyrbilder av tegneserier i Filutforsker er tilgjengelig. Vil du installere den nå?\nInstallasjonen krever administratorrettigheter.\nDu kan også installere den senere fra menyen System.",
+      "installed": "Miniatyrbilder av tegneserier er slått på i Filutforsker.",
+      "updated": "Miniatyrbildene av tegneserier i Filutforsker er oppdatert.",
+      "uninstalled": "Miniatyrbilder av tegneserier er slått av i Filutforsker.",
+      "restart_uninstall": "Modulen som viste dem, er fortsatt åpen i Filutforsker: den fjernes fra datamaskinen ved neste omstart.",
+      "restart_update": "Den gamle versjonen av modulen, som fortsatt er åpen i Filutforsker, fjernes ved neste omstart av datamaskinen.",
+      "failed": "Operasjonen ble ikke fullført:\n{error}",
+      "exit_code": "avslutningskode {code}"
     },
     "replace_corrupted_image": {
       "title": "Erstatt skadet bilde",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip-lisens",
     "nfo_editor": "Opprette og redigere NFO-filer",
     "nfo_editor_content": "En NFO-fil er en tekstfil (med filendelsen .nfo) som brukes til å lagre informasjon om arkivet: synopsis, credits, notater…\n\nFor å opprette en NFO-fil, bruk det dedikerte ikonet i verktøylinjen, Fil-menyen eller kontekstmenyen (høyreklikk på mosaikken). Kommandoen er bare tilgjengelig når mosaikken ikke er tom. Skriv inn et navn og innhold: filen settes inn direkte i mosaikken uten utpakking eller mellomlagring.\n\nFor å redigere en eksisterende NFO-fil, dobbeltklikk på den i mosaikken. Vinduet åpnes forhåndsutfylt med gjeldende navn og innhold, begge redigerbare. I begge tilfeller registreres operasjonen i angrehistorikken.",
+    "explorer_thumbnails": "Miniatyrbilder i Filutforsker",
+    "explorer_thumbnails_content": "MosaicView kan vise forsiden av tegneseriene dine som miniatyrbilde i Filutforsker i stedet for filikonet, for formatene CBZ, CBR, CB7, CBT, EPUB og PDF. Forsiden er den første siden i tegneserien, valgt som i mosaikken i MosaicView.\n\n• Aktivering: menyen System, \"Slå på miniatyrbilder i Filutforsker\". Installasjonen krever administratorrettigheter: Windows ber om ditt samtykke, eller om passordet til en administratorkonto. Miniatyrbildene vises deretter for alle kontoene på datamaskinen, også når MosaicView er lukket.\n• Oppdatering: når en oppdatering av visningen av miniatyrbilder er tilgjengelig, tilbyr MosaicView deg den én gang, ved oppstart. Du kan også installere den når som helst fra menyen System, \"Oppdater miniatyrbilder i Filutforsker\".\n• Deaktivering: menyen System, \"Slå av miniatyrbilder i Filutforsker\". Hvis modulen som viste miniatyrbildene fortsatt er åpen i Filutforsker, fjernes den ved neste omstart av datamaskinen. Miniatyrbilder som allerede vises, kan forbli synlige en stund, til Windows glemmer dem.\n\nFor å vise miniatyrbildene bruker Windows en modul som MosaicView installerer ved aktiveringen. Denne modulen, som består av filene MosaicViewThumbnails.dll og 7z.dll, kopieres til mappen C:\\Program Files\\MosaicView\\Thumbnails, og ikke til mappen til MosaicView. Den blir derfor liggende hvis du sletter MosaicView: deaktiver miniatyrbildene før du sletter det.\n\nNoen PDF-filer har ikke miniatyrbilde: de som er beskyttet med AES-256-kryptering, og de som er for skadet. Windows, som leser dem for å lage miniatyrbildet, klarer ikke å åpne dem.",
     "metadata": "ComicVine metadata",
     "metadata_content": "MosaicView lar deg automatisk hente metadata for tegneseriene dine (tittel, serie, nummer, forfattere, sammendrag...) fra ComicVine-databasen, et samarbeidsnettsted vedlikeholdt av samfunnet.\n\nEnkeltmodus: åpne en tegneserie, bruk deretter verktøylinjens knapp eller Metadata-menyen. En totrinnsveileder åpnes: velg først serien, deretter tilsvarende nummer. Metadata skrives til ComicInfo.xml inne i arkivet.\n\nBatchmodus: slipp en eller flere mapper på mosaikken og velg \"Batchimport av metadata\", eller bruk den dedikerte knappen på verktøylinjen eller Metadata-menyen. Veilederen åpnes etter hverandre for hver funnet fil (CBZ, CBR, CB7, CBT, PDF). Ikke-CBZ-filer konverteres automatisk til CBZ etter at metadata er skrevet.\n\nAPI-nøkkel: en gratis ComicVine API-nøkkel er nødvendig. Programmet veileder deg til å skaffe den. Den fås på comicvine.gamespot.com etter opprettelse av konto. Nøkkelen lagres aldri i klartekst: den er kryptert av Windows DPAPI og kan kun leses av din Windows-konto.\n\nAPI-begrensninger: disse begrensningene er pålagt av ComicVine og kan ikke omgås.\n• 200 forespørsler per ressurs per time. Hvis denne grensen nås, mislykkes søk midlertidig til slutten av timen.\n• Maks 100 resultater per forespørsel, noe som tvinger søkene til å deles opp i flere kall for serier med mange numre.\n• 1 forespørsel per sekund tillatt av nettstedet. For sikkerhets skyld venter MosaicView 2 sekunder mellom hver forespørsel, da raskere forespørsler er svært tilbøyelige til å forårsake midlertidige blokkinger.\n\nComicVine-adresseformater: en ComicVine-sideadresse kan forekomme i ett av to formater avhengig av alder. MosaicView gjenkjenner begge uten forskjell.\n• Gjeldende format: comicvine.gamespot.com/.../4000-XXXXX for et nummer, comicvine.gamespot.com/.../4050-XXXXX for en serie.\n• Gammelt format: comicvine.com/.../37-XXXXX for et nummer (tallet etter bindestreken er samme ID; bare domenet og prefikset er endret).\n\nDenne funksjonen er utelukkende basert på åpen kildekode-prosjektet {scraper}.",
     "page_types": "Sidetype",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Standard ZIP-komprimering",
     "show_duplicates": "Administrer duplikater",
     "show_distillat": "Skamløs reklame",
-    "show_error_log": "Åpne feilloggen"
+    "show_error_log": "Åpne feilloggen",
+    "explorer_thumbnails_on": "Slå på miniatyrbilder i Filutforsker",
+    "explorer_thumbnails_off": "Slå av miniatyrbilder i Filutforsker",
+    "explorer_thumbnails_update": "Oppdater miniatyrbilder i Filutforsker"
   },
   "updates": {
     "dialog_title": "Oppdateringer",

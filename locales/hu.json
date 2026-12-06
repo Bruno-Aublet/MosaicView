@@ -37,6 +37,8 @@
     "join_button": "Kezdés",
     "validate_crop": "Vágás megerősítése",
     "ok": "OK",
+    "install": "Telepítés",
+    "not_now": "Most nem",
     "close": "Bezárás",
     "apply_and_save": "Módosítások alkalmazása és fájl mentése",
     "apply_and_create": "Módosítások alkalmazása és CBZ fájl létrehozása",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "A CB7 fájlok a 7z formátumon alapulnak, amelyet Igor Pavlov fejlesztett ki, és GNU LGPL licenc alatt terjesztenek.\n\nA MosaicView a 7-Zip segítségével képes megnyitni a CB7 fájlokat — egy ingyenes, nyílt forráskódú segédprogrammal.\n\nHivatalos webhely: <https://www.7-zip.org/>",
     "view_full_7zip_license": "7-Zip licenc megtekintése",
     "license_7zip_full": "7-Zip licenc",
+    "license_miniz_full": "miniz licenc",
     "icon_toolbar_show_thumb_slider": "Bélyegkép méretcsúszka megjelenítése",
     "icon_toolbar_show_lang_combo": "Nyelvválasztó megjelenítése",
     "adjusting": "Kérem, várjon, beállítás folyamatban...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licenc"
+    },
+    "explorer_thumbnails": {
+      "title": "Bélyegképek az Intézőben",
+      "update_offer": "Elérhető egy frissítés a képregények bélyegképeinek megjelenítéséhez a Windows Intézőben. Szeretné most telepíteni?\nA telepítéshez rendszergazdai jogok szükségesek.\nKésőbb a Rendszer menüből is telepítheti.",
+      "installed": "A képregények bélyegképei be vannak kapcsolva a Windows Intézőben.",
+      "updated": "A Windows Intéző képregény-bélyegképei naprakészek.",
+      "uninstalled": "A képregények bélyegképei ki vannak kapcsolva a Windows Intézőben.",
+      "restart_uninstall": "Az őket megjelenítő modult az Intéző még nyitva tartja: a számítógép következő újraindításakor törlődik.",
+      "restart_update": "A modul régi verziója, amelyet az Intéző még nyitva tart, a számítógép következő újraindításakor törlődik.",
+      "failed": "A művelet nem fejeződött be:\n{error}",
+      "exit_code": "kilépési kód {code}"
     },
     "replace_corrupted_image": {
       "title": "Sérült kép cseréje",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip licenc",
     "nfo_editor": "NFO fájlok létrehozása és szerkesztése",
     "nfo_editor_content": "Az NFO fájl egy szöveges fájl (.nfo kiterjesztéssel), amelyet az archívumra vonatkozó információk tárolására használnak: szinopszis, közreműködők, jegyzetek…\n\nNFO fájl létrehozásához használja az eszköztáron lévő dedikált ikont, a Fájl menüt vagy a helyi menüt (jobb kattintás a mozaikon). A parancs csak akkor érhető el, ha a mozaik nem üres. Adjon meg egy nevet és tartalmat: a fájl közvetlenül a mozaikba kerül, kicsomagolás vagy közbülső mentés nélkül.\n\nMeglévő NFO fájl szerkesztéséhez kattintson rá duplán a mozaikon. Az ablak előre kitöltve nyílik meg az aktuális névvel és tartalommal, mindkettő szerkeszthető. Mindkét esetben a művelet rögzítésre kerül a visszavonási előzményekben.",
+    "explorer_thumbnails": "Bélyegképek az Intézőben",
+    "explorer_thumbnails_content": "A MosaicView a Windows Intézőben a fájl ikonja helyett bélyegképként jelenítheti meg a képregényei borítóját a CBZ, CBR, CB7, CBT, EPUB és PDF formátumok esetén. A borító a képregény első oldala, ugyanúgy kiválasztva, mint a MosaicView mozaikjában.\n\n• Bekapcsolás: Rendszer menü, \"Bélyegképek bekapcsolása az Intézőben\". A telepítéshez rendszergazdai jogok szükségesek: a Windows az Ön jóváhagyását vagy egy rendszergazdai fiók jelszavát kéri. A bélyegképek ezután a számítógép összes fiókjában megjelennek, akkor is, ha a MosaicView be van zárva.\n• Frissítés: ha a bélyegképek megjelenítéséhez frissítés érhető el, a MosaicView egyszer, indításkor felajánlja. Bármikor telepítheti a Rendszer menüből is: \"Bélyegképek frissítése az Intézőben\".\n• Kikapcsolás: Rendszer menü, \"Bélyegképek kikapcsolása az Intézőben\". Ha a bélyegképeket megjelenítő modult az Intéző még nyitva tartja, a számítógép következő újraindításakor törlődik. A már megjelenített bélyegképek egy ideig még látszhatnak, amíg a Windows el nem felejti őket.\n\nA bélyegképek megjelenítéséhez a Windows egy modult használ, amelyet a MosaicView a bekapcsoláskor telepít. Ez a MosaicViewThumbnails.dll és a 7z.dll fájlból álló modul a C:\\Program Files\\MosaicView\\Thumbnails mappába kerül, nem a MosaicView mappájába. Ezért a helyén marad, ha törli a MosaicView-t: törlés előtt kapcsolja ki a bélyegképeket.\n\nEgyes PDF-eknek nincs bélyegképük: az AES-256 titkosítással védetteknek és a túlságosan sérülteknek. A Windows, amely a bélyegkép elkészítéséhez beolvassa őket, nem tudja megnyitni őket.",
     "metadata": "ComicVine metaadatok",
     "metadata_content": "A MosaicView lehetővé teszi a képregények metaadatainak (cím, sorozat, szám, szerzők, összefoglaló...) automatikus lekérését a ComicVine adatbázisából, egy közösség által fenntartott kollaboratív weboldalról.\n\nEgyetlen képregény mód: nyisson meg egy képregényt, majd használja az eszköztár gombját vagy a Metaadatok menüt. Kétlépéses varázsló nyílik meg: először válassza ki a sorozatot, majd a megfelelő epizódot. A metaadatok a ComicInfo.xml fájlba íródnak az archívumon belül.\n\nKötegelt mód: húzzon egy vagy több mappát a mozaikra, és válassza a \"Metaadatok kötegelt importálása\" lehetőséget, vagy használja az eszköztár dedikált gombját vagy a Metaadatok menüt. A varázsló egymás után nyílik meg minden talált fájlhoz (CBZ, CBR, CB7, CBT, PDF). A nem CBZ fájlok automatikusan CBZ-vé konvertálódnak a metaadatok írása után.\n\nAPI-kulcs: ingyenes ComicVine API-kulcs szükséges. Az alkalmazás végigvezeti a megszerzésén. A comicvine.gamespot.com oldalon szerezhető be fiók létrehozása után. A kulcsot soha nem tároljuk egyszerű szövegként: a Windows DPAPI titkosítja, és csak a Windows-fiókja olvashatja.\n\nAPI-korlátozások: ezeket a korlátozásokat a ComicVine szabja meg, és nem lehet megkerülni őket.\n• Óránként 200 kérés erőforrásonként. Ha ezt a határt eléri, a keresések ideiglenesen meghiúsulnak az óra végéig.\n• Kérésenként legfeljebb 100 eredmény, ami arra kényszerít, hogy sok epizóddal rendelkező sorozatoknál a kereséseket több hívásra ossza fel.\n• Másodpercenként 1 kérés engedélyezett az oldal által. Biztonság kedvéért a MosaicView 2 másodpercet vár minden kérés között, mivel a gyorsabb kérések nagy valószínűséggel ideiglenes blokkolásokat okoznak.\n\nComicVine-cím formátumai: egy ComicVine oldal címe koránál fogva kétféle formátumban jelenhet meg. A MosaicView mindkettőt felismeri.\n• Jelenlegi formátum: comicvine.gamespot.com/.../4000-XXXXX egy szám esetén, comicvine.gamespot.com/.../4050-XXXXX egy sorozat esetén.\n• Régi formátum: comicvine.com/.../37-XXXXX egy szám esetén (a kötőjel utáni szám ugyanaz az azonosító; csak a domain és az előtag változott).\n\nEz a funkció teljes egészében a(z) {scraper} nyílt forráskódú projekten alapul.",
     "page_types": "Oldaltípus",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Alapértelmezett ZIP tömörítés",
     "show_duplicates": "Duplikátumok kezelése",
     "show_distillat": "Szégyentelen reklám",
-    "show_error_log": "Hibanapló megnyitása"
+    "show_error_log": "Hibanapló megnyitása",
+    "explorer_thumbnails_on": "Bélyegképek bekapcsolása az Intézőben",
+    "explorer_thumbnails_off": "Bélyegképek kikapcsolása az Intézőben",
+    "explorer_thumbnails_update": "Bélyegképek frissítése az Intézőben"
   },
   "updates": {
     "dialog_title": "Frissítések",

@@ -29,7 +29,7 @@ ALLOWED = {
     "MosaicView", "ComicVine", "ComicInfo", "ComicBookInfo", "Windows", "Explorer", "GitHub", "PayPal", "Ctrl",
     "Shift", "Alt", "Suppr", "Del", "Esc", "Echap", "Échap", "Enter", "Entrée", "Tab", "TrueType",
     "pIqaD", "Tengwar", "Tengwa", "Webtoon", "webtoon", "PyMuPDF", "YACReader", "CDisplayEx",
-    "Excel", "Distillat", "Gemini", "Flash", "Claude", "Code", "UnRAR", "Zip", "WIA", "eSCL",
+    "Excel", "Distillat", "Gemini", "Flash", "Claude", "Code", "UnRAR", "miniz", "Zip", "WIA", "eSCL",
     "Glaemscribe", "Paul", "Strack", "Eldamo", "boQwI", "DPAPI", "API", "URL", "JSONP", "mvdb",
     "gamma", "Gamma", "Hexadecimal", "Alpha", "bit", "bitmap", "pixel", "pixels", "px", "ms", "Unsharp", "Mask", "NFO", "nfo", "ISO",
     "GTIN", "Wilhelm", "Klingon", "Sindarin", "Quenya", "Tolkien", "Okrand", "Mozilla", "Firefox",
@@ -43,7 +43,8 @@ ALLOWED = {
     "bits", "RARlab", "qolqoS", "qaSpu", "Alcarin", "z", "v", "Copyright", "rarfile", "s", "fps",
     "cb", "pjpeg", "pjp", "win", "print", "pip", "install", "pywin", "clipboard", "Vibe", "Coding",
     "Anthropic", "xxx", "webcomics", "cbrtocbz", "imgtocbz", "Wikipedia", "manga", "Icon", "icon",
-    "extension", "Extension", "Eldar", "Valinor",
+    "extension", "Extension", "Eldar", "Valinor", "Program", "Files", "Thumbnails",
+    "MosaicViewThumbnails", "dll",
 }
 # Noms des langues de l'aide (endonymes, traités comme noms propres) et nom de l'écriture latine.
 ALLOWED |= {

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.11.0] - 2026-12-06 - Comic covers as thumbnails in Windows Explorer, and 7-Zip update
+
+- Windows Explorer can now show the cover of your comics as their thumbnail, instead of the file icon, for CBZ, CBR, CB7, CBT, EPUB and PDF files. Turn it on or off from the System menu (administrator rights needed); MosaicView offers to update it at startup when a newer version comes with it. The user guide explains it, the Licenses menu includes the license of miniz (the ZIP reader it uses), and its installation errors are recorded in the error log.
+- The developer documentation has a new guide for these thumbnails.
+- 7-Zip, used to read CB7 files and for the Explorer thumbnails, is updated to version 26.06, which fixes security flaws.
+
 ## [1.10.6] - 2026-11-29 - Smarter pasting and faster large comics
 
 - Copy and paste: a page copied from the comic and pasted into it now goes right after the original page (after its earlier copies, in the same folder), instead of at the end. A page coming from elsewhere (Explorer, the other panel), or whose original was cut or deleted, still goes at the end. New automatic tests check it.

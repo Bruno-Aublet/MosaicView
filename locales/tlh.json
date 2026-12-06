@@ -37,6 +37,8 @@
     "join_button": "tagh",
     "validate_crop": "pe'ghach woq",
     "ok": "luq",
+    "install": "jom",
+    "not_now": "DaH ghobe'",
     "close": "SoQmoH",
     "apply_and_save": "choHmey lo' 'ej 'a'baqa' choq",
     "apply_and_create": "choHmey lo' 'ej CBZ 'a'baqa' chenmoH",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7 'a'baqa'mey 7z tu'qom lo'. Igor Pavlov chenmoHta' tu'qomvam, 'ej GNU LGPL chaw' lo'taHvIS peSlu'.\n\n7-Zip lo'mo' CB7 'a'baqa'mey poSmoHlaH MosaicView. tlhabbogh SommI' 'oH, 'ej Huch poQbe'.\n\nweQmoQnaQ Daq: <https://www.7-zip.org/>",
     "view_full_7zip_license": "7-Zip chaw' yIlegh",
     "license_7zip_full": "7-Zip chaw'",
+    "license_miniz_full": "miniz chaw'",
     "icon_toolbar_show_thumb_slider": "mIllogh mach tInghach SeHwI' 'ang",
     "icon_toolbar_show_lang_combo": "Hol wIvwI' 'ang",
     "adjusting": "yIloS, choHmey lo'lu'taH...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - chaw'"
+    },
+    "explorer_thumbnails": {
+      "title": "Windows ExplorerDaq mIllogh machmey",
+      "update_offer": "Windows ExplorerDaq mIllogh paq mIllogh machmey 'angmeH De' chu' ngIQHa'. DaH Dajom DaneH'a'?\njommeH loHwI' DIb poQlu'.\ntugh pat HIDjolevvo' DajomlaH je.",
+      "installed": "Windows ExplorerDaq mIllogh paq mIllogh machmey chu'lu'.",
+      "updated": "Windows ExplorerDaq mIllogh paq mIllogh machmey chu'taH.",
+      "uninstalled": "Windows ExplorerDaq mIllogh paq mIllogh machmey chu'Ha'lu'.",
+      "restart_uninstall": "mIllogh machmey 'angpu'bogh nIqHom poSmoHtaH Windows Explorer: De'wI' taghqa'lu'DI', De'wI'vo' teqlu'.",
+      "restart_update": "nIqHom ngo' poSmoHtaH Windows Explorer: De'wI' taghqa'lu'DI', teqlu'.",
+      "failed": "Qu' rInbe':\n{error}",
+      "exit_code": "mejmeH ngoq {code}"
     },
     "replace_corrupted_image": {
       "title": "mIllogh qal tam",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip chaw'",
     "nfo_editor": "NFO 'a'baqa'mey chenmoHghach DI'ghach je",
     "nfo_editor_content": "NFO 'a'baqa' mu'mey 'a'baqa' 'oH (mojaq .nfo); vey De' polmeH lo'lu': jo'Ha'ghach, chenmoHwI'pu', QInHommey…\n\nNFO 'a'baqa' DachenmoHmeH, SommI'mey tlheghDaq Degh, « 'a'baqa' » HIDjolev, pagh majyang mIlloghDaq nIH 'uy yIlo'. majyang mIllogh chImbe'DI' neH ra'vam lo'laH. pong qoD je yIghItlh: majyang mIlloghDaq SIbI' 'a'baqa' vevlu'; lelghach choqghach je poQlu'be'.\n\nNFO 'a'baqa' tu'lu'bogh DaDI'meH, majyang mIlloghDaq cha'logh yI'uy. Qorwagh poS, pong qoD je tu'lu'bogh ngaS; cha' DaDI'laH. mIw cha'Daq, vangHa' qunDaq vangghach chellu'.",
+    "explorer_thumbnails": "Windows ExplorerDaq mIllogh machmey",
+    "explorer_thumbnails_content": "Windows ExplorerDaq, 'a'baqa' Degh 'angmeH Daq, mIllogh mach rurmeH mIllogh paqlIj bI'reS 'echlet 'anglaH MosaicView: CBZ, CBR, CB7, CBT, EPUB PDF joq tu'qommeyvaD. mIllogh paq tenwal wa'DIch 'oH bI'reS 'echlet'e', 'ej MosaicView majyang mIlloghDaq rur wIvlu'.\n\n• chu'ghach: « pat » HIDjolev, « Windows ExplorerDaq mIllogh machmey chu' ». jommeH loHwI' DIb poQlu': chaw'lIj tlhob Windows, pagh loHwI' mab chaw' ngoq tlhob. ghIq De'wI' mabmey HochvaD mIllogh machmey 'anglu', MosaicView SoQmoHlu'DI' je.\n• chu'moHghach: mIllogh machmey 'angmeH De' chu' ngIQHa'DI', wa'logh DuH nob MosaicView, taghDI'. « pat » HIDjolevvo', « Windows ExplorerDaq mIllogh machmey chu'moH », reH DajomlaH je.\n• chu'Ha'ghach: « pat » HIDjolev, « Windows ExplorerDaq mIllogh machmey chu'Ha' ». mIllogh machmey 'angpu'bogh nIqHom poSmoHtaHchugh Windows Explorer, De'wI' taghqa'lu'DI', teqlu'. mIllogh machmey 'anglu'pu'bogh 'angtaH Windows loQ, lIjpa'.\n\nmIllogh machmey 'angmeH, nIqHom lo' Windows; chu'lu'DI' nIqHomvam jom MosaicView. nIqHomvam, MosaicViewThumbnails.dll 7z.dll joq 'a'baqa'mey ghajbogh, C:\\Program Files\\MosaicView\\Thumbnails 'a'baqa' ngaSwI'Daq velqa' chenmoHlu', 'ach MosaicView 'a'baqa' ngaSwI'Daq velqa' chenmoHlu'be'. vaj MosaicView Dateqchugh, ratlh: MosaicView Dateqpa', mIllogh machmey yIchu'Ha'.\n\nPDF 'a'baqa'mey 'op mIllogh machmey ghajbe': AES-256 So'lu'bogh 'a'baqa'mey, QIHqu'lu'pu'bogh 'a'baqa'mey je. mIllogh mach chenmoHmeH 'a'baqa'mey laD Windows, 'ach poSmoHlaHbe'.",
     "metadata": "ComicVine paq De'",
     "metadata_content": "mIllogh paqmeylIj paq De' (pong, lut mIr, mI', ghItlhwI'pu', jo'Ha'ghach...) ComicVine qawHaqvo' DaSuqlaH, ruQbe'lu'; yuvwan Qorghbogh weQmoQnaQ Daq 'oH ComicVine.\n\nmIllogh paq wa' lo': mIllogh paq yIpoSmoH, ghIq SommI'mey tlhegh leQ pagh « paq De' » HIDjolev yIlo'. mIw cha' ghajbogh QaHwI' poS: wa'DIch lut mIr yIwIv, ghIq mI' rap yIwIv. veyDaq ComicInfo.xml 'a'baqa'Daq paq De' ghItlhlu'.\n\n'a'baqa'mey law' lo': majyang mIlloghDaq 'a'baqa' ngaSwI' wa' joq law' yIchagh 'ej « 'a'baqa'mey law' paq De' Suq » yIwIv, pagh SommI'mey tlhegh leQ pagh « paq De' » HIDjolev yIlo'. 'a'baqa' tu'lu'bogh HochvaD (CBZ, CBR, CB7, CBT, PDF) QaHwI' poS. paq De' ghItlhlu'DI', CBZ 'oHbe'bogh 'a'baqa'mey CBZDaq choHlu', ruQbe'lu'.\n\nAPI ngaQHa'moHwI': ComicVine API ngaQHa'moHwI' Huch poQbe'bogh poQlu'. DaSuqmeH DuQaH nIqHom. comicvine.gamespot.com Daq mab DachenmoHDI', DaSuqlaH. reH So'lu' ngaQHa'moHwI': Windows DPAPI So'ghach lo'lu', 'ej Windows mablIj neH laDlaH.\n\nAPI vuSghachmey: ComicVine vuSghachmey chaH, 'ej DajuSlaHbe'.\n• Hal HochvaD rep HochvaD tlhobmey 200 neH. veHvam SIchlu'chugh, rep rInpa' nejghachmey luj.\n• tlhob wa'vaD jangmey 100 'aqroS; vaj mI'mey law' ghajbogh lut mIrmey nejmeH tlhobmey law' poQlu'.\n• lup HochvaD tlhob wa' neH chaw' weQmoQnaQ Daq. QanmeH, tlhob Hoch joj cha' lup loS MosaicView; tlhobmey nom law'chugh, chaq botlu' poH ru'.\n\nComicVine Daq tu'qommey: ComicVine tenwal Daq tu'qom cha' ghaj, ngo'Daj rur. cha' Sov MosaicView.\n• tu'qom DaH: comicvine.gamespot.com/.../4000-XXXXX mI'vaD, comicvine.gamespot.com/.../4050-XXXXX lut mIrvaD.\n• tu'qom ngo': comicvine.com/.../37-XXXXX mI'vaD (yamtaw mach pIq mI' rap 'oH; weQmoQnaQ Daq pong, mI' tagh je neH choHlu').\n\n{scraper} jInmol (Hal ngoq tlhab) Daq Hoch Qap laHvam.",
     "page_types": "tenwal Segh",
@@ -2156,7 +2172,10 @@
     "zip_compression": "ZIP qochghach patlh motlh",
     "show_duplicates": "tenwalmey nIb vu'",
     "show_distillat": "vep tuHbe'",
-    "show_error_log": "Qagh QonoS poSmoH"
+    "show_error_log": "Qagh QonoS poSmoH",
+    "explorer_thumbnails_on": "Windows ExplorerDaq mIllogh machmey chu'",
+    "explorer_thumbnails_off": "Windows ExplorerDaq mIllogh machmey chu'Ha'",
+    "explorer_thumbnails_update": "Windows ExplorerDaq mIllogh machmey chu'moH"
   },
   "updates": {
     "dialog_title": "De' chu'",

@@ -242,6 +242,8 @@ MosaicView only ever runs as a single instance. If you double-click a comic file
 
 MosaicView also registers itself with Windows so it shows up in the "Open with" list for comic archives and images, under the name "MosaicView". This just makes it available as a choice; setting it as the default application for a file type is still done the usual Windows way (right-click a file → "Open with" → "Choose another app" → check "Always use this app").
 
+MosaicView can also show the cover of your comics as their thumbnail in Windows Explorer, instead of the file icon, for CBZ, CBR, CB7, CBT, EPUB and PDF files. Turn it on or off from the System menu (administrator rights needed). It then works for every account on the computer, even when MosaicView is closed. Before deleting MosaicView, turn the thumbnails off: they are installed in `C:\Program Files\MosaicView\Thumbnails`, not in the MosaicView folder.
+
 ---
 
 ## Download
@@ -285,6 +287,8 @@ python MosaicView.py
 
 Two PyInstaller spec files are included for building a standalone executable (see the ONE DIR / ONE FILE difference above): build with `pyinstaller MosaicView_ONE_DIR.spec` or `pyinstaller MosaicView_ONE_FILE.spec`.
 
+The Explorer thumbnail DLL (`thumbnail_provider/bin/MosaicViewThumbnails.dll`) is included prebuilt; rebuilding it needs the Visual Studio Build Tools (`thumbnail_provider/build.ps1`).
+
 ---
 
 ## Tests
@@ -306,7 +310,7 @@ Or open [run_tests.py](run_tests.py) in VS Code and click ▶️ Run.
 
 ## Developer documentation (Claude Code skills)
 
-This repository ships its own living documentation: **88 [Claude Code](https://claude.com/claude-code) skills** in [.claude/skills/](.claude/skills/), plus the project instructions in [CLAUDE.md](CLAUDE.md). Each skill is a per-feature development guide: where the feature's code lives, what it does, when it runs, how to modify it without breaking the project's mandatory patterns (non-modal dialogs everywhere, live language switching, theming, undo/redo...), and the pitfalls already encountered and solved. `CLAUDE.md` is the index that ties the skills together and states the non-negotiable architecture and UI rules. Skill content only loads on demand, so this count doesn't add context overhead to a session — only each skill's short description is kept in context until it's actually invoked.
+This repository ships its own living documentation: **89 [Claude Code](https://claude.com/claude-code) skills** in [.claude/skills/](.claude/skills/), plus the project instructions in [CLAUDE.md](CLAUDE.md). Each skill is a per-feature development guide: where the feature's code lives, what it does, when it runs, how to modify it without breaking the project's mandatory patterns (non-modal dialogs everywhere, live language switching, theming, undo/redo...), and the pitfalls already encountered and solved. `CLAUDE.md` is the index that ties the skills together and states the non-negotiable architecture and UI rules. Skill content only loads on demand, so this count doesn't add context overhead to a session — only each skill's short description is kept in context until it's actually invoked.
 
 If you clone or fork this project and open it with Claude Code, all of this is picked up automatically. Without Claude, the skills are still worth reading as plain architecture documentation, organized by feature.
 
@@ -326,9 +330,10 @@ See [LICENSE](LICENSE) for details.
 | Component | Use | License |
 |-----------|-----|---------|
 | [UnRAR](https://www.rarlab.com/rar_add.htm) (RARlab) | CBR/RAR extraction | Freeware, non-commercial use |
-| [7-Zip](https://www.7-zip.org/) (Igor Pavlov) | CB7 extraction | GNU LGPL |
+| [7-Zip](https://www.7-zip.org/) (Igor Pavlov) | CB7 extraction, Explorer thumbnails (CBR, CB7, CBT) | GNU LGPL |
+| [miniz](https://github.com/richgel999/miniz) | ZIP reading for Explorer thumbnails | MIT |
 
-License files are included in the `unrar/` and `7zip/` folders. All third-party licenses are also available directly within the application.
+License files are included in the `unrar/`, `7zip/` and `thumbnail_provider/third_party/miniz/` folders. All third-party licenses are also available directly within the application.
 
 ---
 

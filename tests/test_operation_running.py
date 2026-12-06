@@ -127,7 +127,10 @@ FREE_WHILE_BUSY = {
         "get_font_manager", "get_font_size_offset", "get_is_fullscreen", "get_languages",
         "get_minimap_visible", "get_panel", "get_recent_files", "get_split_active", "get_thumb_size",
         "get_toolbar_visible", "get_zip_compression_level", "has_subdirectory_structure",
-        "scan_available", "scan_log_exists"},
+        "scan_available", "scan_log_exists", "get_explorer_thumbnail_entries",
+        "get_explorer_thumbnails_running"},
+    "vignettes de l'Explorateur : réglage de l'ordinateur, hors document": {
+        "run_explorer_thumbnails"},
     "lecture, sélection, copie, impression, affichage : ne modifient pas les pages": {
         "clear_selection", "invert_selection", "select_all", "select_single",
         "copy_selected", "copy_archive_to_clipboard", "print_all", "print_selection",
@@ -157,7 +160,7 @@ FREE_WHILE_BUSY = {
         "open_zip_compression_dialog", "reset_settings", "reset_to_defaults",
         "reveal_scan_log", "save_all_icons", "show_changelog", "show_distillat_dialog",
         "show_donation_dialog", "show_error_log", "show_full_7zip_license",
-        "show_full_gpl_license", "show_full_piqad_license", "show_full_tengwar_license",
+        "show_full_gpl_license", "show_full_miniz_license", "show_full_piqad_license", "show_full_tengwar_license",
         "show_full_unrar_license", "show_license_dialog", "show_user_guide",
         "toggle_bookmarks_enabled"},
 }

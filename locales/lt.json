@@ -37,6 +37,8 @@
     "join_button": "Pradėti",
     "validate_crop": "Patvirtinti apkarpymą",
     "ok": "Gerai",
+    "install": "Įdiegti",
+    "not_now": "Ne dabar",
     "close": "Uždaryti",
     "apply_and_save": "Pritaikyti pakeitimus ir išsaugoti failą",
     "apply_and_create": "Pritaikyti pakeitimus ir sukurti CBZ failą",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7 failai pagrįsti 7z formatu, kurį sukūrė Igor Pavlov ir kuris platinamas pagal GNU LGPL licenciją.\n\nMosaicView gali atidaryti CB7 failus naudodama 7-Zip — nemokamą atvirojo kodo įrankį.\n\nOficiali svetainė: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Peržiūrėti 7-Zip licenciją",
     "license_7zip_full": "7-Zip licencija",
+    "license_miniz_full": "miniz licencija",
     "icon_toolbar_show_thumb_slider": "Rodyti miniatiūrų dydžio slankiklį",
     "icon_toolbar_show_lang_combo": "Rodyti kalbos pasirinkiklį",
     "adjusting": "Prašome palaukti, vykdomos korekcijos...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licencija"
+    },
+    "explorer_thumbnails": {
+      "title": "Miniatiūros naršyklėje",
+      "update_offer": "Galimas komiksų miniatiūrų rodymo Windows naršyklėje atnaujinimas. Ar norite jį įdiegti dabar?\nDiegimui reikia administratoriaus teisių.\nJį taip pat galėsite įdiegti vėliau iš meniu Sistema.",
+      "installed": "Komiksų miniatiūros Windows naršyklėje įjungtos.",
+      "updated": "Komiksų miniatiūros Windows naršyklėje yra naujausios.",
+      "uninstalled": "Komiksų miniatiūros Windows naršyklėje išjungtos.",
+      "restart_uninstall": "Modulis, kuris jas rodė, vis dar atidarytas naršyklėje: jis bus ištrintas iš kompiuterio kito paleidimo iš naujo metu.",
+      "restart_update": "Sena modulio versija, vis dar atidaryta naršyklėje, bus ištrinta per kitą kompiuterio paleidimą iš naujo.",
+      "failed": "Operacija nebuvo baigta:\n{error}",
+      "exit_code": "išėjimo kodas {code}"
     },
     "replace_corrupted_image": {
       "title": "Pakeisti sugadintą vaizdą",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip licencija",
     "nfo_editor": "NFO failų kūrimas ir redagavimas",
     "nfo_editor_content": "NFO failas yra tekstinis failas (su plėtiniu .nfo), naudojamas archyvo informacijai saugoti: siužetas, autoriai, pastabos…\n\nNorėdami sukurti NFO failą, naudokite skirtąją piktogramą įrankių juostoje, meniu Failas arba kontekstinį meniu (dešiniuoju mygtuku spustelėkite mozaiką). Komanda galima tik tada, kai mozaika nėra tuščia. Įveskite pavadinimą ir turinį: failas įterpiamas tiesiai į mozaiką be išpakavimo ar tarpinio išsaugojimo.\n\nNorėdami redaguoti esamą NFO failą, dukart spustelėkite jį mozaikoje. Langas atsidaro iš anksto užpildytas dabartiniu pavadinimu ir turiniu, abu redaguojami. Abiem atvejais operacija užregistruojama atšaukimo istorijoje.",
+    "explorer_thumbnails": "Miniatiūros naršyklėje",
+    "explorer_thumbnails_content": "MosaicView gali rodyti jūsų komiksų viršelį kaip miniatiūrą Windows naršyklėje vietoje failo piktogramos, kai failai yra CBZ, CBR, CB7, CBT, EPUB ir PDF formatų. Viršelis yra pirmasis komikso puslapis, parinktas taip pat kaip MosaicView mozaikoje.\n\n• Įjungimas: meniu Sistema, \"Įjungti miniatiūras naršyklėje\". Diegimui reikia administratoriaus teisių: Windows paprašo jūsų sutikimo arba administratoriaus paskyros slaptažodžio. Tada miniatiūros rodomos visoms kompiuterio paskyroms, net kai MosaicView yra uždaryta.\n• Atnaujinimas: kai pasiekiamas miniatiūrų rodymo atnaujinimas, MosaicView jį jums pasiūlo vieną kartą, paleidimo metu. Jį taip pat galite bet kada įdiegti iš meniu Sistema, \"Atnaujinti miniatiūras naršyklėje\".\n• Išjungimas: meniu Sistema, \"Išjungti miniatiūras naršyklėje\". Jei modulis, kuris rodė miniatiūras, vis dar atidarytas naršyklėje, jis ištrinamas per kitą kompiuterio paleidimą iš naujo. Jau parodytos miniatiūros dar kurį laiką gali likti matomos, kol Windows jas pamirš.\n\nMiniatiūroms rodyti Windows naudoja modulį, kurį MosaicView įdiegia įjungimo metu. Šis modulis, sudarytas iš failų MosaicViewThumbnails.dll ir 7z.dll, nukopijuojamas į aplanką C:\\Program Files\\MosaicView\\Thumbnails, o ne į MosaicView aplanką. Todėl jis lieka vietoje, jei ištrinsite MosaicView: prieš ištrindami išjunkite miniatiūras.\n\nKai kurie PDF failai neturi miniatiūros: apsaugoti AES-256 šifravimu ir per daug sugadinti. Windows, kuri juos skaito miniatiūrai sukurti, negali jų atidaryti.",
     "metadata": "ComicVine metaduomenys",
     "metadata_content": "MosaicView leidžia automatiškai gauti komiksų metaduomenis (pavadinimas, serija, numeris, autoriai, santrauka...) iš ComicVine duomenų bazės – bendruomenės palaikomo bendradarbiavimo svetainės.\n\nVieno failo režimas: atidarykite komiksą, tada naudokite įrankių juostos mygtuką arba meniu Metaduomenys. Atidaromas dviejų žingsnių vedlys: pirmiausia pasirinkite seriją, tada atitinkamą epizodą. Metaduomenys įrašomi į ComicInfo.xml archyvo viduje.\n\nPaketinis režimas: numeskite vieną ar kelis aplankus ant mozaikos ir pasirinkite \"Paketinis metaduomenų importas\", arba naudokite skirtą įrankių juostos mygtuką arba meniu Metaduomenys. Vedlys atidaromas paeiliui kiekvienam rastam failui (CBZ, CBR, CB7, CBT, PDF). Ne CBZ failai po metaduomenų įrašymo automatiškai konvertuojami į CBZ.\n\nAPI raktas: reikalingas nemokamas ComicVine API raktas. Programa padės jums jį gauti. Jis gaunamas comicvine.gamespot.com sukūrus paskyrą. Raktas niekada nesaugomas paprastu tekstu: jis užšifruotas Windows DPAPI ir gali būti skaitomas tik jūsų Windows paskyros.\n\nAPI apribojimai: šiuos apribojimus nustato ComicVine ir jų negalima apeiti.\n• 200 užklausų vienam ištekliui per valandą. Pasiekus šią ribą, ieškojimai laikinai nepavyksta iki valandos pabaigos.\n• Daugiausiai 100 rezultatų vienai užklausai, kas verčia suskaidyti paieškas į kelis kvietimus serijoms su daugeliu epizodų.\n• Svetainėje leidžiama 1 užklausa per sekundę. Saugumui MosaicView laukia 2 sekundes tarp kiekvienos užklausos, nes greitesnės užklausos labai tikėtinai sukeltų laikinus blokavimus.\n\nComicVine adreso formatai: ComicVine puslapio adresas gali būti vieno iš dviejų formatų, priklausomai nuo jo senumo. „MosaicView“ atpažįsta abu vienodai.\n• Dabartinis formatas: comicvine.gamespot.com/.../4000-XXXXX numeriui, comicvine.gamespot.com/.../4050-XXXXX serijai.\n• Senas formatas: comicvine.com/.../37-XXXXX numeriui (skaičius po brūkšnio yra tas pats identifikatorius; pasikeitė tik domenas ir priešdėlis).\n\nŠi funkcija visiškai pagrįsta atvirojo kodo projektu {scraper}.",
     "page_types": "Puslapio tipas",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Numatytasis ZIP suspaudimas",
     "show_duplicates": "Tvarkyti dublikatus",
     "show_distillat": "Begėdiška reklama",
-    "show_error_log": "Atverti klaidų žurnalą"
+    "show_error_log": "Atverti klaidų žurnalą",
+    "explorer_thumbnails_on": "Įjungti miniatiūras naršyklėje",
+    "explorer_thumbnails_off": "Išjungti miniatiūras naršyklėje",
+    "explorer_thumbnails_update": "Atnaujinti miniatiūras naršyklėje"
   },
   "updates": {
     "dialog_title": "Atnaujinimai",

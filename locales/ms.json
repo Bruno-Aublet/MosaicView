@@ -37,6 +37,8 @@
     "join_button": "Mula",
     "validate_crop": "Sahkan pangkasan",
     "ok": "OK",
+    "install": "Pasang",
+    "not_now": "Bukan sekarang",
     "close": "Tutup",
     "apply_and_save": "Guna perubahan dan simpan fail",
     "apply_and_create": "Guna perubahan dan cipta fail CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "Fail CB7 berdasarkan format 7z, yang dibangunkan oleh Igor Pavlov dan diedarkan di bawah lesen GNU LGPL.\n\nMosaicView boleh membuka fail CB7 berkat 7-Zip — utiliti percuma dan sumber terbuka.\n\nLaman web rasmi: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Lihat lesen 7-Zip",
     "license_7zip_full": "Lesen 7-Zip",
+    "license_miniz_full": "Lesen miniz",
     "icon_toolbar_show_thumb_slider": "Tunjukkan gelangsar saiz lakaran kecil",
     "icon_toolbar_show_lang_combo": "Tunjukkan pemilih bahasa",
     "adjusting": "Sila tunggu, pelarasan sedang dijalankan...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Lesen"
+    },
+    "explorer_thumbnails": {
+      "title": "Lakaran kecil dalam Explorer",
+      "update_offer": "Kemas kini untuk paparan lakaran kecil komik dalam Windows Explorer tersedia. Adakah anda ingin memasangnya sekarang?\nPemasangan memerlukan hak pentadbir.\nAnda juga boleh memasangnya kemudian daripada menu Sistem.",
+      "installed": "Lakaran kecil komik didayakan dalam Windows Explorer.",
+      "updated": "Lakaran kecil komik dalam Windows Explorer adalah terkini.",
+      "uninstalled": "Lakaran kecil komik dinyahdayakan dalam Windows Explorer.",
+      "restart_uninstall": "Modul yang memaparkannya masih dibuka oleh Explorer: ia akan dipadam daripada komputer semasa permulaan semula yang seterusnya.",
+      "restart_update": "Versi lama modul, yang masih dibuka oleh Explorer, akan dipadam semasa permulaan semula komputer yang seterusnya.",
+      "failed": "Operasi tidak selesai:\n{error}",
+      "exit_code": "kod keluar {code}"
     },
     "replace_corrupted_image": {
       "title": "Ganti imej yang rosak",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Lesen 7-Zip",
     "nfo_editor": "Mencipta dan mengedit fail NFO",
     "nfo_editor_content": "Fail NFO ialah fail teks (dengan sambungan .nfo) yang digunakan untuk menyimpan maklumat tentang arkib: sinopsis, kredit, nota…\n\nUntuk mencipta fail NFO, gunakan ikon khusus dalam bar alat, menu Fail atau menu konteks (klik kanan pada mozek). Arahan ini hanya tersedia apabila mozek tidak kosong. Masukkan nama dan kandungan: fail disisipkan terus ke dalam mozek tanpa pengekstrakan atau penyimpanan pertengahan.\n\nUntuk mengedit fail NFO sedia ada, klik dua kali padanya dalam mozek. Tetingkap dibuka dengan nama dan kandungan semasa yang telah diisi, kedua-duanya boleh diedit. Dalam kedua-dua kes, operasi direkodkan dalam sejarah buat asal.",
+    "explorer_thumbnails": "Lakaran kecil dalam Explorer",
+    "explorer_thumbnails_content": "MosaicView boleh memaparkan kulit komik anda sebagai lakaran kecil dalam Windows Explorer, menggantikan ikon fail, untuk format CBZ, CBR, CB7, CBT, EPUB dan PDF. Kulit ialah halaman pertama komik, dipilih seperti dalam mozek MosaicView.\n\n• Pendayaan: menu Sistem, \"Dayakan lakaran kecil dalam Explorer\". Pemasangan memerlukan hak pentadbir: Windows meminta persetujuan anda, atau kata laluan akaun pentadbir. Lakaran kecil kemudian dipaparkan untuk semua akaun pada komputer, walaupun MosaicView ditutup.\n• Kemas kini: apabila kemas kini paparan lakaran kecil tersedia, MosaicView menawarkannya kepada anda sekali, semasa permulaan. Anda juga boleh memasangnya pada bila-bila masa daripada menu Sistem, \"Kemas kini lakaran kecil dalam Explorer\".\n• Penyahdayaan: menu Sistem, \"Nyahdayakan lakaran kecil dalam Explorer\". Jika modul yang memaparkan lakaran kecil masih dibuka oleh Explorer, ia dipadam semasa permulaan semula komputer yang seterusnya. Lakaran kecil yang sudah dipaparkan mungkin kekal kelihatan seketika, sehingga Windows melupakannya.\n\nUntuk memaparkan lakaran kecil, Windows menggunakan modul yang dipasang oleh MosaicView semasa pendayaan. Modul ini, yang terdiri daripada fail MosaicViewThumbnails.dll dan 7z.dll, disalin ke folder C:\\Program Files\\MosaicView\\Thumbnails, dan bukan ke folder MosaicView. Oleh itu, ia kekal di tempatnya jika anda memadam MosaicView: nyahdayakan lakaran kecil sebelum memadamnya.\n\nSesetengah PDF tiada lakaran kecil: yang dilindungi oleh penyulitan AES-256, dan yang terlalu rosak. Windows, yang membacanya untuk menghasilkan lakaran kecil, tidak dapat membukanya.",
     "metadata": "Metadata ComicVine",
     "metadata_content": "MosaicView membolehkan pengambilan metadata komik anda (tajuk, siri, nombor, pengarang, ringkasan...) secara automatik daripada pangkalan data ComicVine, laman web kolaboratif yang diselenggarakan oleh komuniti.\n\nMod tunggal: buka komik, kemudian gunakan butang bar alat atau menu Metadata. Wizard dua langkah dibuka: pilih siri dahulu, kemudian episod yang berkaitan. Metadata ditulis ke ComicInfo.xml di dalam arkib.\n\nMod kelompok: jatuhkan satu atau lebih folder ke mozek dan pilih \"Import metadata secara kelompok\", atau gunakan butang khusus pada bar alat atau menu Metadata. Wizard dibuka berturut-turut untuk setiap fail yang ditemui (CBZ, CBR, CB7, CBT, PDF). Fail bukan CBZ ditukar secara automatik kepada CBZ selepas penulisan metadata.\n\nKunci API: kunci API ComicVine percuma diperlukan. Aplikasi akan membimbing anda untuk mendapatkannya. Ia diperoleh di comicvine.gamespot.com selepas membuat akaun. Kunci tidak pernah disimpan dalam teks biasa: ia disulitkan oleh Windows DPAPI dan hanya boleh dibaca oleh akaun Windows anda.\n\nHad API: had ini dikenakan oleh ComicVine dan tidak boleh dielakkan.\n• 200 permintaan setiap sumber sejam. Jika had ini dicapai, carian gagal sementara sehingga akhir jam.\n• Maksimum 100 keputusan setiap permintaan, yang memaksa carian dibahagikan kepada beberapa panggilan untuk siri dengan banyak episod.\n• 1 permintaan sesaat dibenarkan oleh laman web. Untuk keselamatan, MosaicView menunggu 2 saat antara setiap permintaan, kerana permintaan yang lebih pantas berkemungkinan besar menyebabkan sekatan sementara.\n\nFormat alamat ComicVine: alamat halaman ComicVine boleh muncul dalam salah satu daripada dua format bergantung pada usianya. MosaicView mengenali kedua-duanya tanpa perbezaan.\n• Format semasa: comicvine.gamespot.com/.../4000-XXXXX untuk episod, comicvine.gamespot.com/.../4050-XXXXX untuk siri.\n• Format lama: comicvine.com/.../37-XXXXX untuk episod (nombor selepas sengkang ialah pengecam yang sama; hanya domain dan awalan berubah).\n\nCiri ini sepenuhnya berdasarkan projek sumber terbuka {scraper}.",
     "page_types": "Jenis halaman",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Mampatan ZIP lalai",
     "show_duplicates": "Urus pendua",
     "show_distillat": "Iklan tanpa segan silu",
-    "show_error_log": "Buka log ralat"
+    "show_error_log": "Buka log ralat",
+    "explorer_thumbnails_on": "Dayakan lakaran kecil dalam Explorer",
+    "explorer_thumbnails_off": "Nyahdayakan lakaran kecil dalam Explorer",
+    "explorer_thumbnails_update": "Kemas kini lakaran kecil dalam Explorer"
   },
   "updates": {
     "dialog_title": "Kemas kini",

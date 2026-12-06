@@ -26,7 +26,7 @@ ALLOWED = {
     "MosaicView", "ComicVine", "ComicInfo", "ComicBookInfo", "Windows", "Explorer", "GitHub", "PayPal", "Ctrl",
     "Shift", "Alt", "Suppr", "Del", "Esc", "Echap", "Échap", "Enter", "Entrée", "Tab", "TrueType",
     "pIqaD", "Tengwar", "Tengwa", "Webtoon", "webtoon", "PyMuPDF", "YACReader", "CDisplayEx",
-    "Excel", "Distillat", "Gemini", "Flash", "Claude", "Code", "UnRAR", "Zip", "WIA", "eSCL",
+    "Excel", "Distillat", "Gemini", "Flash", "Claude", "Code", "UnRAR", "miniz", "Zip", "WIA", "eSCL",
     "Glaemscribe", "Paul", "Strack", "Eldamo", "boQwI", "DPAPI", "API", "URL", "JSONP", "mvdb",
     "gamma", "bit", "bitmap", "pixel", "pixels", "px", "ms", "Unsharp", "Mask", "NFO", "nfo", "ISO",
     "GTIN", "Wilhelm", "Klingon", "Sindarin", "Quenya", "Tolkien", "Okrand", "Mozilla", "Firefox",
@@ -37,7 +37,7 @@ ALLOWED = {
     "Log", "scan", "pdftocbz", "Releases", "Assets", "Issue", "Issues", "fitz", "Calibri",
     "Arial", "Segoe", "UI", "DPI", "dpi", "RGB", "RGBA", "CMYK", "LA", "P", "L", "Mo", "Ko",
     "Go", "To", "o", "kB", "MB", "GB", "KB", "x", "X", "XXXXX", "Webp", "Jpeg", "Png", "Manga", "bits", "RARlab", "qolqoS", "Alcarin", "z", "v", "Copyright", "rarfile", "s", "fps", "cb", "pjpeg", "pjp", "win", "print", "pip", "install", "pywin", "clipboard", "Vibe", "Coding", "Anthropic", "xxx", "webcomics", "cbrtocbz", "imgtocbz", "Wikipedia",
-    "manga",
+    "manga", "Program", "Files", "Thumbnails", "MosaicViewThumbnails", "dll",
 }
 # Noms des langues de l'aide (endonymes, traités comme noms propres) et nom de l'écriture latine.
 ALLOWED |= {

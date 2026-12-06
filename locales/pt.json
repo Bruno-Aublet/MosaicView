@@ -37,6 +37,8 @@
     "join_button": "Iniciar",
     "validate_crop": "Validar recorte",
     "ok": "OK",
+    "install": "Instalar",
+    "not_now": "Agora não",
     "close": "Fechar",
     "apply_and_save": "Aplicar alterações e guardar o ficheiro",
     "apply_and_create": "Aplicar alterações e criar ficheiro CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "Os ficheiros CB7 são baseados no formato 7z, desenvolvido por Igor Pavlov e distribuído sob a licença GNU LGPL.\n\nO MosaicView pode abrir ficheiros CB7 graças ao 7-Zip — um utilitário gratuito e de código aberto.\n\nSite oficial: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Ver licença 7-Zip",
     "license_7zip_full": "Licença 7-Zip",
+    "license_miniz_full": "Licença miniz",
     "icon_toolbar_show_thumb_slider": "Mostrar controlo deslizante de tamanho das miniaturas",
     "icon_toolbar_show_lang_combo": "Mostrar seletor de idioma",
     "adjusting": "Aguarde por favor, ajustes em curso...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licença"
+    },
+    "explorer_thumbnails": {
+      "title": "Miniaturas no Explorador",
+      "update_offer": "Está disponível uma atualização da apresentação das miniaturas de banda desenhada no Explorador do Windows. Deseja instalá-la agora?\nA instalação requer direitos de administrador.\nTambém poderá instalá-la mais tarde a partir do menu Sistema.",
+      "installed": "As miniaturas de banda desenhada estão ativadas no Explorador do Windows.",
+      "updated": "As miniaturas de banda desenhada do Explorador do Windows estão atualizadas.",
+      "uninstalled": "As miniaturas de banda desenhada estão desativadas no Explorador do Windows.",
+      "restart_uninstall": "O módulo que as apresentava ainda está aberto no Explorador: será eliminado do computador no próximo reinício.",
+      "restart_update": "A versão antiga do módulo, ainda aberta no Explorador, será eliminada no próximo reinício do computador.",
+      "failed": "A operação não foi concluída:\n{error}",
+      "exit_code": "código de saída {code}"
     },
     "replace_corrupted_image": {
       "title": "Substituir imagem corrompida",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Licença 7-Zip",
     "nfo_editor": "Criação e edição de ficheiros NFO",
     "nfo_editor_content": "Um ficheiro NFO é um ficheiro de texto (com a extensão .nfo) utilizado para armazenar informações sobre o arquivo: sinopse, créditos, notas…\n\nPara criar um ficheiro NFO, utilize o ícone dedicado na barra de ferramentas, o menu Ficheiro ou o menu de contexto (clique com o botão direito no mosaico). O comando só está disponível quando o mosaico não está vazio. Introduza um nome e conteúdo: o ficheiro é inserido diretamente no mosaico sem extração ou gravação intermédia.\n\nPara editar um ficheiro NFO existente, faça duplo clique sobre ele no mosaico. A janela abre-se pré-preenchida com o nome e conteúdo atuais, ambos editáveis. Em ambos os casos, a operação é registada no histórico de desfazer.",
+    "explorer_thumbnails": "Miniaturas no Explorador",
+    "explorer_thumbnails_content": "O MosaicView pode apresentar a capa das suas bandas desenhadas como miniatura no Explorador do Windows, em vez do ícone do ficheiro, para os formatos CBZ, CBR, CB7, CBT, EPUB e PDF. A capa é a primeira página da banda desenhada, escolhida como no mosaico do MosaicView.\n\n• Ativação: menu Sistema, \"Ativar as miniaturas no Explorador\". A instalação requer direitos de administrador: o Windows pede o seu consentimento, ou a palavra-passe de uma conta de administrador. As miniaturas passam então a ser apresentadas para todas as contas do computador, mesmo quando o MosaicView está fechado.\n• Atualização: quando está disponível uma atualização da apresentação das miniaturas, o MosaicView propõe-lha uma vez, no arranque. Também a pode instalar a qualquer momento a partir do menu Sistema, \"Atualizar as miniaturas no Explorador\".\n• Desativação: menu Sistema, \"Desativar as miniaturas no Explorador\". Se o módulo que apresentava as miniaturas ainda estiver aberto no Explorador, é eliminado no próximo reinício do computador. As miniaturas já apresentadas podem continuar visíveis durante algum tempo, até o Windows as esquecer.\n\nPara apresentar as miniaturas, o Windows utiliza um módulo que o MosaicView instala na ativação. Este módulo, formado pelos ficheiros MosaicViewThumbnails.dll e 7z.dll, é copiado para a pasta C:\\Program Files\\MosaicView\\Thumbnails, e não para a pasta do MosaicView. Por isso, permanece no lugar se eliminar o MosaicView: desative as miniaturas antes de o eliminar.\n\nAlguns PDF não têm miniatura: os protegidos por uma encriptação AES-256 e os demasiado danificados. O Windows, que os lê para criar a miniatura, não os consegue abrir.",
     "metadata": "Metadados ComicVine",
     "metadata_content": "O MosaicView permite recuperar automaticamente os metadados da sua banda desenhada (título, série, número, autores, resumo...) da base de dados ComicVine, um site colaborativo mantido pela comunidade.\n\nModo individual: abra uma banda desenhada e utilize o botão da barra de ferramentas ou o menu Metadados. Abre-se um assistente em duas etapas: escolha primeiro a série, depois o episódio correspondente. Os metadados são escritos no ComicInfo.xml dentro do arquivo.\n\nModo em lote: largue uma ou mais pastas no mosaico e escolha \"Importação de metadados em lote\", ou utilize o botão dedicado na barra de ferramentas ou o menu Metadados. O assistente abre-se sucessivamente para cada ficheiro encontrado (CBZ, CBR, CB7, CBT, PDF). Os ficheiros que não são CBZ são automaticamente convertidos para CBZ após a escrita dos metadados.\n\nChave API: é necessária uma chave API gratuita do ComicVine. A aplicação irá guiá-lo para a obter. Obtém-se em comicvine.gamespot.com após a criação de uma conta. A chave nunca é armazenada em texto simples: é cifrada pelo Windows DPAPI e só pode ser lida pela sua conta Windows.\n\nLimitações da API: estas limitações são impostas pelo ComicVine e não podem ser contornadas.\n• 200 pedidos por recurso por hora. Se este limite for atingido, as pesquisas falham temporariamente até ao final da hora.\n• Máximo de 100 resultados por pedido, o que obriga a segmentar as pesquisas em várias chamadas para séries com muitos episódios.\n• 1 pedido por segundo permitido pelo site. Por segurança, o MosaicView aguarda 2 segundos entre cada pedido, pois pedidos mais rápidos são muito propensos a causar bloqueios temporários.\n\nFormatos de endereço ComicVine: um endereço de página ComicVine pode apresentar-se num de dois formatos consoante a sua antiguidade. O MosaicView reconhece ambos indistintamente.\n• Formato atual: comicvine.gamespot.com/.../4000-XXXXX para um episódio, comicvine.gamespot.com/.../4050-XXXXX para uma série.\n• Formato antigo: comicvine.com/.../37-XXXXX para um episódio (o número após o hífen é o mesmo identificador; apenas o domínio e o prefixo mudaram).\n\nEsta funcionalidade é inteiramente baseada no projeto de código aberto {scraper}.",
     "page_types": "Tipo de página",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Compressão ZIP predefinida",
     "show_duplicates": "Gerir duplicados",
     "show_distillat": "Publicidade descarada",
-    "show_error_log": "Abrir o registo de erros"
+    "show_error_log": "Abrir o registo de erros",
+    "explorer_thumbnails_on": "Ativar as miniaturas no Explorador",
+    "explorer_thumbnails_off": "Desativar as miniaturas no Explorador",
+    "explorer_thumbnails_update": "Atualizar as miniaturas no Explorador"
   },
   "updates": {
     "dialog_title": "Atualizações",

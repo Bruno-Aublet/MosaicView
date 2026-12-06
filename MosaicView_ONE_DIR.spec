@@ -19,6 +19,10 @@ datas = [
     ('7zip/7z.exe', '7zip'),
     ('7zip/7z.dll', '7zip'),
     ('7zip/license.txt', '7zip'),
+    ('thumbnail_provider/third_party/miniz/LICENSE', 'thumbnail_provider/third_party/miniz'),
+    # Vignettes de l'Explorateur : copiée dans Program Files à l'activation
+    # (explorer_thumbnails.install), avec 7zip/7z.dll
+    ('thumbnail_provider/bin/MosaicViewThumbnails.dll', 'thumbnail_provider/bin'),
 ]
 
 binaries = []
@@ -280,7 +284,7 @@ exe = EXE(
     strip=False,
     upx=True,
     upx_exclude=[
-        'unrar/UnRAR.exe', '7zip/7z.exe', '7zip/7z.dll',
+        'unrar/UnRAR.exe', '7zip/7z.exe', '7zip/7z.dll', 'MosaicViewThumbnails.dll',
         # numpy — UPX corrompt ses binaires
         '_multiarray_umath.cp311-win_amd64.pyd',
         '_multiarray_tests.cp311-win_amd64.pyd',
@@ -310,7 +314,7 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[
-        'unrar/UnRAR.exe', '7zip/7z.exe', '7zip/7z.dll',
+        'unrar/UnRAR.exe', '7zip/7z.exe', '7zip/7z.dll', 'MosaicViewThumbnails.dll',
         '_multiarray_umath.cp311-win_amd64.pyd',
         '_multiarray_tests.cp311-win_amd64.pyd',
         '_umath_tests.cp311-win_amd64.pyd',

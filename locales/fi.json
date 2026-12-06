@@ -37,6 +37,8 @@
     "join_button": "Aloita",
     "validate_crop": "Vahvista rajaus",
     "ok": "OK",
+    "install": "Asenna",
+    "not_now": "Ei nyt",
     "close": "Sulje",
     "apply_and_save": "Käytä muutoksia ja tallenna tiedosto",
     "apply_and_create": "Käytä muutoksia ja luo CBZ-tiedosto",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7-tiedostot perustuvat 7z-muotoon, jonka on kehittänyt Igor Pavlov ja jota jaetaan GNU LGPL -lisenssillä.\n\nMosaicView voi avata CB7-tiedostoja 7-Zipin avulla — ilmainen avoimen lähdekoodin ohjelma.\n\nVirallinen verkkosivusto:<https://www.7-zip.org/>",
     "view_full_7zip_license": "Näytä 7-Zip-lisenssi",
     "license_7zip_full": "7-Zip-lisenssi",
+    "license_miniz_full": "miniz-lisenssi",
     "icon_toolbar_show_thumb_slider": "Näytä pikkukuvien koon liukusäädin",
     "icon_toolbar_show_lang_combo": "Näytä kielivalitsin",
     "adjusting": "Odota, säätöjä käynnissä...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Lisenssi"
+    },
+    "explorer_thumbnails": {
+      "title": "Pikkukuvat Resurssienhallinnassa",
+      "update_offer": "Sarjakuvien pikkukuvien näyttämiseen Windowsin Resurssienhallinnassa on saatavilla päivitys. Haluatko asentaa sen nyt?\nAsennus vaatii järjestelmänvalvojan oikeudet.\nVoit asentaa sen myös myöhemmin Järjestelmä-valikosta.",
+      "installed": "Sarjakuvien pikkukuvat ovat käytössä Windowsin Resurssienhallinnassa.",
+      "updated": "Windowsin Resurssienhallinnan sarjakuvien pikkukuvat ovat ajan tasalla.",
+      "uninstalled": "Sarjakuvien pikkukuvat eivät ole käytössä Windowsin Resurssienhallinnassa.",
+      "restart_uninstall": "Moduuli, joka näytti ne, on yhä auki Resurssienhallinnassa: se poistetaan tietokoneesta seuraavan uudelleenkäynnistyksen yhteydessä.",
+      "restart_update": "Moduulin vanha versio, joka on yhä auki Resurssienhallinnassa, poistetaan tietokoneen seuraavan uudelleenkäynnistyksen yhteydessä.",
+      "failed": "Toiminto ei onnistunut:\n{error}",
+      "exit_code": "lopetuskoodi {code}"
     },
     "replace_corrupted_image": {
       "title": "Korvaa vioittunut kuva",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip-lisenssi",
     "nfo_editor": "NFO-tiedostojen luominen ja muokkaaminen",
     "nfo_editor_content": "NFO-tiedosto on tekstitiedosto (tunnisteella .nfo), jota käytetään arkistoa koskevien tietojen tallentamiseen: synopsis, tekijätiedot, muistiinpanot…\n\nLuo NFO-tiedosto käyttämällä työkalurivin omaa kuvaketta, Tiedosto-valikkoa tai pikavalikkoa (napsauta hiiren oikealla painikkeella mosaiikkia). Komento on käytettävissä vain, kun mosaiikki ei ole tyhjä. Syötä nimi ja sisältö: tiedosto lisätään suoraan mosaiikkiin ilman purkamista tai väliaikaista tallentamista.\n\nMuokataksesi olemassa olevaa NFO-tiedostoa kaksoisnapsauta sitä mosaiikissa. Ikkuna avautuu valmiiksi täytettynä nykyisellä nimellä ja sisällöllä, molemmat muokattavissa. Molemmissa tapauksissa toiminto tallennetaan peruutushistoriaan.",
+    "explorer_thumbnails": "Pikkukuvat Resurssienhallinnassa",
+    "explorer_thumbnails_content": "MosaicView voi näyttää sarjakuviesi kannen pikkukuvana Windowsin Resurssienhallinnassa tiedoston kuvakkeen sijaan muodoille CBZ, CBR, CB7, CBT, EPUB ja PDF. Kansi on sarjakuvan ensimmäinen sivu, valittuna samoin kuin MosaicViewin mosaiikissa.\n\n• Käyttöönotto: Järjestelmä-valikko, \"Ota pikkukuvat käyttöön Resurssienhallinnassa\". Asennus vaatii järjestelmänvalvojan oikeudet: Windows pyytää suostumustasi tai järjestelmänvalvojan tilin salasanaa. Pikkukuvat näytetään sen jälkeen kaikille tietokoneen tileille, myös silloin kun MosaicView on suljettu.\n• Päivitys: kun pikkukuvien näyttämiseen on saatavilla päivitys, MosaicView tarjoaa sitä sinulle kerran käynnistyksen yhteydessä. Voit myös asentaa sen milloin tahansa Järjestelmä-valikosta, \"Päivitä Resurssienhallinnan pikkukuvat\".\n• Poistaminen käytöstä: Järjestelmä-valikko, \"Poista pikkukuvat käytöstä Resurssienhallinnassa\". Jos pikkukuvia näyttänyt moduuli on yhä auki Resurssienhallinnassa, se poistetaan tietokoneen seuraavan uudelleenkäynnistyksen yhteydessä. Jo näytetyt pikkukuvat voivat näkyä vielä hetken, kunnes Windows unohtaa ne.\n\nPikkukuvien näyttämiseen Windows käyttää moduulia, jonka MosaicView asentaa käyttöönoton yhteydessä. Tämä moduuli, joka koostuu tiedostoista MosaicViewThumbnails.dll ja 7z.dll, kopioidaan kansioon C:\\Program Files\\MosaicView\\Thumbnails eikä MosaicViewin kansioon. Se jää siis paikalleen, jos poistat MosaicViewin: poista pikkukuvat käytöstä ennen sen poistamista.\n\nJoillakin PDF-tiedostoilla ei ole pikkukuvaa: AES-256-salauksella suojatuilla ja liian vaurioituneilla. Windows, joka lukee ne pikkukuvan tekemiseksi, ei osaa avata niitä.",
     "metadata": "ComicVine-metatiedot",
     "metadata_content": "MosaicView mahdollistaa sarjakuviesi metatietojen automaattisen hakemisen (otsikko, sarja, numero, tekijät, tiivistelmä...) ComicVine-tietokannasta, yhteisön ylläpitämältä yhteistyösivustolta.\n\nYksittäinen tila: avaa sarjakuva ja käytä sitten työkalupalkin painiketta tai Metatiedot-valikkoa. Kaksivaiheinen ohjattu toiminto avautuu: valitse ensin sarja, sitten vastaava jakso. Metatiedot kirjoitetaan arkiston sisällä olevaan ComicInfo.xml-tiedostoon.\n\nEräkäsittelytila: pudota yksi tai useampi kansio mosaiikkiin ja valitse \"Metatietojen erätuonti\", tai käytä työkalupalkin omaa painiketta tai Metatiedot-valikkoa. Ohjattu toiminto avautuu peräkkäin jokaiselle löydetylle tiedostolle (CBZ, CBR, CB7, CBT, PDF). Muut kuin CBZ-tiedostot muunnetaan automaattisesti CBZ-muotoon metatietojen kirjoittamisen jälkeen.\n\nAPI-avain: tarvitaan ilmainen ComicVine API-avain. Sovellus opastaa sinua hankkimaan sen. Se saadaan osoitteesta comicvine.gamespot.com tilin luomisen jälkeen. Avainta ei koskaan tallenneta selväkielisenä: se on salattu Windows DPAPI:lla ja vain Windows-tilisi voi lukea sen.\n\nAPI-rajoitukset: nämä rajoitukset asettaa ComicVine, eikä niitä voi kiertää.\n• 200 pyyntöä per resurssi per tunti. Jos tämä raja saavutetaan, haut epäonnistuvat väliaikaisesti tunnin loppuun asti.\n• Enintään 100 tulosta per pyyntö, mikä pakottaa jakamaan haut useisiin kutsuihin sarjoille, joissa on paljon jaksoja.\n• 1 pyyntö sekunnissa sivuston sallima. Turvallisuuden vuoksi MosaicView odottaa 2 sekuntia pyyntöjen välillä, sillä nopeammat pyynnöt aiheuttavat hyvin todennäköisesti väliaikaisia estoja.\n\nComicVine-osoitemuodot: ComicVine-sivun osoite voi esiintyä kahdessa eri muodossa iästään riippuen. MosaicView tunnistaa molemmat.\n• Nykyinen muoto: comicvine.gamespot.com/.../4000-XXXXX numerolle, comicvine.gamespot.com/.../4050-XXXXX sarjalle.\n• Vanha muoto: comicvine.com/.../37-XXXXX numerolle (viivan jälkeinen numero on sama tunniste; vain verkkotunnus ja etuliite ovat muuttuneet).\n\nTämä toiminto perustuu kokonaan avoimen lähdekoodin projektiin {scraper}.",
     "page_types": "Sivun tyyppi",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Oletus-ZIP-pakkaus",
     "show_duplicates": "Hallitse kaksoiskappaleita",
     "show_distillat": "Häpeämätön mainos",
-    "show_error_log": "Avaa virheloki"
+    "show_error_log": "Avaa virheloki",
+    "explorer_thumbnails_on": "Ota pikkukuvat käyttöön Resurssienhallinnassa",
+    "explorer_thumbnails_off": "Poista pikkukuvat käytöstä Resurssienhallinnassa",
+    "explorer_thumbnails_update": "Päivitä Resurssienhallinnan pikkukuvat"
   },
   "updates": {
     "dialog_title": "Päivitykset",

@@ -621,6 +621,7 @@ class _HelpDialog(AppWindowMixin, QDialog):
             ("help.save",                 ("help.save_content", "help.save_questions_content")),
             ("help.other",                "help.other_content"),
             ("help.nfo_editor",           "help.nfo_editor_content"),
+            ("help.explorer_thumbnails",  "help.explorer_thumbnails_content"),
             ("help.language",             "LANGUAGE_SECTION"),
             ("help.config_dir",           "CONFIG_DIR_SECTION"),
             ("help.config_files",         "CONFIG_SECTION"),

@@ -37,6 +37,8 @@
     "join_button": "Tosaigh",
     "validate_crop": "Deimhnigh an bearradh",
     "ok": "OK",
+    "install": "Suiteáil",
+    "not_now": "Ní anois",
     "close": "Dún",
     "apply_and_save": "Cuir na hathruithe i bhfeidhm agus sábháil an comhad",
     "apply_and_create": "Cuir na hathruithe i bhfeidhm agus cruthaigh comhad CBZ",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "Tá comhaid CB7 bunaithe ar fhormáid 7z, a d'fhorbair Igor Pavlov agus a dháiltear faoin gceadúnas GNU LGPL.\n\nIs féidir le MosaicView comhaid CB7 a oscailt le cabhair 7-Zip — fóntais saor in aisce foinse oscailte.\n\nSuíomh oifigiúil: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Féach ar cheadúnas 7-Zip",
     "license_7zip_full": "Ceadúnas 7-Zip",
+    "license_miniz_full": "Ceadúnas miniz",
     "icon_toolbar_show_thumb_slider": "Taispeáin an sleamhnán méid mionsamhla",
     "icon_toolbar_show_lang_combo": "Taispeáin roghnóir teanga",
     "adjusting": "Fan le do thoil, coigeartuithe ar siúl...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Ceadúnas"
+    },
+    "explorer_thumbnails": {
+      "title": "Mionsamhlacha in Explorer",
+      "update_offer": "Tá nuashonrú ar fáil do thaispeáint mhionsamhlacha na ngreannán in Windows Explorer. An bhfuil tú ag iarraidh é a shuiteáil anois?\nTeastaíonn cearta riarthóra don suiteáil.\nIs féidir leat é a shuiteáil níos déanaí freisin ón roghchlár Córas.",
+      "installed": "Tá mionsamhlacha na ngreannán cumasaithe in Windows Explorer.",
+      "updated": "Tá mionsamhlacha na ngreannán in Windows Explorer cothrom le dáta.",
+      "uninstalled": "Tá mionsamhlacha na ngreannán díchumasaithe in Windows Explorer.",
+      "restart_uninstall": "Tá an modúl a thaispeáin iad fós oscailte ag Explorer: scriosfar ón ríomhaire é ag an gcéad atosú eile.",
+      "restart_update": "Scriosfar an seanleagan den mhodúl, atá fós oscailte ag Explorer, ag an gcéad atosú eile ar an ríomhaire.",
+      "failed": "Níor críochnaíodh an oibríocht:\n{error}",
+      "exit_code": "cód scoir {code}"
     },
     "replace_corrupted_image": {
       "title": "Cuir íomhá truaillithe in ionad",
@@ -1929,6 +1943,8 @@
     "license_7zip": "Ceadúnas 7-Zip",
     "nfo_editor": "Comhaid NFO a chruthú agus a chur in eagar",
     "nfo_editor_content": "Is comhad téacs é comhad NFO (le síneadh .nfo) a úsáidtear chun faisnéis faoin gcartlann a stóráil: achoimre, creidmheasanna, nótaí…\n\nChun comhad NFO a chruthú, úsáid an deilbhín tiomnaithe sa bharra uirlisí, an roghchlár Comhad, nó an roghchlár comhthéacs (cliceáil ar dheis ar an mósáic). Níl an t-ordú ar fáil ach amháin nuair nach bhfuil an mhósáic folamh. Cuir isteach ainm agus ábhar: cuirtear an comhad isteach sa mhósáic go díreach gan asbhaint ná sábháil eatramhach.\n\nChun comhad NFO atá ann cheana a chur in eagar, déan cliceáil dúbailte air sa mhósáic. Osclaíonn an fhuinneog réamhlíonta leis an ainm agus an t-ábhar reatha, agus is féidir an dá cheann a chur in eagar. Sa dá chás, taifeadtar an oibríocht i stair Cealaigh/Athdhéan.",
+    "explorer_thumbnails": "Mionsamhlacha in Explorer",
+    "explorer_thumbnails_content": "Is féidir le MosaicView clúdach do ghreannán a thaispeáint mar mhionsamhail in Windows Explorer, in áit dheilbhín an chomhaid, do na formáidí CBZ, CBR, CB7, CBT, EPUB agus PDF. Is é an clúdach an chéad leathanach den ghreannán, roghnaithe mar a dhéantar sa mhósáic in MosaicView.\n\n• Cumasú: an roghchlár Córas, \"Cumasaigh mionsamhlacha in Explorer\". Teastaíonn cearta riarthóra don suiteáil: iarrann Windows do thoiliú, nó pasfhocal chuntas riarthóra. Taispeántar na mionsamhlacha ansin do gach cuntas ar an ríomhaire, fiú nuair atá MosaicView dúnta.\n• Nuashonrú: nuair a bhíonn nuashonrú ar thaispeáint na mionsamhlacha ar fáil, tairgeann MosaicView duit é uair amháin, ag am tosaithe. Is féidir leat é a shuiteáil ag am ar bith freisin ón roghchlár Córas, \"Nuashonraigh mionsamhlacha in Explorer\".\n• Díchumasú: an roghchlár Córas, \"Díchumasaigh mionsamhlacha in Explorer\". Má tá an modúl a thaispeáin na mionsamhlacha fós oscailte ag Explorer, scriostar é ag an gcéad atosú eile ar an ríomhaire. D'fhéadfadh mionsamhlacha atá taispeánta cheana fanacht le feiceáil ar feadh tamaill, go dtí go ndéanann Windows dearmad orthu.\n\nChun na mionsamhlacha a thaispeáint, úsáideann Windows modúl a shuiteálann MosaicView nuair a chumasaítear iad. Cóipeáiltear an modúl seo, atá comhdhéanta de na comhaid MosaicViewThumbnails.dll agus 7z.dll, chuig an bhfillteán C:\\Program Files\\MosaicView\\Thumbnails, agus ní chuig fillteán MosaicView. Fanann sé ina áit mar sin má scriosann tú MosaicView: díchumasaigh na mionsamhlacha sula scriosann tú é.\n\nNíl mionsamhail ag roinnt comhad PDF: iad siúd atá cosanta le criptiú AES-256, agus iad siúd atá rómhillte. Ní féidir le Windows, a léann iad chun an mhionsamhail a dhéanamh, iad a oscailt.",
     "metadata": "Meiteashonraí ComicVine",
     "metadata_content": "Ligeann MosaicView duit meiteashonraí do ghreannán (teideal, sraith, uimhir, údair, achoimre...) a aisghabháil go huathoibríoch ó bhunachar sonraí ComicVine, suíomh comhoibríoch arna chothabháil ag an bpobal.\n\nMód aonair: oscail greannán, ansin úsáid cnaipe an bharra uirlisí nó an roghchlár Meiteashonraí. Osclaítear treoraí dhá chéim: roghnaigh an tsraith ar dtús, ansin an t-eagrán comhfhreagrach. Scríobhtar na meiteashonraí chuig ComicInfo.xml laistigh den chartlann.\n\nMód baisce: scaoil fillteán amháin nó níos mó ar an mósáic agus roghnaigh \"Iompórtáil meiteashonraí ina bhaisce\", nó úsáid an cnaipe tiomnaithe sa bharra uirlisí nó an roghchlár Meiteashonraí. Osclaítear an treoraí de réir a chéile do gach comhad a aimsítear (CBZ, CBR, CB7, CBT, PDF). Tiontaítear comhaid neamh-CBZ go CBZ go huathoibríoch tar éis na meiteashonraí a scríobh.\n\nEochair API: tá eochair API saor in aisce ComicVine ag teastáil. Treorófar thú ag an bhfeidhmchlár chun í a fháil. Faightear é ar comicvine.gamespot.com tar éis cuntas a chruthú. Ní stóráiltear an eochair riamh i dtéacs soiléir: tá sí criptithe ag Windows DPAPI agus ní féidir ach le do chuntas Windows í a léamh.\n\nTeorainneacha API: forchuirtear na teorainneacha seo ag ComicVine agus ní féidir iad a sheachaint.\n• 200 iarratas in aghaidh an acmhainn in aghaidh na huaire. Má shroichtear an teorainn seo, teipeann cuardaigh go sealadach go dtí deireadh na huaire.\n• 100 toradh ar a mhéad in aghaidh an iarratais, rud a chuireann iallach cuardaigh a roinnt ar roinnt glaonna do shraitheanna le go leor eipeasóidí.\n• 1 iarratas in aghaidh an tsoicind ceadaithe ag an suíomh. Ar mhaithe le sábháilteacht, fanann MosaicView 2 shoicind idir gach iarratas, toisc go bhfuil sé an-dóchúil go gcuirfeadh iarratais níos tapúla bac sealadach.\n\nFormáidí seoltaí ComicVine: is féidir le seoladh leathanaigh ComicVine a bheith i gceann de dhá fhormáid ag brath ar a aois. Aithníonn MosaicView an dá cheann.\n• Formáid reatha: comicvine.gamespot.com/.../4000-XXXXX do eagrán, comicvine.gamespot.com/.../4050-XXXXX do shraith.\n• Sean-fhormáid: comicvine.com/.../37-XXXXX do eagrán (is é an uimhir tar éis an fhleiscín an t-aitheantóir céanna; níor athraigh ach an fearann agus an réimír).\n\nTá an ghné seo bunaithe go hiomlán ar an tionscadal foinse oscailte {scraper}.",
     "page_types": "Cineál leathanaigh",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Comhbhrú réamhshocraithe ZIP",
     "show_duplicates": "Bainistigh dúblacha",
     "show_distillat": "Fógraíocht dhánach",
-    "show_error_log": "Oscail an logchomhad earráidí"
+    "show_error_log": "Oscail an logchomhad earráidí",
+    "explorer_thumbnails_on": "Cumasaigh mionsamhlacha in Explorer",
+    "explorer_thumbnails_off": "Díchumasaigh mionsamhlacha in Explorer",
+    "explorer_thumbnails_update": "Nuashonraigh mionsamhlacha in Explorer"
   },
   "updates": {
     "dialog_title": "Nuashonruithe",

@@ -44,6 +44,13 @@ def show_full_7zip_license_window_qt(parent):
     _show_dialog(_FullLicenseDialog(parent, resource_path(os.path.join("7zip", "license.txt")), "7-Zip License"))
 
 
+def show_full_miniz_license_window_qt(parent):
+    """Ouvre la licence de miniz (lecteur de ZIP de la DLL des vignettes de
+    l'Explorateur) en lecture seule."""
+    path = resource_path(os.path.join("thumbnail_provider", "third_party", "miniz", "LICENSE"))
+    _show_dialog(_FullLicenseDialog(parent, path, "miniz — MIT License"))
+
+
 def show_full_piqad_license_window_qt(parent):
     """Ouvre fonts/pIqaD-qolqoS-LICENSE.txt en lecture seule."""
     import os

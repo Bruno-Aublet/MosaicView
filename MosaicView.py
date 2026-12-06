@@ -9,7 +9,7 @@ Architecture :
   - modules/          : modules logique métier (state, entries, localization…)
 """
 
-__version__ = "1.10.6"
+__version__ = "1.11.0"
 
 import sys
 import os
@@ -911,6 +911,10 @@ class MainWindow(QMainWindow):
         from modules.qt.license_dialog_qt import show_full_7zip_license_window_qt
         show_full_7zip_license_window_qt(self._active_panel)
 
+    def _show_full_miniz_license(self):
+        from modules.qt.license_dialog_qt import show_full_miniz_license_window_qt
+        show_full_miniz_license_window_qt(self._active_panel)
+
     def _on_comic(self, action):
         """Raccourci d'une commande sur la BD du panneau actif : sans effet
         tant qu'il affiche un sous-dossier, où l'on ne peut que remonter,
@@ -1417,6 +1421,8 @@ def main():
 
     from modules.qt.update_checker_qt import check_for_updates_on_startup
     check_for_updates_on_startup(win)
+    from modules.qt.explorer_thumbnails_qt import offer_update_on_startup
+    offer_update_on_startup(win)
 
     # Arrêt des traitements encore en cours à la fermeture de l'app, dans cet
     # ordre (aboutToQuit appelle ses slots dans l'ordre de connexion) :
@@ -1522,4 +1528,15 @@ def main():
 if __name__ == "__main__":
     import multiprocessing
     multiprocessing.freeze_support()  # requis pour PyInstaller + spawn
+    # MosaicView relancé en administrateur pour activer, mettre à jour ou
+    # désactiver les vignettes de l'Explorateur (explorer_thumbnails_qt) :
+    # aucune interface, résultat écrit dans un fichier lu par l'application
+    from modules.qt.explorer_thumbnails import COMMAND_ARG as _THUMBNAILS_ARG
+    if len(sys.argv) > 1 and sys.argv[1] == _THUMBNAILS_ARG:
+        if not getattr(sys, "frozen", False):
+            # resource_path lit les fichiers livrés depuis le dossier courant,
+            # que Windows ne garde pas toujours pour un process administrateur
+            os.chdir(os.path.dirname(os.path.abspath(__file__)))
+        from modules.qt.explorer_thumbnails import run_elevated_command
+        sys.exit(run_elevated_command(sys.argv[2:]))
     main()

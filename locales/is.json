@@ -37,6 +37,8 @@
     "join_button": "Hefja",
     "validate_crop": "Staðfesta skurð",
     "ok": "Í lagi",
+    "install": "Setja upp",
+    "not_now": "Ekki núna",
     "close": "Loka",
     "apply_and_save": "Virkja breytingar og vista skrá",
     "apply_and_create": "Virkja breytingar og búa til CBZ skrá",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7-skrár byggjast á 7z-sniði, þróað af Igor Pavlov og dreift undir GNU LGPL-leyfinu.\n\nMosaicView getur opnað CB7-skrár með 7-Zip — ókeypis og opinn hugbúnaður.\n\nOpinber vefsíða: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Skoða 7-Zip leyfi",
     "license_7zip_full": "7-Zip leyfi",
+    "license_miniz_full": "miniz leyfi",
     "icon_toolbar_show_thumb_slider": "Sýna stærðarsleða fyrir smámyndir",
     "icon_toolbar_show_lang_combo": "Sýna tungumálaval",
     "adjusting": "Vinsamlegast bíddu, stillingar í gangi...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Leyfi"
+    },
+    "explorer_thumbnails": {
+      "title": "Smámyndir í skráasafni",
+      "update_offer": "Uppfærsla á birtingu smámynda myndasagna í skráasafni Windows er í boði. Viltu setja hana upp núna?\nUppsetningin krefst stjórnandaréttinda.\nÞú getur einnig sett hana upp síðar úr valmyndinni Kerfi.",
+      "installed": "Kveikt er á smámyndum myndasagna í skráasafni Windows.",
+      "updated": "Smámyndir myndasagna í skráasafni Windows eru uppfærðar.",
+      "uninstalled": "Slökkt er á smámyndum myndasagna í skráasafni Windows.",
+      "restart_uninstall": "Einingin sem birti þær er enn opin í skráasafninu: henni verður eytt úr tölvunni við næstu endurræsingu.",
+      "restart_update": "Gömlu útgáfunni af einingunni, sem er enn opin í skráasafninu, verður eytt við næstu endurræsingu tölvunnar.",
+      "failed": "Aðgerðinni lauk ekki:\n{error}",
+      "exit_code": "lokakóði {code}"
     },
     "replace_corrupted_image": {
       "title": "Skipta út skemmdri mynd",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip leyfi",
     "nfo_editor": "Búa til og breyta NFO skrám",
     "nfo_editor_content": "NFO skrá er textaskrá (með endinguna .nfo) sem er notuð til að geyma upplýsingar um safnskrána: samantekt, þakkir, athugasemdir…\n\nTil að búa til NFO skrá skaltu nota sérstaka táknið í tækjastikunni, Skrá-valmyndina eða samhengisvalmyndina (hægrismellur á mósaíkið). Skipunin er aðeins tiltæk þegar mósaíkið er ekki tómt. Sláðu inn nafn og efni: skráin er sett inn beint í mósaíkið án útdráttar eða milligeymslu.\n\nTil að breyta fyrirliggjandi NFO skrá skaltu tvísmella á hana í mósaíkinu. Glugginn opnast forútfylltur með núverandi nafni og efni, bæði breytanleg. Í báðum tilvikum er aðgerðin skráð í afturkallunarsöguna.",
+    "explorer_thumbnails": "Smámyndir í skráasafni",
+    "explorer_thumbnails_content": "MosaicView getur birt forsíðu myndasagnanna þinna sem smámynd í skráasafni Windows í stað tákns skrárinnar, fyrir sniðin CBZ, CBR, CB7, CBT, EPUB og PDF. Forsíðan er fyrsta síða myndasögunnar, valin eins og í mósaíki MosaicView.\n\n• Virkjun: valmyndin Kerfi, \"Kveikja á smámyndum í skráasafni\". Uppsetningin krefst stjórnandaréttinda: Windows biður um samþykki þitt eða lykilorð stjórnandaaðgangs. Smámyndirnar birtast síðan fyrir alla aðganga tölvunnar, jafnvel þegar MosaicView er lokað.\n• Uppfærsla: þegar uppfærsla á birtingu smámynda er í boði býður MosaicView þér hana einu sinni, við ræsingu. Þú getur einnig sett hana upp hvenær sem er úr valmyndinni Kerfi, \"Uppfæra smámyndir í skráasafni\".\n• Afvirkjun: valmyndin Kerfi, \"Slökkva á smámyndum í skráasafni\". Ef einingin sem birti smámyndirnar er enn opin í skráasafninu er henni eytt við næstu endurræsingu tölvunnar. Smámyndir sem þegar birtast geta verið sýnilegar um stund, þar til Windows gleymir þeim.\n\nTil að birta smámyndirnar notar Windows einingu sem MosaicView setur upp við virkjun. Þessi eining, sem samanstendur af skránum MosaicViewThumbnails.dll og 7z.dll, er afrituð í möppuna C:\\Program Files\\MosaicView\\Thumbnails en ekki í möppu MosaicView. Hún verður því áfram á sínum stað ef þú eyðir MosaicView: slökktu á smámyndunum áður en þú eyðir því.\n\nSumar PDF-skrár hafa enga smámynd: þær sem varðar eru með AES-256-dulkóðun og þær sem eru of skemmdar. Windows, sem les þær til að búa til smámyndina, getur ekki opnað þær.",
     "metadata": "ComicVine lýsigögn",
     "metadata_content": "MosaicView gerir kleift að sækja lýsigögn fyrir myndasögur þínar (titil, seríu, tölublað, höfunda, samantekt...) sjálfkrafa úr gagnagrunni ComicVine, samstarfsvefsíðu sem samfélagið heldur við.\n\nStakur hamur: opnaðu myndasögu og notaðu síðan hnappinn á tækjastikunni eða Lýsigögn-valmyndina. Tveggja þrepa leiðsögumaður opnast: veldu fyrst seríuna, síðan viðeigandi tölublað. Lýsigögn eru skrifuð í ComicInfo.xml-skrá inni í safnskránni.\n\nLotuhamur: slepptu einni eða fleiri möppum á mósaíkið og veldu \"Lotuinnflutningur lýsigagna\", eða notaðu sérstaka hnappinn á tækjastikunni eða Lýsigögn-valmyndina. Leiðsögumaðurinn opnast í röð fyrir hverja skrá sem finnst (CBZ, CBR, CB7, CBT, PDF). Skrár sem eru ekki CBZ eru sjálfkrafa umbreyttar í CBZ eftir skrift lýsigagna.\n\nAPI-lykill: ókeypis ComicVine API-lykill er nauðsynlegur. Forritið leiðbeinir þér í að fá hann. Hann fæst á comicvine.gamespot.com eftir að búið er að stofna reikning. Lykillinn er aldrei geymdur í hreinum texta: hann er dulkóðaður af Windows DPAPI og aðeins Windows-reikningurinn þinn getur lesið hann.\n\nAPI-takmarkanir: þessar takmarkanir eru settar af ComicVine og er ekki hægt að komast hjá þeim.\n• 200 beiðnir á auðlind á klukkustund. Ef þessum mörkum er náð, mistakast leit tímabundið þar til klukkan líður.\n• Hámark 100 niðurstöður á beiðni, sem þvingar til að skipta leit í fleiri köll fyrir seríur með mörgum tölublöðum.\n• 1 beiðni á sekúndu leyfð af vefsíðunni. Til öryggis bíður MosaicView 2 sekúndur á milli hverrar beiðni, þar sem hraðari beiðnir eru mjög líklegar til að valda tímabundinni lokun.\n\nComicVine-vistfangssnið: vistfang ComicVine-síðu getur birst í öðru af tveimur sniðum eftir aldri. MosaicView þekkir bæði jafnt.\n• Núverandi snið: comicvine.gamespot.com/.../4000-XXXXX fyrir tölublað, comicvine.gamespot.com/.../4050-XXXXX fyrir seríu.\n• Gamalt snið: comicvine.com/.../37-XXXXX fyrir tölublað (talan á eftir bandstrikinu er sama auðkenni; aðeins lénið og forskeytið hafa breyst).\n\nÞessi eiginleiki byggist að fullu á opnum hugbúnaðarverkefninu {scraper}.",
     "page_types": "Síðutegund",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Sjálfgefin ZIP-þjöppun",
     "show_duplicates": "Stjórna tvíteknum",
     "show_distillat": "Blygðunarlaus auglýsing",
-    "show_error_log": "Opna villuannál"
+    "show_error_log": "Opna villuannál",
+    "explorer_thumbnails_on": "Kveikja á smámyndum í skráasafni",
+    "explorer_thumbnails_off": "Slökkva á smámyndum í skráasafni",
+    "explorer_thumbnails_update": "Uppfæra smámyndir í skráasafni"
   },
   "updates": {
     "dialog_title": "Uppfærslur",

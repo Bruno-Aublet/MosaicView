@@ -37,6 +37,8 @@
     "join_button": "Sākt",
     "validate_crop": "Apstiprināt apgriešanu",
     "ok": "Labi",
+    "install": "Instalēt",
+    "not_now": "Ne tagad",
     "close": "Aizvērt",
     "apply_and_save": "Lietot izmaiņas un saglabāt failu",
     "apply_and_create": "Lietot izmaiņas un izveidot CBZ failu",
@@ -1043,6 +1045,7 @@
     "license_7zip_text": "CB7 faili ir balstīti uz 7z formātu, kuru izstrādāja Igor Pavlov un kurš tiek izplatīts saskaņā ar GNU LGPL licenci.\n\nMosaicView var atvērt CB7 failus, pateicoties 7-Zip — bezmaksas atvērtā pirmkoda rīkam.\n\nOficiālā vietne: <https://www.7-zip.org/>",
     "view_full_7zip_license": "Skatīt 7-Zip licenci",
     "license_7zip_full": "7-Zip licence",
+    "license_miniz_full": "miniz licence",
     "icon_toolbar_show_thumb_slider": "Rādīt sīktēlu izmēra slīdni",
     "icon_toolbar_show_lang_combo": "Rādīt valodas atlasītāju",
     "adjusting": "Lūdzu, uzgaidiet, pielāgojumi notiek...\n{current} / {total}",
@@ -1417,6 +1420,17 @@
     },
     "license": {
       "window_title": "MosaicView - Licence"
+    },
+    "explorer_thumbnails": {
+      "title": "Sīktēli pārlūkā",
+      "update_offer": "Ir pieejams komiksu sīktēlu attēlošanas atjauninājums Windows pārlūkā. Vai vēlaties to instalēt tagad?\nInstalēšanai nepieciešamas administratora tiesības.\nTo var instalēt arī vēlāk no izvēlnes Sistēma.",
+      "installed": "Komiksu sīktēli Windows pārlūkā ir ieslēgti.",
+      "updated": "Komiksu sīktēli Windows pārlūkā ir atjaunināti.",
+      "uninstalled": "Komiksu sīktēli Windows pārlūkā ir izslēgti.",
+      "restart_uninstall": "Modulis, kas tos attēloja, joprojām ir atvērts pārlūkā: tas tiks izdzēsts no datora nākamās restartēšanas laikā.",
+      "restart_update": "Moduļa vecā versija, kas joprojām ir atvērta pārlūkā, tiks izdzēsta nākamās datora restartēšanas laikā.",
+      "failed": "Darbība netika pabeigta:\n{error}",
+      "exit_code": "izejas kods {code}"
     },
     "replace_corrupted_image": {
       "title": "Aizstāt bojāto attēlu",
@@ -1929,6 +1943,8 @@
     "license_7zip": "7-Zip licence",
     "nfo_editor": "NFO failu izveide un rediģēšana",
     "nfo_editor_content": "NFO fails ir teksta fails (ar paplašinājumu .nfo), ko izmanto, lai glabātu informāciju par arhīvu: satura apraksts, autori, piezīmes…\n\nLai izveidotu NFO failu, izmantojiet rīkjoslā esošo ikonu, izvēlni Fails vai konteksta izvēlni (ar peles labo pogu noklikšķiniet uz mozaīkas). Komanda ir pieejama tikai tad, ja mozaīka nav tukša. Ievadiet nosaukumu un saturu: fails tiek ievietots tieši mozaīkā bez izvilkšanas vai starpposma saglabāšanas.\n\nLai rediģētu esošu NFO failu, veiciet dubultklikšķi uz tā mozaīkā. Logs atveras ar iepriekš aizpildītu pašreizējo nosaukumu un saturu, abi ir rediģējami. Abos gadījumos darbība tiek reģistrēta atsaukšanas vēsturē.",
+    "explorer_thumbnails": "Sīktēli pārlūkā",
+    "explorer_thumbnails_content": "MosaicView var rādīt jūsu komiksu vāku kā sīktēlu Windows pārlūkā faila ikonas vietā formātiem CBZ, CBR, CB7, CBT, EPUB un PDF. Vāks ir komiksa pirmā lappuse, izvēlēta tāpat kā MosaicView mozaīkā.\n\n• Ieslēgšana: izvēlne Sistēma, \"Ieslēgt sīktēlus pārlūkā\". Instalēšanai nepieciešamas administratora tiesības: Windows lūdz jūsu piekrišanu vai administratora konta paroli. Pēc tam sīktēli tiek rādīti visiem datora kontiem, pat ja MosaicView ir aizvērta.\n• Atjaunināšana: kad ir pieejams sīktēlu attēlošanas atjauninājums, MosaicView to jums piedāvā vienu reizi, startējot. To var instalēt arī jebkurā laikā no izvēlnes Sistēma, \"Atjaunināt sīktēlus pārlūkā\".\n• Izslēgšana: izvēlne Sistēma, \"Izslēgt sīktēlus pārlūkā\". Ja modulis, kas attēloja sīktēlus, joprojām ir atvērts pārlūkā, tas tiek izdzēsts nākamās datora restartēšanas laikā. Jau parādītie sīktēli var vēl kādu laiku palikt redzami, līdz Windows tos aizmirst.\n\nSīktēlu attēlošanai Windows izmanto moduli, ko MosaicView instalē ieslēgšanas laikā. Šis modulis, ko veido faili MosaicViewThumbnails.dll un 7z.dll, tiek kopēts mapē C:\\Program Files\\MosaicView\\Thumbnails, nevis MosaicView mapē. Tāpēc tas paliek vietā, ja izdzēšat MosaicView: pirms tās dzēšanas izslēdziet sīktēlus.\n\nDažiem PDF failiem nav sīktēla: tiem, kas aizsargāti ar AES-256 šifrēšanu, un tiem, kas ir pārāk bojāti. Windows, kas tos nolasa, lai izveidotu sīktēlu, nespēj tos atvērt.",
     "metadata": "ComicVine metadati",
     "metadata_content": "MosaicView ļauj automātiski iegūt komiksu metadatus (nosaukums, sērija, numurs, autori, kopsavilkums...) no ComicVine datu bāzes — kopienas uzturētas sadarbības vietnes.\n\nAtsevišķais režīms: atveriet komiksu, pēc tam izmantojiet rīkjoslas pogu vai izvēlni Metadati. Atveras divpakāpju vednis: vispirms izvēlieties sēriju, pēc tam atbilstošo epizodi. Metadati tiek ierakstīti ComicInfo.xml arhīvā.\n\nPakešu režīms: nometiet vienu vai vairākas mapes uz mozaīkas un izvēlieties \"Metadatu pakešimportēšana\", vai izmantojiet rīkjoslas speciālo pogu vai izvēlni Metadati. Vednis atveras secīgi katram atrastajam failam (CBZ, CBR, CB7, CBT, PDF). Faili, kas nav CBZ, pēc metadatu ierakstīšanas automātiski tiek konvertēti uz CBZ.\n\nAPI atslēga: nepieciešama bezmaksas ComicVine API atslēga. Lietojumprogramma vadīs jūs tās iegūšanā. To var iegūt vietnē comicvine.gamespot.com pēc konta izveides. Atslēga nekad netiek glabāta vienkāršā tekstā: tā ir šifrēta ar Windows DPAPI un to var lasīt tikai jūsu Windows konts.\n\nAPI ierobežojumi: šos ierobežojumus nosaka ComicVine, un tos nevar apiet.\n• 200 pieprasījumu vienam resursam stundā. Sasniedzot šo ierobežojumu, meklēšanas īslaicīgi neizdodas līdz stundas beigām.\n• Maksimums 100 rezultātu vienam pieprasījumam, kas piespiež sadalīt meklēšanas vairākos izsaukumos sērijām ar daudzām epizodēm.\n• Vietne atļauj 1 pieprasījumu sekundē. Drošībai MosaicView gaida 2 sekundes starp katru pieprasījumu, jo ātrāki pieprasījumi ir ļoti iespējami, ka izraisīs īslaicīgas bloķēšanas.\n\nComicVine adreses formāti: ComicVine lapas adrese var būt vienā no diviem formātiem atkarībā no tās vecuma. MosaicView atpazīst abus vienādi.\n• Pašreizējais formāts: comicvine.gamespot.com/.../4000-XXXXX izdevumam, comicvine.gamespot.com/.../4050-XXXXX sērijai.\n• Vecais formāts: comicvine.com/.../37-XXXXX izdevumam (skaitlis aiz defises ir tas pats identifikators; mainījies ir tikai domēns un prefikss).\n\nŠī funkcija ir pilnībā balstīta uz atvērtā pirmkoda projektu {scraper}.",
     "page_types": "Lappuses tips",
@@ -2156,7 +2172,10 @@
     "zip_compression": "Noklusējuma ZIP saspiešana",
     "show_duplicates": "Pārvaldīt dublikātus",
     "show_distillat": "Nekaunīga reklāma",
-    "show_error_log": "Atvērt kļūdu žurnālu"
+    "show_error_log": "Atvērt kļūdu žurnālu",
+    "explorer_thumbnails_on": "Ieslēgt sīktēlus pārlūkā",
+    "explorer_thumbnails_off": "Izslēgt sīktēlus pārlūkā",
+    "explorer_thumbnails_update": "Atjaunināt sīktēlus pārlūkā"
   },
   "updates": {
     "dialog_title": "Atjauninājumi",
