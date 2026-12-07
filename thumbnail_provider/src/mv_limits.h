@@ -19,11 +19,16 @@ constexpr std::uint64_t kMaxArchiveMembers = 100000;
 // à 500 millions dans MosaicView.py
 constexpr std::uint64_t kMaxImagePixels = 1000000000ull;
 
-// Propres à la DLL, au-delà de tout fichier réel : données d'un en-tête TAR
-// étendu (nom long GNU, en-tête PAX), et quantité de données décompressées
-// lues dans un TAR compressé (CBT .tar.gz, .tar.bz2, .tar.xz) avant d'abandonner.
-// Une miniature ne doit jamais tenir l'Explorateur en décompressant sans fin.
+// archive_names.MAX_TAR_HEADER_DATA et MAX_TAR_HEADER_CHAIN : données d'un
+// en-tête TAR étendu (nom long GNU, en-tête PAX), et nombre d'en-têtes étendus
+// à la suite devant un même membre (tar_reader.cpp ; total de l'archive :
+// kMaxNamesSize, comme archive_names.open_tar)
 constexpr std::uint64_t kMaxTarHeaderData = 16ull * 1024 * 1024;
+constexpr int kMaxTarHeaderChain = 64;
+
+// Propre à la DLL : quantité de données décompressées lues dans un TAR
+// compressé (CBT .tar.gz, .tar.bz2, .tar.xz) avant d'abandonner. Une
+// miniature ne doit jamais tenir l'Explorateur en décompressant sans fin.
 constexpr std::uint64_t kMaxDecompressedTar = 8ull * 1024 * 1024 * 1024;
 
 // Propres à la DLL : taille d'un document d'un EPUB analysé pour trouver sa
@@ -31,5 +36,19 @@ constexpr std::uint64_t kMaxDecompressedTar = 8ull * 1024 * 1024 * 1024;
 // Au-delà, pas de miniature (jamais une autre page que celle de MosaicView).
 constexpr std::uint64_t kMaxEpubText = 16ull * 1024 * 1024;
 constexpr std::uint64_t kMaxEpubWork = 400ull * 1000 * 1000;
+
+// archive_names.MAX_NAMES_SIZE : longueur totale des noms des membres
+// (octets bruts du nom dans l'archive pour un ZIP ou un TAR, fichiers seuls
+// pour un TAR ; chemins UTF-16 de 7z.dll pour un RAR ou un 7z), et total des
+// en-têtes étendus d'un TAR (en-têtes PAX globaux compris). Les noms ne sont
+// limités ni en nombre de caractères ni par le volume du fichier : un TAR
+// compressé ou une liste compressée de 7z en annonce des gigaoctets pour
+// quelques Mo, gardés en mémoire au simple affichage du dossier. Au-delà,
+// pas de miniature, et MosaicView refuse l'archive.
+constexpr std::uint64_t kMaxNamesSize = 32ull * 1024 * 1024;
+
+// Propre à la DLL : plus grand bloc de mémoire accordé à miniz, qui y copie
+// le sommaire entier d'un ZIP (noms, champs supplémentaires et commentaires)
+constexpr std::uint64_t kMaxZipDirectory = 64ull * 1024 * 1024;
 
 }  // namespace mv

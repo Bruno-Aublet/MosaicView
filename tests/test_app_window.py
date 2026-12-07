@@ -12,7 +12,7 @@ import ast_loader
 
 METHODS = ("_setup_window", "_connect_language", "_on_language_signal", "_disconnect_language",
            "_apply_theme", "_retranslate", "show_nonmodal", "_show_as_tool_window",
-           "keyPressEvent")
+           "set_without_focus", "keyPressEvent")
 
 Qt = types.SimpleNamespace(NonModal="NonModal", WA_DeleteOnClose="WA_DeleteOnClose",
                            WA_Resized="WA_Resized",
@@ -301,6 +301,30 @@ def test_window_already_shown_keeps_its_type(monkeypatch):
     win = _shown_quietly(monkeypatch, installed=True, flags=Qt.Window)
     assert win.calls == [("ensurePolished",), QUIET, ("show",)]
     assert not hasattr(win, "_caption_type")
+
+
+def test_window_set_without_focus_never_takes_the_focus(monkeypatch):
+    # Fenêtre de toute l'application (vignettes de l'Explorateur), centrée sur
+    # la fenêtre principale. Cas où la règle commune prendrait le clavier :
+    # utilisateur dans le « panneau » qui tient lieu de centre
+    fake = types.ModuleType("modules.qt.dialogs_qt")
+    fake.position_dialog_on_parent = lambda dialog, parent: dialog.calls.append(
+        ("position", parent))
+    monkeypatch.setitem(sys.modules, "modules.qt.dialogs_qt", fake)
+    main_window = object()
+    monkeypatch.setitem(_WHERE, "in_use", main_window)
+    Dialog, _Widget_cls, _signal, _links = _classes()
+    plain = Dialog(parent=main_window, resized=True)
+    plain._setup_window()
+    plain.calls.clear()
+    plain.show_nonmodal()
+    assert ACTIVE in plain.calls
+    win = Dialog(parent=main_window, resized=True)
+    win._setup_window()
+    win.set_without_focus()
+    win.calls.clear()
+    win.show_nonmodal()
+    assert win.calls == [("ensurePolished",), ("position", main_window), QUIET, ("show",)]
 
 
 def test_focus_rule_takes_the_focus_when_in_doubt():

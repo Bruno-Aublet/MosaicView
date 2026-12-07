@@ -1,33 +1,49 @@
 ---
 name: app-registration
-description: Localiser ou modifier la déclaration silencieuse de MosaicView dans le registre Windows (liste « Ouvrir avec » de l'Explorateur, extensions déclarées SupportedTypes). Utiliser dès qu'une tâche touche à app_registration_qt.py, ensure_app_registered, ou à l'association de fichiers.
+description: Localiser ou modifier la déclaration silencieuse de MosaicView dans le registre Windows (liste « Ouvrir avec » de l'Explorateur, extensions déclarées SupportedTypes, icône des fichiers et fiche MosaicView.mvdb des bibliothèques). Utiliser dès qu'une tâche touche à app_registration_qt.py, ensure_app_registered, _mvdb_choice_keys, DefaultIcon, à l'icône d'un type de fichier dans l'Explorateur, ou à l'association de fichiers.
 ---
 
 # Déclaration silencieuse dans le registre — MosaicView
 
-Au démarrage, MosaicView s'inscrit lui-même dans le registre Windows (HKCU, aucun droit admin) pour apparaître dans la liste « Ouvrir avec » de l'Explorateur, sous le nom « MosaicView ». C'est une **déclaration de visibilité** (« cette appli existe et sait ouvrir ces types »), PAS une association de fichiers : le choix de l'appli par défaut au double-clic reste entièrement un geste manuel de l'utilisateur (voir la section « Pourquoi on ne peut pas aller plus loin »).
+Au démarrage, MosaicView s'inscrit lui-même dans le registre Windows (HKCU, aucun droit admin) pour apparaître dans la liste « Ouvrir avec » de l'Explorateur, sous le nom « MosaicView ». C'est une **déclaration de visibilité** (« cette appli existe et sait ouvrir ces types »), PAS une association de fichiers : le choix de l'appli par défaut au double-clic reste entièrement un geste manuel de l'utilisateur (voir la section « Pourquoi on ne peut pas aller plus loin »). Seule exception : `.mvdb`, format propre à MosaicView, déclaré par défaut avec son icône (section « Icône des bibliothèques `.mvdb` »).
 
 ## Fichiers clés
 
-- **`modules/qt/app_registration_qt.py`** (~80 lignes) — tout le mécanisme : une seule fonction publique `ensure_app_registered()`, aucun autre module ne touche à ces clés.
+- **`modules/qt/app_registration_qt.py`** — tout le mécanisme : une seule fonction publique `ensure_app_registered()` (aides `_set_value`, `_read_value`, `_command_exe_name`, `_mvdb_choice_keys`), aucun autre module ne touche à ces clés.
 - **`MosaicView.py::main()`** — le point d'appel unique, juste **après** le check single instance (voir skill `single-instance`) : seule l'instance qui reste réellement ouverte exécute la déclaration, jamais un processus redirigé qui va `sys.exit(0)` aussitôt.
 
 ## Ce qui est écrit (HKCU uniquement, jamais HKLM)
 
-Branche unique `HKCU\Software\Classes\Applications\MosaicView.exe` :
+Branche `HKCU\Software\Classes\Applications\MosaicView.exe` :
 
 | Clé/valeur | Contenu | Effet |
 |---|---|---|
 | `shell\open\command` → `(default)` | `"<exe>" "%1"` | L'inscription proprement dite : fait apparaître MosaicView dans « Ouvrir avec » |
 | `FriendlyAppName` (sur la racine) | `MosaicView` | Nom affiché sans le `.exe` |
+| `DefaultIcon` → `(default)` | `"<exe>",0` | Icône des fichiers dont le `UserChoice` désigne `Applications\MosaicView.exe` |
 | `SupportedTypes` → une valeur vide par extension | `.mvdb`, `.cbz`, `.cbr`, `.cb7`, `.cbt`, `.epub`, `.pdf`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`, `.tiff`, `.tif`, `.ico`, `.avif`, `.jfif`, `.pjpeg`, `.pjp` | Mise en avant dans les suggestions « Ouvrir avec » de ces types |
 
-C'est exactement la branche que Windows crée lui-même quand un utilisateur navigue manuellement jusqu'à un exe via « Ouvrir avec → Choisir une autre application » — on la crée juste proactivement.
+C'est la branche que Windows crée lui-même quand un utilisateur navigue manuellement jusqu'à un exe via « Ouvrir avec → Choisir une autre application » — on la crée juste proactivement.
+
+### Icône des bibliothèques `.mvdb` (format propre à MosaicView)
+
+`.mvdb` est le seul type pour lequel MosaicView se déclare **par défaut** : aucune autre application ne le revendique.
+
+| Clé/valeur | Contenu |
+|---|---|
+| `Software\Classes\MosaicView.mvdb\DefaultIcon` → `(default)` | `"<exe>",0` (icône de l'exe, valable en one-dir comme en one-file : jamais un `.ico` du dossier de l'exe, qui serait dans un dossier temporaire en one-file) |
+| `Software\Classes\MosaicView.mvdb\shell\open\command` → `(default)` | `"<exe>" "%1"` |
+| `Software\Classes\.mvdb` → `(default)` | `MosaicView.mvdb` (constante `_MVDB_PROG_ID`) |
+| `Software\Classes\.mvdb\OpenWithProgids` → `MosaicView.mvdb` | valeur vide |
+
+Sans `UserChoice` pour `.mvdb` (cas de tout nouvel utilisateur), c'est cette fiche qui s'applique : icône et double-clic sans aucun geste.
+
+**`UserChoice` déjà posé** (l'utilisateur avait choisi l'exe à la main) : il passe devant `Software\Classes\.mvdb` et ne peut pas être changé. `_mvdb_choice_keys` le **lit** (`_MVDB_USER_CHOICE_KEY`) ; s'il désigne une fiche créée par Windows (ex. `mvdb_auto_file`) dont la commande lance un exe dont le nom commence par `mosaicview` (`_command_exe_name`), on ajoute `DefaultIcon` à cette fiche. Sa commande n'est **pas** réécrite : si elle pointe vers un ancien emplacement de l'exe, le double-clic reste tel quel. Si le `UserChoice` désigne `Applications\MosaicView.exe`, la `DefaultIcon` de cette branche suffit. Une fiche d'une autre application n'est jamais touchée.
 
 ## Quand et comment ça s'exécute
 
 - **À chaque démarrage**, mais **uniquement en mode compilé** (`getattr(sys, 'frozen', False)`) — jamais en mode développement (`python MosaicView.py` depuis VS Code n'écrit rien).
-- **Idempotent** : lit d'abord l'état ; si la commande pointe déjà vers `sys.executable` courant, que `FriendlyAppName` est bon et que toutes les extensions de `_SUPPORTED_EXTS` sont présentes → aucune écriture. Sinon tout est réécrit. Ça répare automatiquement le cas « l'utilisateur a déplacé le dossier MosaicView » (la commande enregistrée pointait vers un chemin mort).
+- **Idempotent** : chaque valeur passe par `_set_value`, qui ne l'écrit que si elle diffère de ce qui est en place (commande et icône comparées au `sys.executable` courant) ; aucune écriture → ni notification ni accès en écriture. Ça répare automatiquement le cas « l'utilisateur a déplacé le dossier MosaicView » (la commande enregistrée pointait vers un chemin mort).
 - **`SHChangeNotify(SHCNE_ASSOCCHANGED)`** après écriture (via `ctypes`) pour que l'Explorateur rafraîchisse « Ouvrir avec » sans redémarrage. L'Explorateur peut quand même mettre quelques secondes/un F5 à refléter le changement.
 - **Silencieux par construction** : tout est sous `try/except` englobant — un échec (poste d'entreprise verrouillé par GPO, etc.) ne perturbe jamais le lancement et n'affiche rien.
 - Le module utilise uniquement `winreg` et `ctypes` (stdlib) — **aucun impact sur les specs PyInstaller**, rien à embarquer.
@@ -69,7 +85,7 @@ Association automatique impossible — ne pas re-proposer ni re-tenter :
 
 ## Ce qui n'est PAS géré ici
 
-- L'écriture de `UserChoice` / l'association par défaut — impossible, voir section dédiée.
+- L'écriture de `UserChoice` / l'association par défaut d'un autre type que `.mvdb` — impossible, voir section dédiée.
 - L'ouverture des fichiers double-cliqués dans l'instance existante — skill `single-instance`.
 - La Bibliothèque et le format `.mvdb` lui-même — skill `library`.
 - Les vignettes de BD dans l'Explorateur (fournisseur de miniatures déclaré dans HKLM, sur demande et en administrateur, pas au démarrage) — skill `explorer-thumbnails`.

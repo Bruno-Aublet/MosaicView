@@ -14,6 +14,7 @@ se place ici.
 import os
 import posixpath
 import re
+import tarfile
 import unicodedata
 import zipfile
 from urllib.parse import unquote
@@ -277,6 +278,23 @@ MAX_MEMBER_SIZE = 500 * 1024 * 1024
 # manquantes, puis supprimerait la source.
 MAX_ARCHIVE_MEMBERS = 100_000
 
+# Taille totale des noms des membres d'une archive, appliquée par le lecteur
+# commun (archive_members._check_names_size) : octets du nom écrit dans
+# l'archive pour un ZIP ou un TAR (fichiers seuls pour un TAR), deux octets
+# par caractère pour un RAR ou un 7z (unités de la DLL des vignettes, qui
+# applique la même limite : jamais de vignette pour une archive refusée ici).
+# La liste d'un 7z ou d'un TAR compressé l'est aussi : des noms démesurés y
+# tiennent en quelques Ko et occuperaient des centaines de Mo de mémoire. Une
+# vraie BD en est très loin (100 000 noms de 335 caractères en moyenne).
+# Même limite pour le total des en-têtes étendus d'un TAR (open_tar).
+MAX_NAMES_SIZE = 32 * 1024 * 1024
+
+# En-têtes étendus d'un TAR (nom long GNU, en-tête PAX) : taille d'un en-tête
+# et nombre d'en-têtes à la suite devant un même membre (open_tar). Mêmes
+# valeurs dans la DLL des vignettes (mv_limits.h).
+MAX_TAR_HEADER_DATA = 16 * 1024 * 1024
+MAX_TAR_HEADER_CHAIN = 64
+
 
 class ArchiveRefusedError(ValueError):
     """Membre ou archive refusé par un lecteur pour une raison connue : taille
@@ -292,8 +310,9 @@ class ArchiveRefusedError(ValueError):
 
 class ArchiveListRefusedError(ArchiveRefusedError):
     """Archive valide dont la liste des membres est refusée par une limite :
-    plus de MAX_ARCHIVE_MEMBERS membres, liste d'un 7z démesurée ou nom trop
-    long (archive_members._check_member_count, _list_7z_members). Le message
+    plus de MAX_ARCHIVE_MEMBERS membres, liste d'un 7z démesurée, noms trop
+    longs ou en-têtes TAR démesurés (archive_members._check_member_count,
+    _check_names_size, _list_7z_members, open_tar). Le message
     brut dit pourquoi (read_errors : too_many_files, name_too_long) :
     l'ouverture l'affiche avec cette raison, jamais comme une archive
     invalide ou abîmée (LoadWorker._get_namelist)."""
@@ -327,6 +346,75 @@ class ArchiveToolError(RuntimeError):
     message. Hérite de RuntimeError, levée à sa place."""
 
     expected_error = True
+
+
+# Types d'en-têtes étendus de tarfile : nom long et lien long GNU, en-tête PAX
+# d'un membre, global, ou de Solaris
+_TAR_EXTENSION_TYPES = (tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK,
+                        tarfile.XHDTYPE, tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE)
+
+
+def _refuse_sparse_tar(*_args):
+    raise ArchiveListRefusedError("sparse file in the archive: not read")
+
+
+class _CheckedTarInfo(tarfile.TarInfo):
+    """En-têtes d'un TAR lus par tarfile, chacun contrôlé avant que tarfile ne
+    lise ses données. tarfile lit en mémoire, sans limite, la taille annoncée
+    par un en-tête étendu (nom long GNU, en-tête PAX), et les garde tous :
+    quelques Ko d'un TAR compressé y occupaient des centaines de Mo, avant
+    même la liste des membres (detect_archive_type). Refus
+    (ArchiveListRefusedError) d'un en-tête étendu de taille négative ou de
+    plus de MAX_TAR_HEADER_DATA, de plus de MAX_TAR_HEADER_CHAIN en-têtes
+    étendus à la suite (tarfile les garde tous jusqu'au membre qui les suit),
+    et au-delà de MAX_NAMES_SIZE pour l'ensemble des en-têtes étendus de
+    l'archive. Un fichier « creux » (sparse) GNU est refusé avant la lecture
+    de sa carte, que tarfile lit aussi sans limite ; une BD n'en contient pas.
+    Mêmes refus dans la DLL des vignettes (tar_reader.cpp).
+
+    _proc_member est le point d'entrée que tarfile documente pour une
+    sous-classe ; les méthodes de lecture des fichiers creux sont internes à
+    tarfile (vérifié par tests/test_archive_reader.py après une mise à jour de
+    Python)."""
+
+    def _proc_member(self, archive):
+        if self.type in _TAR_EXTENSION_TYPES:
+            chain = getattr(archive, "_mv_header_chain", 0) + 1
+            total = getattr(archive, "_mv_header_total", 0) + max(self.size, 0)
+            if self.size < 0 or (self.size + 511) // 512 * 512 > MAX_TAR_HEADER_DATA:
+                raise ArchiveListRefusedError(
+                    f"name too long in the archive: header larger than {MAX_TAR_HEADER_DATA} bytes")
+            if chain > MAX_TAR_HEADER_CHAIN:
+                raise ArchiveListRefusedError(
+                    f"name too long in the archive: more than {MAX_TAR_HEADER_CHAIN} extended headers")
+            if total > MAX_NAMES_SIZE:
+                raise ArchiveListRefusedError(
+                    f"name too long in the archive: headers larger than {MAX_NAMES_SIZE} bytes in total")
+            archive._mv_header_chain = chain
+            archive._mv_header_total = total
+        elif self.type == tarfile.GNUTYPE_SPARSE:
+            _refuse_sparse_tar()
+        else:
+            archive._mv_header_chain = 0
+        return super()._proc_member(archive)
+
+    # Fichier creux décrit par un en-tête PAX (formats GNU 0.0, 0.1, 1.0)
+    _proc_gnusparse_00 = _refuse_sparse_tar
+    _proc_gnusparse_01 = _refuse_sparse_tar
+    _proc_gnusparse_10 = _refuse_sparse_tar
+
+    def _apply_pax_info(self, pax_headers, encoding, errors):
+        if any(key.startswith("GNU.sparse.") for key in pax_headers):
+            _refuse_sparse_tar()
+        super()._apply_pax_info(pax_headers, encoding, errors)
+
+
+def open_tar(path):
+    """TAR (nu, gzip, bzip2 ou xz) ouvert en lecture, en-têtes contrôlés par
+    _CheckedTarInfo. Toute ouverture d'un TAR passe par elle, détection du
+    format comprise (archive_type_detector) : tarfile.open lit déjà le premier
+    membre."""
+    return tarfile.open(path, "r:*", tarinfo=_CheckedTarInfo)
 
 
 # Extensions des fichiers traités comme des images (pages) par toute

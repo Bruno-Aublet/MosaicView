@@ -173,7 +173,7 @@ def build_menubar_callbacks(mw) -> dict:
         "increase_thumb_size":      mw._increase_thumb_size,
         "get_explorer_thumbnail_entries": _explorer_thumbnails.menu_entries,
         "get_explorer_thumbnails_running": _explorer_thumbnails.is_running,
-        "run_explorer_thumbnails":  lambda action: _explorer_thumbnails.run_command(mw, action),
+        "run_explorer_thumbnails":  lambda action: _explorer_thumbnails.run_command(top_window, action),
         # ── À propos / maintenance ────────────────────────────────────────────
         "clear_temp_files":         mw._clear_temp_files_with_message,
         "clear_recent_files_about": mw._clear_all_recent,

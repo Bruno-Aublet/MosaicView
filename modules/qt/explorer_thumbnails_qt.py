@@ -65,22 +65,32 @@ def menu_entries():
             ("menu.explorer_thumbnails_off", "uninstall")]
 
 
-def run_command(panel, action):
+def _on_app(dialog, main_window):
+    """Prépare une fenêtre des vignettes, qui concerne toute l'application et
+    pas un panneau : centrée sur la fenêtre principale, sans jamais prendre
+    le clavier à l'utilisateur, quel que soit le panneau où il travaille.
+    Rend la fenêtre, à afficher ensuite (show_nonmodal ou ask_async)."""
+    dialog.set_center_widget(main_window)
+    dialog.set_without_focus()
+    return dialog
+
+
+def run_command(main_window, action):
     """Commande du menu : « install » (activer ou mettre à jour) ou
-    « uninstall », pour le panneau `panel` (fenêtres de résultat)."""
+    « uninstall ». Ses fenêtres ont pour parent la fenêtre principale."""
     global _running
     if _running is not None:
         return
-    run = _ElevatedRun(panel, action, _thumbs.status())
+    run = _ElevatedRun(main_window, action, _thumbs.status())
     try:
         started = run.start()
     except OSError:
         from modules.qt.dialogs_qt import ErrorDialog
         from modules.qt.temp_files import exception_text
         error = exception_text(sys.exc_info()[1])
-        ErrorDialog(panel, TITLE_KEY,
-                    lambda e=error: _("dialogs.explorer_thumbnails.failed", error=e)
-                    ).show_nonmodal()
+        _on_app(ErrorDialog(main_window, TITLE_KEY,
+                            lambda e=error: _("dialogs.explorer_thumbnails.failed", error=e)),
+                main_window).show_nonmodal()
         return
     if started:
         _running = run
@@ -102,25 +112,10 @@ def _offer_update(main_window):
     if _thumbs.status() != _thumbs.OUTDATED:
         return
     config.set(_OFFERED_KEY, version)
-    panel = main_window._active_panel
     from modules.qt.dialogs_qt import ConfirmDialog
-    ConfirmDialog(panel, TITLE_KEY, "dialogs.explorer_thumbnails.update_offer",
-                  ok_key="buttons.install", cancel_key="buttons.not_now"
-                  ).ask_async(lambda yes: yes and run_command(_live_panel(panel, main_window),
-                                                              "install"))
-
-
-def _live_panel(panel, main_window=None):
-    """`panel` s'il est encore affiché, sinon le panneau actif de la fenêtre
-    principale : un panneau peut avoir été fermé pendant l'attente."""
-    from shiboken6 import isValid
-    if isValid(panel) and panel.isVisible():
-        return panel
-    if main_window is None and isValid(panel):
-        main_window = getattr(panel, "_main_window", None)
-    if main_window is not None and isValid(main_window):
-        return main_window._active_panel
-    return None
+    _on_app(ConfirmDialog(main_window, TITLE_KEY, "dialogs.explorer_thumbnails.update_offer",
+                          ok_key="buttons.install", cancel_key="buttons.not_now"),
+            main_window).ask_async(lambda yes: yes and run_command(main_window, "install"))
 
 
 def _command_line(action, result_path):
@@ -138,9 +133,8 @@ def _command_line(action, result_path):
 class _ElevatedRun:
     """MosaicView relancé en administrateur, suivi jusqu'à sa fin."""
 
-    def __init__(self, panel, action, previous_status):
-        self._panel = panel
-        self._main_window = getattr(panel, "_main_window", None)
+    def __init__(self, main_window, action, previous_status):
+        self._main_window = main_window
         self._action = action
         self._previous = previous_status
         self._handle = None
@@ -156,8 +150,7 @@ class _ElevatedRun:
         info = _ShellExecuteInfo()
         info.cbSize = ctypes.sizeof(info)
         info.fMask = _SEE_MASK_NOCLOSEPROCESS | _SEE_MASK_FLAG_NO_UI
-        window = self._panel.window() if self._panel is not None else None
-        info.hwnd = int(window.winId()) if window is not None else None
+        info.hwnd = int(self._main_window.winId())
         info.lpVerb = "runas"
         info.lpFile = program
         info.lpParameters = args
@@ -211,7 +204,11 @@ class _ElevatedRun:
 
     def _show_result(self, code, result):
         from modules.qt.dialogs_qt import ErrorDialog, InfoDialog
-        parent = _live_panel(self._panel, self._main_window)
+        from shiboken6 import isValid
+        main_window = self._main_window
+        # Fenêtre principale détruite : application en cours de fermeture,
+        # aucun message à afficher (une erreur imprévue est journalisée)
+        shown = isValid(main_window)
         if result is None or not result.get("ok"):
             # Texte brut de l'exception du process administrateur, sinon son
             # seul code de sortie (résultat illisible)
@@ -223,7 +220,10 @@ class _ElevatedRun:
             if result and result.get("unexpected"):
                 from modules.qt.error_log import log_handled_trace
                 log_handled_trace(result.get("trace") or raw, lambda: _(TITLE_KEY), failure)
-            ErrorDialog(parent, TITLE_KEY, failure).show_nonmodal()
+            if shown:
+                _on_app(ErrorDialog(main_window, TITLE_KEY, failure), main_window).show_nonmodal()
+            return
+        if not shown:
             return
         # Fichier installé encore ouvert par l'Explorateur : supprimé au
         # prochain redémarrage (explorer_thumbnails._discard), ce que le
@@ -244,4 +244,4 @@ class _ElevatedRun:
             if r:
                 text += "\n\n" + _(r)
             return text
-        InfoDialog(parent, TITLE_KEY, message).show_nonmodal()
+        _on_app(InfoDialog(main_window, TITLE_KEY, message), main_window).show_nonmodal()

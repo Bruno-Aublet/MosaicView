@@ -153,7 +153,9 @@ for path in cases:
     got = ctypes.string_at(data, size.value) if hr == 0 else None
     if hr == 0:
         free(data)
-    same = got == expected
+    # Couverture vide : MosaicView la montre illisible (cadre rouge), la DLL
+    # ne fait pas de vignette. Même page, rien à dessiner des deux côtés
+    same = got == expected or (expected == b"" and got is None)
     ok += same
     bad += not same
     print(f"{'OK ' if same else 'ÉCART'} {os.path.basename(path):36} MosaicView: {exp_txt:34} {h(expected)}  DLL: {h(got)} hr={hr:#x}")

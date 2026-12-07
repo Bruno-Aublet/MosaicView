@@ -25,3 +25,5 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 New-Item -ItemType Directory -Force bin | Out-Null
 Copy-Item build\Release\MosaicViewThumbnails.dll bin\ -Force
 "DLL compilee : $PSScriptRoot\bin\MosaicViewThumbnails.dll"
+# DLL d'essai (exports de tests\), jamais livree : reste dans build\
+"DLL d'essai : $PSScriptRoot\build\Release\MosaicViewThumbnailsTest.dll"

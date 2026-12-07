@@ -1,6 +1,6 @@
 ---
 name: batch-cbt-convert
-description: Localiser ou modifier la conversion par lot CBT→CBZ (tarfile stdlib, sans dépendance externe). Utiliser dès qu'une tâche touche à batch_convert_cbt_to_cbz ou au traitement "Conversion en lot de fichiers CBT en CBZ".
+description: Localiser ou modifier la conversion par lot CBT→CBZ (tarfile stdlib par archive_names.open_tar et le lecteur commun, sans dépendance externe). Utiliser dès qu'une tâche touche à batch_convert_cbt_to_cbz ou au traitement "Conversion en lot de fichiers CBT en CBZ".
 ---
 
 # Conversion par lot CBT→CBZ — MosaicView
@@ -9,16 +9,16 @@ Un des 8 traitements par lot du projet (skill `batch-processing`, **à lire en p
 
 Convertit récursivement tous les fichiers `.cbt` d'un dossier en `.cbz`, dans `modules/qt/batch_dialogs_qt.py` (`batch_convert_cbt_to_cbz` → `batch_convert_cbt_to_cbz_confirm` → `_run_cbt_conversion`, résumé `_CbtSummaryDialog`).
 
-**Flux le plus simple des 4 conversions classiques** (skill `batch-processing`, section "Comment ajouter un nouveau flux") — pas de dépendance externe (`rarfile` pour CBR) ni de binaire embarqué (`7z.exe` pour CB7) ni de process séparé (PDF) : uniquement `tarfile`, module de la bibliothèque standard Python. Recommandé comme modèle de copie pour un nouveau flux batch simple.
+**Flux le plus simple des 4 conversions classiques** (skill `batch-processing`, section "Comment ajouter un nouveau flux") — pas de dépendance externe (`rarfile` pour CBR) ni de binaire embarqué (`7z.exe` pour CB7) ni de process séparé (PDF) : uniquement `tarfile`, module de la bibliothèque standard Python, ouvert par `archive_names.open_tar`. Recommandé comme modèle de copie pour un nouveau flux batch simple.
 
-## Lecture de l'archive — `tarfile.open(cbt_path, 'r:*')`
+## Lecture de l'archive — lecteur commun, jamais `tarfile.open` direct
 
-`'r:*'` = mode lecture avec **détection automatique de la compression** (tar non compressé, gzip, bzip2, xz) — pas besoin de connaître à l'avance quelle variante de TAR le fichier `.cbt` utilise. Ouverture en `with`, deux fois indépendamment (comme CBR) :
+Le TAR est toujours ouvert par `archive_names.open_tar` (appelée par le lecteur commun et par `detect_archive_type`) : `tarfile.open(chemin, 'r:*')`, compression détectée automatiquement (TAR non compressé, gzip, bzip2, xz), en-têtes contrôlés avant leur lecture. Un CBT aux noms ou en-têtes démesurés (quelques Ko compressés qui occuperaient des centaines de Mo) ou contenant un fichier « creux » est refusé avec sa raison : erreur du lot, CBT gardé (skill `archive-image-loading`, « Noms et en-têtes démesurés »). Ouverture deux fois, indépendamment (comme CBR) :
 
-1. **Vignette** : `arc.getmembers()` filtré sur `m.isfile() and m.name.lower().endswith(IMAGE_EXTS)`, trié par `natural_sort_key`, `_tar_info_read(arc, img_members[0])` pour le premier (taille annoncée contrôlée avant lecture, `MAX_MEMBER_SIZE`). Échec silencieux (`except Exception: signals.update_thumb.emit(None)`).
+1. **Vignette** : `_emit_first_page_thumbnail(cbt_path, …)`, qui passe par `archive_members.first_page` (même page qu'à l'ouverture, mêmes protections) ; vignette vide si l'archive ne se lit pas.
 2. **Conversion réelle** : lecteur commun (`open_archive(cbt_path, "CBT")`, `archive.files()` : fichiers ordinaires seulement — tous, pas seulement les images, mêmes raisons que CBR : préserver `.nfo`/`ComicInfo.xml` —, noms sans « ./ », dans l'ordre de l'ouverture), extraits un par un par `archive.read` → `_tar_info_read(archive, tarinfo)` (`archive_members.py` : refuse avant lecture un membre annoncé à plus de `MAX_MEMBER_SIZE` — un membre TAR « creux » de taille annoncée énorme serait rempli de zéros en mémoire —, page alors en échec et CBT gardé ; skill `archive-image-loading`, « Lecture des membres »). Itérer sur les `TarInfo` évite le piège des homonymes de `getmember(nom)`.
 
-`IMAGE_EXTS` : la liste unique des extensions d'image du projet (`archive_names.py`, skill `archive-image-loading`), comme pour tous les lots. Le filtre ne s'applique qu'à la sélection de la vignette, pas à la boucle de conversion, qui traite `m.isfile()` sans filtre d'extension.
+La vignette ne montre que des images (`IMAGE_EXTS`, choix de `first_page`) ; la boucle de conversion traite tous les fichiers, sans filtre d'extension.
 
 ## Détection du vrai format et redirection
 
@@ -35,7 +35,7 @@ Strictement identiques aux deux autres flux "archive classique" (voir `batch-cbr
 ## Pièges connus
 
 - **Jamais de liste d'extensions locale** : toujours `IMAGE_EXTS` importée d'`archive_names.py` ; une copie locale incomplète écartait les pages `.jfif`/`.pjpeg`/`.pjp`/`.ico` de la vignette d'aperçu.
-- **`'r:*'` déduit la compression automatiquement** — ne pas fixer un mode explicite (`'r:gz'`, etc.) sans revalider que ça ne casse pas la lecture d'un `.cbt` non/différemment compressé.
+- **Jamais de `tarfile.open` direct** : `tarfile` lit sans limite les en-têtes étendus (noms longs, en-têtes PAX) ; seule `archive_names.open_tar` les contrôle. Elle garde `'r:*'` (compression déduite automatiquement) : ne pas fixer un mode explicite (`'r:gz'`, etc.).
 - Voir aussi les pièges génériques déjà documentés dans `batch-cbr-convert` (converted_count incrémenté même si suppression échoue, collision de nom de log à la minute près) — identiques ici.
 
 ## Références croisées

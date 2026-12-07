@@ -20,9 +20,6 @@ constexpr std::uint32_t kAttributeDirectory = 0x10;  // FILE_ATTRIBUTE_DIRECTORY
 // Nom de page d'un membre lu par 7-Zip, comme MosaicView le nomme ; vide si
 // le membre n'est pas un fichier
 std::u32string page_name(unsigned char format, const sevenzip::Item& item) {
-    if (!item.has_path) {
-        return {};
-    }
     std::u32string path = utf16_to_u32(item.path.data(), item.path.size());
     if (format == sz::kFormat7z) {
         // archive_members._list_7z_members : ligne « Path = … » de

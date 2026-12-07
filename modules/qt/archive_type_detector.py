@@ -6,8 +6,9 @@ Formats supportés : CBZ (ZIP), EPUB (ZIP+mimetype), CBR (RAR), CB7 (7z)
 Retourne : "CBZ", "EPUB", "CBR", "CB7", ou None si format inconnu.
 """
 
-import tarfile
 import zipfile
+
+from modules.qt.archive_names import open_tar
 
 
 # Magic bytes des formats supportés
@@ -60,9 +61,12 @@ def detect_archive_type(filepath: str) -> str | None:
     if magic[:6] == _MAGIC_7Z:
         return "CB7"
 
-    # TAR — pas de magic bytes fixes en tête, on utilise tarfile.is_tarfile()
+    # TAR — pas de magic bytes fixes en tête : reconnu si tarfile lit son
+    # premier membre (comme tarfile.is_tarfile), par open_tar, qui contrôle
+    # ses en-têtes. Un premier membre refusé par ses limites fait juger le
+    # fichier « pas un TAR », comme la DLL des vignettes
     try:
-        if tarfile.is_tarfile(filepath):
+        with open_tar(filepath):
             return "CBT"
     except Exception:
         pass  # repli : type non reconnu (None)

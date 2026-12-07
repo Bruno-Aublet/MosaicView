@@ -27,18 +27,19 @@ pytestmark = pytest.mark.skipif(
 
 _FUNCS = ("_to_short_path", "_is_7z_file_block", "_is_7z_dir_block",
           "_list_7z_members", "_read_7z_file", "_check_member_size", "_run_and_read",
-          "AlteredMemberError", "_drain", "_check_member_count", "_LIST_7Z_MAX_BYTES",
-          "_LIST_7Z_MAX_LINE")
+          "AlteredMemberError", "_drain", "_check_member_count", "_check_names_size",
+          "_LIST_7Z_MAX_BYTES", "_LIST_7Z_MAX_LINE")
 
 
 def _load_7z_functions():
-    from modules.qt.archive_names import MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE
-    # MAX_MEMBER_SIZE, MAX_ARCHIVE_MEMBERS : les vraies limites (archive_names),
-    # modifiables par un test
+    from modules.qt.archive_names import MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE, MAX_NAMES_SIZE
+    # MAX_MEMBER_SIZE, MAX_ARCHIVE_MEMBERS, MAX_NAMES_SIZE : les vraies limites
+    # (archive_names), modifiables par un test
     return ast_loader.load("archive_members.py", set(_FUNCS),
                            os=os, sys=sys, subprocess=subprocess, threading=threading,
                            _get_7z_exe=lambda: str(SEVEN_ZIP), MAX_MEMBER_SIZE=MAX_MEMBER_SIZE,
-                           MAX_ARCHIVE_MEMBERS=MAX_ARCHIVE_MEMBERS, start_helper=start_helper)
+                           MAX_ARCHIVE_MEMBERS=MAX_ARCHIVE_MEMBERS, MAX_NAMES_SIZE=MAX_NAMES_SIZE,
+                           start_helper=start_helper)
 
 
 _ns = _load_7z_functions()
@@ -190,6 +191,24 @@ def test_list_line_longer_than_its_cap_is_refused(tmp_path, monkeypatch):
     monkeypatch.setitem(_ns, "_LIST_7Z_MAX_LINE", 55)
     with pytest.raises(ArchiveRefusedError, match="name too long"):
         _ns["_list_7z_members"](archive)
+
+
+def test_list_with_names_larger_than_the_limit_is_refused(tmp_path, monkeypatch):
+    """Au-delà de MAX_NAMES_SIZE octets de noms (deux par caractère, comme la
+    DLL des vignettes), la liste est refusée pendant sa lecture ; à la limite,
+    elle est rendue entière. Dossier compté comme un fichier."""
+    from modules.qt.archive_names import ArchiveRefusedError
+    src = tmp_path / "src"
+    (src / "Dd").mkdir(parents=True)
+    (src / "Dd" / "a.jpg").write_bytes(b"x")     # « Dd\a.jpg » : 8 caractères
+    archive = tmp_path / "noms.cb7"
+    subprocess.run([str(SEVEN_ZIP), "a", "-t7z", str(archive), "*"], cwd=src, check=True,
+                   capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    monkeypatch.setitem(_ns, "MAX_NAMES_SIZE", 2 * (2 + 8))
+    assert _ns["_list_7z_members"](str(archive)) == (["Dd/a.jpg"], ["Dd/"])
+    monkeypatch.setitem(_ns, "MAX_NAMES_SIZE", 2 * (2 + 8) - 1)
+    with pytest.raises(ArchiveRefusedError, match="name too long"):
+        _ns["_list_7z_members"](str(archive))
 
 
 @pytest.mark.parametrize("path, attributes, expected", [

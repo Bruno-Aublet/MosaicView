@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.11.1] - 2026-12-07 - Protection against comics with huge file names, Explorer thumbnails fixes, Library file icon and website update
+
+- A booby-trapped comic with huge file names inside (especially a compressed CBT of a few kilobytes) can no longer make MosaicView use hundreds of megabytes or gigabytes of memory when opening it, scanning it into the Library or converting it: it is refused with its reason, like an archive with too many files.
+- Turning on or updating the Explorer thumbnails no longer asks for a restart when only files left over from an earlier update still wait for one.
+- The thumbnail component installed in Windows no longer contains functions used only for testing.
+- The Explorer thumbnails windows now open in the middle of MosaicView instead of over one of its panels, and no longer take the keyboard away from what you are doing.
+- Explorer thumbnails are safer: a booby-trapped comic with huge file names inside can no longer make Windows use gigabytes of memory just by showing its folder, such a comic gets no thumbnail exactly when MosaicView refuses it, PDF pages that take too long to draw can no longer pile up in the background (four at most, the next ones wait their turn), and a CBR or CB7 with extremely long folder paths no longer gets a different cover than in MosaicView.
+- Library files (.mvdb) now show the MosaicView icon in Windows Explorer.
+- The MosaicView website now presents the Explorer thumbnails, macros and web import.
+
 ## [1.11.0] - 2026-12-06 - Comic covers as thumbnails in Windows Explorer, and 7-Zip update
 
 - Windows Explorer can now show the cover of your comics as their thumbnail, instead of the file icon, for CBZ, CBR, CB7, CBT, EPUB and PDF files. Turn it on or off from the System menu (administrator rights needed); MosaicView offers to update it at startup when a newer version comes with it. The user guide explains it, the Licenses menu includes the license of miniz (the ZIP reader it uses), and its installation errors are recorded in the error log.

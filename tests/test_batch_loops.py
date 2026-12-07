@@ -40,8 +40,8 @@ from PIL import Image
 
 from modules.qt import utils
 # natural_key : la clé que le panneau passe aux lots (callbacks["natural_sort_key"])
-from modules.qt.archive_names import (IMAGE_EXTS, MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE, natural_key,
-                                      open_zip, tar_entry_name)
+from modules.qt.archive_names import (IMAGE_EXTS, MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE,
+                                      MAX_NAMES_SIZE, natural_key, open_zip, tar_entry_name)
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.batch_claims import BatchClaims, free_name_candidates
 from modules.qt.temp_files import exception_text, log_text, unique_log_path
@@ -167,9 +167,11 @@ def fake_archive_loader():
         {"archive_members.py": {"_check_member_size", "_rar_read", "_tar_info_read",
                                 "_zip_info_read", "AlteredMemberError", "ArchiveMember",
                                 "ArchiveReader", "open_archive", "ARCHIVE_KINDS",
-                                "_RarExtraction", "_handle_comment", "_check_member_count"},
+                                "_RarExtraction", "_handle_comment", "_check_member_count",
+                                "_check_names_size"},
          "archive_loader.py": {"_detect_zip_compression_state"}},
         MAX_MEMBER_SIZE=MAX_MEMBER_SIZE, MAX_ARCHIVE_MEMBERS=MAX_ARCHIVE_MEMBERS,
+        MAX_NAMES_SIZE=MAX_NAMES_SIZE,
         rarfile=FAKE_RARFILE, os=os, zipfile=zipfile,
         tarfile=tarfile, open_zip=open_zip, _rar_bytes_without_crc=_not_expected,
         _list_7z_members=fake_list_7z_members, _read_7z_file=fake_read_7z_file,

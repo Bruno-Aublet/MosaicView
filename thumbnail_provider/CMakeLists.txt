@@ -12,7 +12,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # des « Visual C++ Redistributable »
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-add_library(MosaicViewThumbnails SHARED
+# Code commun aux deux DLL, compilé une seule fois
+add_library(mv_thumbnails_core OBJECT
     src/dll_entry.cpp
     src/thumbnail_provider.cpp
     src/archive_cover.cpp
@@ -25,28 +26,38 @@ add_library(MosaicViewThumbnails SHARED
     src/py_text.cpp
     src/image_decode.cpp
     src/pdf_render.cpp
-    src/MosaicViewThumbnails.def
     third_party/miniz/miniz.c
 )
 
-target_include_directories(MosaicViewThumbnails PRIVATE third_party/miniz)
+# MosaicViewThumbnails.dll : la DLL livrée et installée
+add_library(MosaicViewThumbnails SHARED src/MosaicViewThumbnails.def)
+# MosaicViewThumbnailsTest.dll : la même, plus les exports d'essai de
+# thumbnail_provider/tests/ ; reste dans build/, jamais livrée
+add_library(MosaicViewThumbnailsTest SHARED src/test_exports.cpp src/MosaicViewThumbnailsTest.def)
 
-target_compile_definitions(MosaicViewThumbnails PRIVATE
-    UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
-    # miniz : lecture seule des ZIP (sans compression, donc sans écriture
-    # d'archive), sans accès aux fichiers par lui-même
-    MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_DEFLATE_APIS MINIZ_NO_ZLIB_COMPATIBLE_NAMES
-)
-
-# Protections du compilateur et de l'éditeur de liens : la DLL lit des
-# fichiers téléchargés sans que l'utilisateur les ouvre
-target_compile_options(MosaicViewThumbnails PRIVATE /W4 /sdl /guard:cf /utf-8)
 set_source_files_properties(third_party/miniz/miniz.c PROPERTIES COMPILE_OPTIONS "/W3")
-target_link_options(MosaicViewThumbnails PRIVATE /guard:cf /DYNAMICBASE /NXCOMPAT /CETCOMPAT)
-
-# windowsapp et shcore : moteur PDF de Windows (Windows.Data.Pdf, C++/WinRT
-# du kit de développement Windows) et passage du flux de l'Explorateur à ce
-# moteur
 set_source_files_properties(src/pdf_render.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
-target_link_libraries(MosaicViewThumbnails PRIVATE windowscodecs shlwapi ole32 oleaut32 uuid advapi32
-                      windowsapp shcore)
+
+foreach(target mv_thumbnails_core MosaicViewThumbnails MosaicViewThumbnailsTest)
+    target_include_directories(${target} PRIVATE third_party/miniz)
+    target_compile_definitions(${target} PRIVATE
+        UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
+        # miniz : lecture seule des ZIP (sans compression, donc sans écriture
+        # d'archive), sans accès aux fichiers par lui-même
+        MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_DEFLATE_APIS MINIZ_NO_ZLIB_COMPATIBLE_NAMES
+    )
+    # Protections du compilateur : la DLL lit des fichiers téléchargés sans
+    # que l'utilisateur les ouvre
+    target_compile_options(${target} PRIVATE /W4 /sdl /guard:cf /utf-8)
+endforeach()
+
+foreach(target MosaicViewThumbnails MosaicViewThumbnailsTest)
+    target_link_libraries(${target} PRIVATE mv_thumbnails_core)
+    # Protections de l'éditeur de liens
+    target_link_options(${target} PRIVATE /guard:cf /DYNAMICBASE /NXCOMPAT /CETCOMPAT)
+    # windowsapp et shcore : moteur PDF de Windows (Windows.Data.Pdf, C++/WinRT
+    # du kit de développement Windows) et passage du flux de l'Explorateur à
+    # ce moteur
+    target_link_libraries(${target} PRIVATE windowscodecs shlwapi ole32 oleaut32 uuid advapi32
+                          windowsapp shcore)
+endforeach()

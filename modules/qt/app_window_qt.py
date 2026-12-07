@@ -142,6 +142,13 @@ class AppWindowMixin(FramedWindowMixin):
         celui donné à sa construction (parent masqué, par exemple)."""
         self._center_parent = widget
 
+    def set_without_focus(self) -> None:
+        """La fenêtre s'affichera sans prendre le clavier, quel que soit le
+        panneau où l'utilisateur travaille : fenêtre qui concerne toute
+        l'application, centrée sur la fenêtre principale et rattachée à aucun
+        panneau (shows_without_focus lui ferait prendre le clavier)."""
+        self._without_focus = True
+
     def show_nonmodal(self) -> None:
         """Affiche la fenêtre déjà centrée sur son panneau, sans saut.
 
@@ -159,7 +166,8 @@ class AppWindowMixin(FramedWindowMixin):
         # Une fenêtre venue d'un panneau pendant que l'utilisateur travaille
         # dans l'autre (fin d'un travail en arrière-plan) s'affiche sans lui
         # prendre le clavier ; un clic sur elle l'active ensuite normalement.
-        quiet = shows_without_focus(_panel_of(self._center_parent), _panel_in_use())
+        quiet = (getattr(self, "_without_focus", False)
+                 or shows_without_focus(_panel_of(self._center_parent), _panel_in_use()))
         self.setAttribute(Qt.WA_ShowWithoutActivating, quiet)
         if quiet and not getattr(self, "_frame_installed", True):
             self._show_as_tool_window()

@@ -6,6 +6,8 @@ Programmes d'essai de `MosaicViewThumbnails.dll`, hors de la suite pytest (aucun
 
 Tous prennent : racine de MosaicView, dossier de sortie (vidé), chemin de la DLL ; détail des arguments en tête de chaque script.
 
+La DLL à leur donner est la DLL d'essai `build\Release\MosaicViewThumbnailsTest.dll`, compilée par `build.ps1` avec la DLL livrée : mêmes sources, plus les exports `MosaicViewTestCover` et `MosaicViewTestPdf` (`src/test_exports.cpp`), absents de la DLL livrée (`bin\MosaicViewThumbnails.dll`).
+
 | Script | Contenu |
 |---|---|
 | `cases_cbz.py` | CBZ (ordre des pages, noms, EXIF, archives abîmées ou piégées) ; miniatures obtenues par `harness.exe` |
@@ -14,10 +16,11 @@ Tous prennent : racine de MosaicView, dossier de sortie (vidé), chemin de la DL
 | `cases_epub.py` | EPUB (ordre de lecture, attributs des images), puis des dossiers de vrais EPUB (facultatif) |
 | `cases_zip_bzip2_lzma.py` | CBZ et EPUB compressés en bzip2 ou LZMA |
 | `cases_pdf.py` | PDF (export `MosaicViewTestPdf`, rendu comparé à PyMuPDF), puis des dossiers de vrais PDF (facultatif) |
+| `cases_name_limits.py` | Archives aux noms démesurés (CBZ, CBT compressé ou non, en-têtes PAX globaux ou par membre, suites de noms longs, CB7) : juste en dessous des limites, la couverture de MosaicView ; au-dessus d'une limite commune (`kMaxNamesSize`, `kMaxTarHeaderData`, `kMaxTarHeaderChain` de `mv_limits.h` = `archive_names.MAX_NAMES_SIZE`, `MAX_TAR_HEADER_DATA`, `MAX_TAR_HEADER_CHAIN`), ni miniature ni ouverture par MosaicView ; au-dessus d'une limite propre à la DLL (`kMaxZipDirectory`, chemin que 7z.dll ne rend pas), pas de miniature. Environ 300 Mo de fichiers dans le dossier de sortie |
 | `make_encrypted_pdfs.py` | PDF protégés par un mot de passe propriétaire, un par chiffrement |
 
 Lancer avec le Python du projet, par exemple :
-`python thumbnail_provider\tests\cases_cbt_cb7.py . %TEMP%\vignettes thumbnail_provider\bin\MosaicViewThumbnails.dll`
+`python thumbnail_provider\tests\cases_cbt_cb7.py . %TEMP%\vignettes thumbnail_provider\build\Release\MosaicViewThumbnailsTest.dll`
 
 ## Programmes C++
 

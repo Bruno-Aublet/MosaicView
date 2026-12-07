@@ -248,7 +248,10 @@ def install():
     seulement."""
     folder = install_dir()
     os.makedirs(folder, exist_ok=True)
-    done = _remove_leftovers(folder)
+    # Un reste encore chargé était déjà promis au redémarrage par un passage
+    # précédent : il ne rend pas cette installation incomplète
+    _remove_leftovers(folder)
+    done = True
     for source, name in _shipped_files():
         if not os.path.isfile(source):
             raise FileNotFoundError(source)

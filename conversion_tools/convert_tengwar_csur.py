@@ -27,7 +27,9 @@ PRESERVE_RE = re.compile(
     r'|config|json'                                    # mots techniques dans noms de fichiers
     r'|CBZ|CBR|CB7|CBT|PDF|GIF|MP|DPI'                # acronymes formats/tech
     r'|cbz|cbr|cb7|cbt|pdf|gif|epub|EPUB'             # idem minuscules (+ EPUB majuscule, extension isolée)
-    r'|ZIP|RAR|7Z|7z|XLSX|\bTAR\b|\bTGZ\b|\bGZ\b|\bzip\b'  # acronymes archives/fichiers
+    r'|ZIP|RARlab|RAR|7Z|7z|XLSX|\bTAR\b|\bTGZ\b|\bGZ\b|\bzip\b'  # acronymes archives/fichiers (RARlab avant RAR, qui l'emporterait)
+    r'|comicvine\.gamespot\.com|comicvine\.com'        # domaines ComicVine (sans schéma)
+    r'|\bclipboard_'                                    # fichiers du presse-papiers (clipboard_XXXXX)
     r'|TrueType'                                       # format de police
     r'|\bAI\b'                                         # sigle IA (bornes de mot : ne pas couper ÚVAIN, ÚNAVAITË...)
     r'|7-Zip|7-zip|UnRAR|\bminiz\b'                    # noms applications 7-Zip et UnRAR, bibliothèque ZIP miniz
@@ -54,11 +56,14 @@ PRESERVE_RE = re.compile(
     # Unités de taille internationales après un nombre ou un paramètre ({size} B, 500 MB, 5 MB)
     r'|(?<=[}\d] )[KMGT]?B\b'
     r'|XXXXX'                                          # placeholder
-    r'|Ctrl\+(?:Alt\+|Shift\+)?[A-Za-z0-9]'           # raccourcis clavier
+    # Raccourcis clavier : touche = lettre seule ou chiffre, préservée avec
+    # Ctrl+. Suivi d'un mot elfique (Ctrl+Apho), seul Ctrl+ est préservé : sa
+    # première lettre resterait sinon latine et le reste serait transcrit
+    r'|Ctrl\+(?:Alt\+|Shift\+)?[A-Za-z0-9](?![A-Za-z])'
     r'|Ctrl|Alt|Shift'                                 # modificateurs clavier (Ctrl seul : nom de touche keys.ctrl)
     r'|(?<![A-Za-z])X(?![A-Za-z])'                    # X isolé (X18+)
     r'|\*'                                              # astérisque (filtres fichiers)
-    r'|[↷↶⇄⇅⤺⤻↻↺←→«»©×•⚠️✓…–—−≠≥≤☠]'             # symboles UI (· exclu : géré par Glaemscribe)
+    r'|[↷↶⇄⇅⤺⤻↻↺←→«»©×•⚠️✓…–—−≠≥≤☠°]'            # symboles UI (· exclu : géré par Glaemscribe)
     r'|️'                                         # sélecteur variation emoji
     r'|[/\-_.,;:!()\[\]{}@#%&*+=<>?|\\]'              # ponctuation ASCII
     r'|\n'                                             # sauts de ligne

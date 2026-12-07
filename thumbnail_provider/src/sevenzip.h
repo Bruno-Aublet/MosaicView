@@ -23,7 +23,6 @@
 namespace mv::sevenzip {
 
 struct Item {
-    bool has_path = false;
     std::wstring path;
     bool is_dir = false;
     bool has_attrib = false;
@@ -45,7 +44,10 @@ public:
     bool open(unsigned char format, IStream* stream);
 
     // Membres dans l'ordre de l'archive ; false au-delà de
-    // MAX_ARCHIVE_MEMBERS
+    // MAX_ARCHIVE_MEMBERS ou de kMaxNamesSize, ou si 7z.dll ne donne pas le
+    // chemin d'un membre (elle n'en rend aucun au-delà d'environ 16 000
+    // caractères, alors que MosaicView les lit par 7z.exe : sans ce refus, la
+    // miniature pourrait montrer une autre page)
     bool items(std::vector<Item>& items);
 
     // Octets du membre `index`, refusés au-delà de MAX_MEMBER_SIZE ; false

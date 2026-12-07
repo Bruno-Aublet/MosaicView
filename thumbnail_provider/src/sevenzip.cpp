@@ -288,15 +288,25 @@ bool Archive::items(std::vector<Item>& items) {
         return false;
     }
     items.resize(count);
+    std::uint64_t names_size = 0;
     for (sz::UInt32 i = 0; i < count; ++i) {
         Item& item = items[i];
         PROPVARIANT value;
         PropVariantInit(&value);
-        if (SUCCEEDED(archive_->GetProperty(i, sz::kpidPath, &value)) && value.vt == VT_BSTR &&
-            value.bstrVal != nullptr) {
-            item.has_path = true;
-            item.path.assign(value.bstrVal, SysStringLen(value.bstrVal));
+        if (FAILED(archive_->GetProperty(i, sz::kpidPath, &value)) || value.vt != VT_BSTR ||
+            value.bstrVal == nullptr) {
+            PropVariantClear(&value);
+            items.clear();
+            return false;
         }
+        UINT length = SysStringLen(value.bstrVal);
+        names_size += static_cast<std::uint64_t>(length) * sizeof(wchar_t);
+        if (names_size > kMaxNamesSize) {
+            PropVariantClear(&value);
+            items.clear();
+            return false;
+        }
+        item.path.assign(value.bstrVal, length);
         PropVariantClear(&value);
         if (SUCCEEDED(archive_->GetProperty(i, sz::kpidIsDir, &value)) && value.vt == VT_BOOL) {
             item.is_dir = value.boolVal != VARIANT_FALSE;

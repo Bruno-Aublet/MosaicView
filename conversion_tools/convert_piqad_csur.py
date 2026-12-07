@@ -44,6 +44,15 @@ PRESERVE_RE = re.compile(
     r'|Python|PySide6|Pillow|\bQt\b'                     # langage et bibliothèques (journal des erreurs) ; Qt borné : QaQtaH est un mot klingon
     r'|pywin32|win32print'                              # bibliothèques Python Windows
     r'|YACReader|CDisplayEx|Excel|Explorer|GitHub'      # noms d'applications
+    # Noms propres et termes techniques sans équivalent klingon. Sans eux,
+    # leurs lettres absentes du klingon restaient latines et les autres
+    # étaient transcrites (mot à moitié en pIqaD). Bornés : jamais une
+    # partie d'un mot klingon
+    r'|\bBruno Aublet\b|\bIgor Pavlov\b|\bCopyright\b'  # auteurs et mention de droits
+    r'|\bAlcarin\b|\bTengwar\b'                          # police et écriture tengwar
+    r'|\bWilhelm\b|\bWikipedia\b|\bPayPal\b|\bVibe Coding\b'
+    r'|\bManga\b|\bAlpha\b|\bWebP\b|\bWIA\b|\bfps\b'     # termes techniques
+    r'|\bpip install\b|\brarfile\b|\bclipboard_|\bxlsx\b|\bnfo\b'  # commande, module, fichiers
     r'|Assets|Releases'                                  # sections page GitHub releases
     r'|Webtoon|webtoon'                                   # mode de lecture visionneuse
     r'|Anthropic|Claude|Code'                            # nom société/produit IA (Claude Code)
@@ -108,6 +117,10 @@ MAPPING = [
     ("'",   "\uF8E9"),
 ]
 
+# Premières lettres possibles d'un mot ou d'un suffixe klingon (MAPPING)
+_KLINGON_INITIALS = {okrand[0] for okrand, _csur in MAPPING}
+
+
 def to_piqad(text):
     """
     Convertit un texte en romanisation okrandienne vers CSUR pIqaD.
@@ -133,6 +146,14 @@ def to_piqad(text):
         if index % 2 == 1:
             # Token préservé (paramètre, acronyme, symbole...) : conserver tel quel
             result.append(part)
+            # Suffixe klingon collé au mot latin (Windows ExplorerDaq, CBZmey)
+            # ou à un paramètre ({folder}Daq, remplacé par un chemin ou un
+            # nombre) : séparé par une espace, sans quoi le texte latin et le
+            # suffixe en pIqaD s'affichent collés, sans frontière visible
+            following = parts[index + 1] if index + 1 < len(parts) else ""
+            if ((part[-1] == "}" or (part[-1].isascii() and part[-1].isalnum()))
+                    and following[:1] in _KLINGON_INITIALS):
+                result.append(" ")
         else:
             i = 0
             while i < len(part):

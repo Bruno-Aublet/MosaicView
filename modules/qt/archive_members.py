@@ -21,7 +21,7 @@ import subprocess
 import tempfile
 import threading
 
-from modules.qt.archive_names import MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE
+from modules.qt.archive_names import MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE, MAX_NAMES_SIZE
 from modules.qt.helper_processes import keep_rarfile_helpers_with_app, start_helper
 
 # 7z et UnRAR, lancés ici (start_helper) ou par rarfile, ne survivent jamais à
@@ -103,6 +103,16 @@ def _check_member_count(count):
             f"too many files in the archive: more than {MAX_ARCHIVE_MEMBERS}")
 
 
+def _check_names_size(size):
+    """Lève ArchiveListRefusedError si les noms des membres d'une archive
+    dépassent MAX_NAMES_SIZE octets au total (unités dans archive_names).
+    Appelée au fil de la liste, pour s'arrêter avant d'en avoir tout chargé."""
+    if size > MAX_NAMES_SIZE:
+        from modules.qt.archive_names import ArchiveListRefusedError
+        raise ArchiveListRefusedError(
+            f"name too long in the archive: names larger than {MAX_NAMES_SIZE} bytes in total")
+
+
 def _list_7z_members(archive_path):
     """(fichiers, dossiers) d'une archive 7z, chemins complets séparés par
     « / » ; chaque dossier, vide ou non, terminé par « / » (comme dans un ZIP
@@ -115,7 +125,8 @@ def _list_7z_members(archive_path):
 
     La liste est lue ligne par ligne, jamais capturée d'un coup, et refusée
     (ArchiveListRefusedError, 7z arrêté) au-delà de _LIST_7Z_MAX_BYTES, d'une
-    ligne de _LIST_7Z_MAX_LINE ou de MAX_ARCHIVE_MEMBERS membres : capturée
+    ligne de _LIST_7Z_MAX_LINE, de MAX_ARCHIVE_MEMBERS membres ou de
+    MAX_NAMES_SIZE octets de noms (deux par caractère) : capturée
     entière puis découpée, la liste d'un CB7 piégé de quelques Mo occupait
     plusieurs Go de mémoire."""
     from modules.qt.archive_names import ArchiveListRefusedError, ArchiveRefusedError
@@ -134,8 +145,13 @@ def _list_7z_members(archive_path):
     stderr_reader.start()
     names = []
     dirs = []
+    names_size = 0
 
     def _end_of_block(path, attributes):
+        nonlocal names_size
+        if path is not None:
+            names_size += len(path.encode("utf-16-le", errors="surrogatepass"))
+            _check_names_size(names_size)
         if _is_7z_file_block(path, attributes):
             names.append(path.replace('\\', '/'))
         elif _is_7z_dir_block(path, attributes):
@@ -489,7 +505,9 @@ class ArchiveReader:
 
     Une archive illisible lève son exception à l'ouverture (zipfile.BadZipFile,
     rarfile.NotRarFile…, ArchiveRefusedError pour un 7z, ou pour une archive
-    de plus de MAX_ARCHIVE_MEMBERS membres : _check_member_count), une page
+    de plus de MAX_ARCHIVE_MEMBERS membres : _check_member_count, ou de
+    MAX_NAMES_SIZE octets de noms : _check_names_size, ou d'un TAR aux
+    en-têtes démesurés : archive_names.open_tar), une page
     illisible à sa lecture : à l'appelant de décider (page à cadre rouge, archive refusée,
     lot en erreur)."""
 
@@ -520,12 +538,19 @@ class ArchiveReader:
             # Liste entière déjà chargée par zipfile, non compressée dans
             # l'archive : sa taille suit celle du fichier
             _check_member_count(len(self._handle.infolist()))
+            # Octets du nom écrit dans l'archive (UTF-8 si marqué, cp437 sinon)
+            _check_names_size(sum(
+                len(i.orig_filename.encode("utf-8" if i.flag_bits & 0x800 else "cp437",
+                                           errors="replace"))
+                for i in self._handle.infolist()))
             for info in self._handle.infolist():
                 members.append(ArchiveMember(info.filename, info.is_dir(), info.file_size, info))
         elif kind == "CBR":
             self._handle = rarfile.RarFile(path, "r")
             infos = self._handle.infolist()
             _check_member_count(len(infos))
+            _check_names_size(sum(len(i.filename.encode("utf-16-le", errors="surrogatepass"))
+                                  for i in infos))
             counts = {}
             for info in infos:
                 if not info.is_dir():
@@ -545,14 +570,19 @@ class ArchiveReader:
             members.extend(ArchiveMember(n, False, None, n) for n in files)
             members.extend(ArchiveMember(n, True, None, None) for n in dirs)
         else:
-            from modules.qt.archive_names import tar_entry_name
-            self._handle = tarfile.open(path, "r:*")
+            from modules.qt.archive_names import open_tar, tar_entry_name
+            # En-têtes contrôlés avant leur lecture (open_tar)
+            self._handle = open_tar(path)
             # Membre par membre, jamais getmembers() : les en-têtes d'un TAR
             # compressé le sont aussi, et des millions d'en-têtes vides
             # tiennent en quelques Ko. Arrêt dès que la limite est dépassée.
+            names_size = 0
             for count, m in enumerate(self._handle, 1):
                 _check_member_count(count)
                 if m.isfile():
+                    # Octets du nom lu par tarfile (surrogateescape)
+                    names_size += len(m.name.encode("utf-8", errors="surrogateescape"))
+                    _check_names_size(names_size)
                     members.append(ArchiveMember(tar_entry_name(m.name), False, m.size, m))
                 elif m.isdir():
                     folder = tar_entry_name(m.name).strip("/")

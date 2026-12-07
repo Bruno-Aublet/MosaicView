@@ -11,10 +11,16 @@
 # Plus deux compléments sur la même branche : FriendlyAppName (affiche
 # « MosaicView » au lieu de « MosaicView.exe » dans la liste) et
 # SupportedTypes (liste des extensions pour lesquelles MosaicView est mis
-# en avant dans « Ouvrir avec » — voir l'avertissement sur _SUPPORTED_EXTS).
+# en avant dans « Ouvrir avec » — voir l'avertissement sur _SUPPORTED_EXTS),
+# et DefaultIcon (icône de l'exe).
 #
-# Rien d'autre : aucune association d'extension, aucun choix par défaut
-# (UserChoice est verrouillé par Windows et n'est jamais touché ici).
+# Pour .mvdb, format propre à MosaicView : une fiche « MosaicView.mvdb »
+# (icône + ouverture) déclarée par défaut pour l'extension, et l'icône
+# ajoutée à la fiche que Windows a créée si l'utilisateur avait déjà choisi
+# l'exe à la main (_mvdb_choice_keys).
+#
+# Aucun choix par défaut n'est écrit : UserChoice est verrouillé par Windows,
+# seulement lu ici.
 # ═══════════════════════════════════════════════════════════════════════════════
 import os
 import sys
@@ -32,6 +38,66 @@ _SUPPORTED_EXTS = (
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp",
     ".tiff", ".tif", ".ico", ".avif", ".jfif", ".pjpeg", ".pjp",
 )
+# Fiche (ProgID) des bibliothèques .mvdb : porte leur icône.
+_MVDB_PROG_ID = "MosaicView.mvdb"
+_MVDB_USER_CHOICE_KEY = (
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mvdb\UserChoice"
+)
+
+
+def _set_value(path, name, value):
+    """Écrit une valeur texte de HKCU si elle diffère ; True si écrite."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+            current, _type = winreg.QueryValueEx(key, name)
+        if current == value:
+            return False
+    except OSError:
+        pass  # repli : clé ou valeur absente, écrite ci-dessous
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as key:
+        winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+    return True
+
+
+def _read_value(path, name):
+    """Valeur de HKCU, ou None si la clé ou la valeur est absente."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+            return winreg.QueryValueEx(key, name)[0]
+    except OSError:
+        return None
+
+
+def _command_exe_name(command):
+    """Nom de l'exe lancé par une commande « "exe" "%1" » (en minuscules)."""
+    command = (command or "").strip()
+    if command.startswith('"'):
+        exe = command[1:].split('"', 1)[0]
+    else:
+        exe = command.split(" ", 1)[0]
+    return os.path.basename(exe).lower()
+
+
+def _mvdb_choice_keys():
+    """Clé de la fiche que Windows utilise réellement pour les .mvdb, si
+    c'est une fiche créée par Windows qui lance un exe MosaicView.
+
+    Quand l'utilisateur a choisi l'exe à la main pour les .mvdb, Windows
+    crée sa propre fiche (ProgID, ex. « mvdb_auto_file ») et la retient
+    dans UserChoice, qui passe avant toute déclaration de l'application et
+    ne peut pas être modifié. Cette fiche n'a pas d'icône : on lui ajoute
+    celle de MosaicView. UserChoice n'est que lu, jamais écrit."""
+    prog_id = _read_value(_MVDB_USER_CHOICE_KEY, "ProgId")
+    if not prog_id or prog_id in (_MVDB_PROG_ID, "Applications\\MosaicView.exe"):
+        return None
+    root = "Software\\Classes\\" + prog_id
+    command = _read_value(root + "\\shell\\open\\command", None)
+    name = _command_exe_name(command)
+    if not (name.startswith("mosaicview") and name.endswith(".exe")):
+        return None
+    return root
 
 
 def ensure_app_registered():
@@ -45,30 +111,29 @@ def ensure_app_registered():
 
         exe = os.path.abspath(sys.executable)
         expected = f'"{exe}" "%1"'
+        icon = f'"{exe}",0'
 
-        import winreg
+        changed = False
+        changed |= _set_value(_APP_KEY, None, expected)
+        changed |= _set_value(_APP_ROOT_KEY, "FriendlyAppName", _FRIENDLY_NAME)
+        changed |= _set_value(_APP_ROOT_KEY + r"\DefaultIcon", None, icon)
+        for ext in _SUPPORTED_EXTS:
+            changed |= _set_value(_SUPPORTED_KEY, ext, "")
 
-        # Lecture de l'état actuel — si tout est déjà en place, rien à faire
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _APP_KEY) as key:
-                current, _type = winreg.QueryValueEx(key, None)
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _APP_ROOT_KEY) as key:
-                friendly, _type = winreg.QueryValueEx(key, "FriendlyAppName")
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _SUPPORTED_KEY) as key:
-                for ext in _SUPPORTED_EXTS:
-                    winreg.QueryValueEx(key, ext)  # présence seule requise
-            if current == expected and friendly == _FRIENDLY_NAME:
-                return
-        except OSError:
-            pass  # clé/valeur absente : on écrit ci-dessous
+        # Fiche propre aux bibliothèques .mvdb, format de MosaicView :
+        # icône et ouverture, déclarée comme fiche par défaut de l'extension.
+        prog_root = "Software\\Classes\\" + _MVDB_PROG_ID
+        changed |= _set_value(prog_root + r"\DefaultIcon", None, icon)
+        changed |= _set_value(prog_root + r"\shell\open\command", None, expected)
+        changed |= _set_value(r"Software\Classes\.mvdb", None, _MVDB_PROG_ID)
+        changed |= _set_value(r"Software\Classes\.mvdb\OpenWithProgids", _MVDB_PROG_ID, "")
 
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _APP_KEY) as key:
-            winreg.SetValueEx(key, None, 0, winreg.REG_SZ, expected)
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _APP_ROOT_KEY) as key:
-            winreg.SetValueEx(key, "FriendlyAppName", 0, winreg.REG_SZ, _FRIENDLY_NAME)
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _SUPPORTED_KEY) as key:
-            for ext in _SUPPORTED_EXTS:
-                winreg.SetValueEx(key, ext, 0, winreg.REG_SZ, "")
+        choice_root = _mvdb_choice_keys()
+        if choice_root:
+            changed |= _set_value(choice_root + r"\DefaultIcon", None, icon)
+
+        if not changed:
+            return
 
         # Notifie l'Explorateur du changement (rafraîchit « Ouvrir avec »)
         try:

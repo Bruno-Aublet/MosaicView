@@ -30,7 +30,8 @@ _CAUSES = (
     ("disk_space", re.compile(r"not enough free space|bytes left on the disk", re.I)),
     ("larger_than_announced", re.compile(r"larger than announced", re.I)),
     # Archive refusée par le lecteur commun (archive_members) : plus de
-    # MAX_ARCHIVE_MEMBERS membres, ou liste d'un 7z démesurée
+    # MAX_ARCHIVE_MEMBERS membres, ou liste d'un 7z démesurée ; noms trop
+    # longs (MAX_NAMES_SIZE) ou en-têtes TAR démesurés (archive_names.open_tar)
     ("too_many_files", re.compile(r"too many files in the archive", re.I)),
     ("name_too_long", re.compile(r"name too long", re.I)),
     # Données abîmées : somme de contrôle fausse, ou données compressées

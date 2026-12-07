@@ -1,6 +1,7 @@
 #include "cbz_reader.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -48,6 +49,25 @@ size_t read_at(void* opaque, mz_uint64 offset, void* buffer, size_t count) {
         total += received;
     }
     return total;
+}
+
+// Mémoire de miniz : un bloc plus grand que kMaxZipDirectory est refusé, et
+// l'ouverture de l'archive échoue avant que miniz ne copie un sommaire
+// démesuré
+bool zip_block_allowed(size_t items, size_t size) {
+    return size == 0 || items <= kMaxZipDirectory / size;
+}
+
+void* zip_alloc(void* /*opaque*/, size_t items, size_t size) {
+    return zip_block_allowed(items, size) ? std::malloc(items * size) : nullptr;
+}
+
+void zip_free(void* /*opaque*/, void* address) {
+    std::free(address);
+}
+
+void* zip_realloc(void* /*opaque*/, void* address, size_t items, size_t size) {
+    return zip_block_allowed(items, size) ? std::realloc(address, items * size) : nullptr;
 }
 
 // Archive refermée quoi qu'il arrive
@@ -248,6 +268,9 @@ bool read_cbz_cover(IStream* stream, std::vector<std::uint8_t>& cover) {
     ZipArchive archive;
     archive.zip.m_pRead = read_at;
     archive.zip.m_pIO_opaque = &source;
+    archive.zip.m_pAlloc = zip_alloc;
+    archive.zip.m_pFree = zip_free;
+    archive.zip.m_pRealloc = zip_realloc;
     if (!mz_zip_reader_init(&archive.zip, source.size, MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY)) {
         return false;
     }
@@ -263,6 +286,7 @@ bool read_cbz_cover(IStream* stream, std::vector<std::uint8_t>& cover) {
     std::vector<std::string> raw_names(count);
     std::vector<bool> utf8_flags(count);
     std::vector<std::u32string> names(count);
+    std::uint64_t names_size = 0;
     for (mz_uint i = 0; i < count; ++i) {
         mz_zip_archive_file_stat member{};
         if (!mz_zip_reader_file_stat(&archive.zip, i, &member)) {
@@ -271,6 +295,10 @@ bool read_cbz_cover(IStream* stream, std::vector<std::uint8_t>& cover) {
         // Nom complet : celui de mz_zip_archive_file_stat est tronqué à 511 octets
         mz_uint size_with_nul = mz_zip_reader_get_filename(&archive.zip, i, nullptr, 0);
         if (size_with_nul == 0) {
+            return false;
+        }
+        names_size += size_with_nul - 1;
+        if (names_size > kMaxNamesSize) {
             return false;
         }
         std::string& raw = raw_names[i];

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <utility>
 
@@ -26,8 +27,29 @@ namespace pdf = winrt::Windows::Data::Pdf;
 namespace streams = winrt::Windows::Storage::Streams;
 
 // Au-delà, pas de miniature : l'Explorateur n'attend pas sans fin une page
-// trop lourde à dessiner
+// trop lourde à dessiner. Même délai pour obtenir une place de rendu
 constexpr DWORD kRenderTimeoutMs = 30000;
+
+// Rendus en cours en même temps. Un rendu qui dépasse le délai ne peut pas
+// être arrêté (son annulation n'est qu'une demande au moteur PDF de
+// Windows) : il garde sa place jusqu'à sa vraie fin, et un PDF suivant
+// attend qu'une place se libère. Des PDF qui bloqueraient le moteur
+// n'occupent ainsi jamais plus de quatre rendus.
+constexpr LONG kMaxPdfRenders = 4;
+
+// Places de rendu (sémaphore), libérées par le fil de rendu à sa fin
+HANDLE render_slots() {
+    struct Slots {
+        HANDLE handle = CreateSemaphoreW(nullptr, kMaxPdfRenders, kMaxPdfRenders, nullptr);
+        ~Slots() {
+            if (handle != nullptr) {
+                CloseHandle(handle);
+            }
+        }
+    };
+    static Slots slots;
+    return slots.handle;
+}
 
 // Plus grand côté d'une page rendue avant réduction : au-delà, une très
 // grande page coûterait du temps et de la mémoire sans changer la miniature
@@ -41,6 +63,10 @@ struct Job {
     std::vector<std::uint8_t> png;
     bool ok = false;
     HANDLE done = nullptr;
+    // Opération du moteur PDF en cours, annulée si le délai est dépassé
+    std::mutex lock;
+    winrt::Windows::Foundation::IAsyncInfo current{nullptr};
+    bool cancelled = false;
 
     ~Job() {
         if (done != nullptr) {
@@ -49,12 +75,48 @@ struct Job {
     }
 };
 
-bool render_first_page(IStream* stream, UINT size, std::vector<std::uint8_t>& png) {
+// Attend la fin d'une opération du moteur PDF, annulable par cancel_job ;
+// une opération annulée lève une exception (pas de miniature)
+template <typename Operation>
+auto await_operation(Job& job, Operation operation) {
+    {
+        std::lock_guard<std::mutex> guard(job.lock);
+        if (job.cancelled) {
+            operation.Cancel();
+            throw winrt::hresult_canceled();
+        }
+        job.current = operation;
+    }
+    struct Forget {
+        Job& job;
+        ~Forget() {
+            std::lock_guard<std::mutex> guard(job.lock);
+            job.current = nullptr;
+        }
+    } forget{job};
+    return operation.get();
+}
+
+// Délai dépassé : le rendu en cours est prié de s'arrêter, et le suivant
+// n'est pas lancé
+void cancel_job(Job& job) {
+    std::lock_guard<std::mutex> guard(job.lock);
+    job.cancelled = true;
+    if (job.current) {
+        try {
+            job.current.Cancel();
+        } catch (...) {
+            // sans conséquence : opération déjà finie, le fil de rendu s'arrête de lui-même
+        }
+    }
+}
+
+bool render_first_page(Job& job, IStream* stream, UINT size, std::vector<std::uint8_t>& png) {
     streams::IRandomAccessStream input{nullptr};
     winrt::check_hresult(CreateRandomAccessStreamOverStream(
         stream, BSOS_DEFAULT, reinterpret_cast<const GUID&>(winrt::guid_of<streams::IRandomAccessStream>()),
         winrt::put_abi(input)));
-    pdf::PdfDocument document = pdf::PdfDocument::LoadFromStreamAsync(input).get();
+    pdf::PdfDocument document = await_operation(job, pdf::PdfDocument::LoadFromStreamAsync(input));
     if (document.PageCount() == 0) {
         return false;
     }
@@ -81,47 +143,64 @@ bool render_first_page(IStream* stream, UINT size, std::vector<std::uint8_t>& pn
     }
     options.BitmapEncoderId(winrt::Windows::Graphics::Imaging::BitmapEncoder::PngEncoderId());
     streams::InMemoryRandomAccessStream output;
-    page.RenderToStreamAsync(output, options).get();
+    await_operation(job, page.RenderToStreamAsync(output, options));
     std::uint64_t length = output.Size();
     if (length == 0 || length > kMaxMemberSize) {
         return false;
     }
     streams::DataReader reader(output.GetInputStreamAt(0));
-    reader.LoadAsync(static_cast<std::uint32_t>(length)).get();
+    await_operation(job, reader.LoadAsync(static_cast<std::uint32_t>(length)));
     png.resize(static_cast<std::size_t>(length));
     reader.ReadBytes(png);
     return true;
 }
 
 // Fil de rendu, en appartement multithread : les opérations asynchrones de
-// Windows ne s'attendent pas dans le fil où l'Explorateur appelle la DLL
+// Windows ne s'attendent pas dans le fil où l'Explorateur appelle la DLL.
+// Libère sa place de rendu à sa vraie fin, délai dépassé ou non.
 void run(std::shared_ptr<Job> job) {
-    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    bool apartment = false;
     try {
+        // Dans le try : un échec (mémoire insuffisante) fermerait sinon le
+        // process de Windows qui fabrique les miniatures
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        apartment = true;
         Microsoft::WRL::ComPtr<IStream> stream;
         IStream* marshaled = std::exchange(job->marshaled, nullptr);
         if (SUCCEEDED(CoGetInterfaceAndReleaseStream(marshaled, IID_PPV_ARGS(&stream)))) {
-            job->ok = render_first_page(stream.Get(), job->size, job->png);
+            job->ok = render_first_page(*job, stream.Get(), job->size, job->png);
         }
     } catch (...) {
-        // PDF illisible, mot de passe, rendu refusé : pas de miniature
+        // PDF illisible, mot de passe, rendu refusé ou annulé : pas de miniature
         job->ok = false;
     }
-    winrt::uninit_apartment();
+    if (apartment) {
+        winrt::uninit_apartment();
+    }
     SetEvent(job->done);
+    ReleaseSemaphore(render_slots(), 1, nullptr);
     --g_module_references;
 }
 
 }  // namespace
 
 bool render_pdf_cover(IStream* stream, UINT size, std::vector<std::uint8_t>& png) {
+    // Place de rendu : attendue (au plus kRenderTimeoutMs) quand
+    // kMaxPdfRenders rendus sont en cours. Les attentes laissent passer les
+    // appels des fils de rendu vers les flux de l'Explorateur, rattachés aux
+    // fils appelants
+    HANDLE slots = render_slots();
+    DWORD index = 0;
+    if (slots == nullptr || CoWaitForMultipleHandles(0, kRenderTimeoutMs, 1, &slots, &index) != S_OK) {
+        return false;
+    }
+    // Place prise : rendue par le fil de rendu, ou ici s'il n'est pas lancé
     auto job = std::make_shared<Job>();
     job->size = size;
     job->done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (job->done == nullptr) {
-        return false;
-    }
-    if (FAILED(CoMarshalInterThreadInterfaceInStream(IID_IStream, stream, &job->marshaled))) {
+    if (job->done == nullptr ||
+        FAILED(CoMarshalInterThreadInterfaceInStream(IID_IStream, stream, &job->marshaled))) {
+        ReleaseSemaphore(slots, 1, nullptr);
         return false;
     }
     // La DLL reste chargée tant que le fil de rendu travaille
@@ -130,6 +209,7 @@ bool render_pdf_cover(IStream* stream, UINT size, std::vector<std::uint8_t>& png
         std::thread(run, job).detach();
     } catch (...) {
         --g_module_references;
+        ReleaseSemaphore(slots, 1, nullptr);
         IStream* marshaled = std::exchange(job->marshaled, nullptr);
         LARGE_INTEGER start{};
         marshaled->Seek(start, STREAM_SEEK_SET, nullptr);
@@ -137,10 +217,13 @@ bool render_pdf_cover(IStream* stream, UINT size, std::vector<std::uint8_t>& png
         marshaled->Release();
         return false;
     }
-    // Attente qui laisse passer les appels du fil de rendu vers le flux de
-    // l'Explorateur, rattaché au fil appelant
-    DWORD index = 0;
-    if (CoWaitForMultipleHandles(0, kRenderTimeoutMs, 1, &job->done, &index) != S_OK || !job->ok) {
+    if (CoWaitForMultipleHandles(0, kRenderTimeoutMs, 1, &job->done, &index) != S_OK) {
+        // Délai dépassé : le rendu est prié de s'arrêter ; le fil garde sa
+        // place jusqu'à sa vraie fin
+        cancel_job(*job);
+        return false;
+    }
+    if (!job->ok) {
         return false;
     }
     png = std::move(job->png);

@@ -343,6 +343,7 @@ public:
     Listing list(std::vector<Member>& members) {
         std::uint64_t offset = 0;
         std::uint64_t count = 0;
+        std::uint64_t names_size = 0;
         for (;;) {
             const bool first = count == 0;
             std::uint64_t position = source_.position();
@@ -367,6 +368,10 @@ public:
                     return Listing::Failed;
                 }
                 if (is_regular(info.type)) {
+                    names_size += info.name.size();
+                    if (names_size > kMaxNamesSize) {
+                        return Listing::Failed;
+                    }
                     members.push_back(Member{info.name, info.offset_data, info.size});
                 }
                 offset = info.next_offset;
@@ -389,7 +394,7 @@ public:
 private:
     // TarInfo.fromtarfile
     Result from_tarfile(Info& info, int depth) {
-        if (depth > 64) {
+        if (depth > kMaxTarHeaderChain) {
             return Result::Fatal;
         }
         std::uint8_t buffer[kBlock];
@@ -488,10 +493,17 @@ private:
         return Result::Ok;
     }
 
-    // Données d'un en-tête étendu (nom long, en-tête PAX)
+    // Données d'un en-tête étendu (nom long, en-tête PAX). Refus au-delà de
+    // kMaxTarHeaderData, ou de kMaxNamesSize pour tous les en-têtes étendus de
+    // l'archive (taille annoncée) : une suite d'en-têtes reste en mémoire
+    // jusqu'au membre qui la suit (archive_names.open_tar)
     bool read_extension(const Info& info, std::string& data) {
         std::uint64_t rounded = 0;
         if (!block_size(info.size, rounded) || rounded > kMaxTarHeaderData) {
+            return false;
+        }
+        extensions_size_ += info.size.value;
+        if (extensions_size_ > kMaxNamesSize) {
             return false;
         }
         data.resize(static_cast<std::size_t>(rounded));
@@ -563,6 +575,17 @@ private:
             if (record_end > data.size()) break;
             pos = static_cast<std::size_t>(record_end);
         }
+        // En-têtes globaux : gardés pour tous les membres suivants, leur total
+        // est borné comme celui des noms
+        if (info.type == 'g') {
+            std::uint64_t global_size = 0;
+            for (const auto& entry : global_headers_) {
+                global_size += entry.first.size() + entry.second.size();
+            }
+            if (global_size > kMaxNamesSize) {
+                return Result::Fatal;
+            }
+        }
 
         Info next;
         if (from_tarfile(next, depth + 1) != Result::Ok) {
@@ -588,6 +611,7 @@ private:
 
     Source& source_;
     PaxHeaders global_headers_;
+    std::uint64_t extensions_size_ = 0;
 };
 
 // archive_names.tar_entry_name, appliqué au nom lu par tarfile

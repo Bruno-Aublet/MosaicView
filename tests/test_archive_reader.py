@@ -14,6 +14,7 @@ métadonnées, Bibliothèque, ComicInfo.xml).
 Vraies archives construites à la volée (7z.exe embarqué et WinRAR pour CB7
 et CBR, comme les autres tests de lecteurs).
 """
+import gzip
 import io
 import os
 import subprocess
@@ -25,10 +26,12 @@ from pathlib import Path
 
 import pytest
 
-from modules.qt import archive_members
+from modules.qt import archive_members, archive_names
 from modules.qt.archive_members import (AlteredMemberError, ArchiveReader, kind_from_extension,
                                         open_archive)
-from modules.qt.archive_names import ArchiveRefusedError, MemberTooLargeError
+from modules.qt.archive_names import (MAX_TAR_HEADER_CHAIN, ArchiveRefusedError,
+                                      MemberTooLargeError)
+from modules.qt.archive_type_detector import detect_archive_type
 
 ROOT = Path(__file__).resolve().parent.parent
 SEVEN_ZIP = ROOT / "7zip" / "7z.exe"
@@ -181,6 +184,135 @@ def test_tar_names_links_folders_and_order(tmp_path):
         # l'ordre de l'archive ; lien et racine écartés
         assert names(arc) == ["a.jpg", "a.jpg", "b.jpg", "Vide/"]
         assert [arc.read(m) for m in arc.files()] == [b"a", b"a-bis", b"b"]
+
+
+# --- Noms et en-têtes démesurés ---------------------------------------------------
+
+def _tar_header(name, size, kind):
+    info = tarfile.TarInfo(name)
+    info.size = size
+    info.type = kind
+    return info.tobuf(format=tarfile.GNU_FORMAT)
+
+
+def _tar_member(name, data):
+    return _tar_header(name, len(data), tarfile.REGTYPE) + data.ljust(512, b"\0")
+
+
+def _long_name(name):
+    data = name.encode() + b"\0"
+    return _tar_header("././@LongLink", len(data), tarfile.GNUTYPE_LONGNAME) + data.ljust(512, b"\0")
+
+
+def test_names_larger_than_the_limit_are_refused(tmp_path, monkeypatch):
+    """Au-delà de MAX_NAMES_SIZE octets de noms, l'archive est refusée à
+    l'ouverture ; à la limite, elle s'ouvre. Octets écrits dans l'archive pour
+    un ZIP et un TAR (fichiers seuls), deux par caractère pour un RAR."""
+    cbz = make_zip(tmp_path / "a.cbz", [("a.jpg", b"1"), ("bb.jpg", b"2")])
+    cbt = tmp_path / "a.cbt"
+    with tarfile.open(cbt, "w") as tf:
+        folder = tarfile.TarInfo("Dossier")
+        folder.type = tarfile.DIRTYPE
+        tf.addfile(folder)
+        for name in ("a.jpg", "bb.jpg"):
+            info = tarfile.TarInfo(name)
+            info.size = 1
+            tf.addfile(info, io.BytesIO(b"x"))
+    cbr = tmp_path / "a.cbr"
+    cbr.write_bytes(rar4_stored([("a.png", b"x"), ("bb.png", b"y")]))
+    for path, kind, size in ((cbz, "CBZ", 11), (str(cbt), "CBT", 11), (str(cbr), "CBR", 22)):
+        monkeypatch.setattr(archive_members, "MAX_NAMES_SIZE", size)
+        with open_archive(path, kind) as arc:
+            assert len(arc.files()) == 2
+        monkeypatch.setattr(archive_members, "MAX_NAMES_SIZE", size - 1)
+        with pytest.raises(ArchiveRefusedError, match="name too long"):
+            open_archive(path, kind)
+
+
+@pytest.mark.parametrize("size", [2 ** 33, -1024])
+def test_tar_header_of_impossible_size_is_refused_before_being_read(tmp_path, size):
+    """Nom long annoncé de 8 Go (quelques Ko une fois compressé), ou de taille
+    négative : refusé avant que tarfile ne le lise, à l'ouverture comme à la
+    détection du format (fichier jugé « pas un TAR », comme par la DLL des
+    vignettes). Sans ce contrôle, tarfile lisait tout le reste du flux."""
+    cbt = tmp_path / "a.cbt"
+    with gzip.open(cbt, "wb") as f:
+        f.write(_tar_header("././@LongLink", size, tarfile.GNUTYPE_LONGNAME))
+        f.write(b"a" * 4096)
+        f.write(_tar_member("p.jpg", b"x") + b"\0" * 1024)
+    with pytest.raises(ArchiveRefusedError, match="name too long"):
+        open_archive(str(cbt), "CBT")
+    assert detect_archive_type(str(cbt)) is None
+
+
+def test_tar_header_chain_longer_than_the_limit_is_refused(tmp_path):
+    """tarfile garde tous les en-têtes étendus à la suite jusqu'au membre qui
+    les suit : au-delà de MAX_TAR_HEADER_CHAIN, l'archive est refusée ; à la
+    limite, elle s'ouvre (le premier nom long de la suite est celui du
+    membre, comme pour tarfile et la DLL des vignettes)."""
+    for count, refused in ((MAX_TAR_HEADER_CHAIN, False), (MAX_TAR_HEADER_CHAIN + 1, True)):
+        cbt = tmp_path / f"{count}.cbt"
+        cbt.write_bytes(_tar_member("0.jpg", b"0")
+                        + b"".join(_long_name(f"x{i}.jpg") for i in range(count))
+                        + _tar_member("p.jpg", b"x") + b"\0" * 1024)
+        if refused:
+            with pytest.raises(ArchiveRefusedError, match="extended headers"):
+                open_archive(str(cbt), "CBT")
+        else:
+            with open_archive(str(cbt), "CBT") as arc:
+                assert names(arc) == ["0.jpg", "x0.jpg"]
+
+
+def test_tar_headers_larger_than_the_limit_in_total_are_refused(tmp_path, monkeypatch):
+    """En-têtes étendus de toute l'archive (ici un en-tête PAX par membre, de
+    160 octets) : refusés au-delà de MAX_NAMES_SIZE au total."""
+    cbt = tmp_path / "a.cbt"
+    with tarfile.open(cbt, "w", format=tarfile.PAX_FORMAT) as tf:
+        for i in range(3):
+            info = tarfile.TarInfo(f"{i}" + "a" * 145 + ".jpg")     # 150 caractères
+            info.size = 1
+            tf.addfile(info, io.BytesIO(b"x"))
+    monkeypatch.setattr(archive_names, "MAX_NAMES_SIZE", 3 * 160)
+    with open_archive(str(cbt), "CBT") as arc:
+        assert len(arc.files()) == 3
+    monkeypatch.setattr(archive_names, "MAX_NAMES_SIZE", 3 * 160 - 1)
+    with pytest.raises(ArchiveRefusedError, match="headers larger"):
+        open_archive(str(cbt), "CBT")
+
+
+@pytest.mark.parametrize("pax_headers", [
+    None,                                                   # fichier creux GNU (type S)
+    {"GNU.sparse.name": "p.jpg"},
+    {"GNU.sparse.map": "0,1", "GNU.sparse.name": "p.jpg"},
+    {"GNU.sparse.major": "1", "GNU.sparse.minor": "0"},
+])
+def test_sparse_tar_member_is_refused(tmp_path, pax_headers):
+    """Fichier « creux » GNU, dont tarfile lit la carte sans limite : archive
+    refusée avant cette lecture (aucune BD n'en contient ; la DLL des
+    vignettes les refuse aussi)."""
+    cbt = tmp_path / "a.cbt"
+    with tarfile.open(cbt, "w", format=tarfile.PAX_FORMAT) as tf:
+        first = tarfile.TarInfo("0.jpg")
+        first.size = 1
+        tf.addfile(first, io.BytesIO(b"x"))
+        info = tarfile.TarInfo("p.jpg")
+        info.size = 1
+        if pax_headers is None:
+            info.type = tarfile.GNUTYPE_SPARSE
+        else:
+            info.pax_headers = pax_headers
+        tf.addfile(info, io.BytesIO(b"x"))
+    with pytest.raises(ArchiveRefusedError, match="sparse"):
+        open_archive(str(cbt), "CBT")
+
+
+def test_tarfile_still_has_the_methods_checked_by_open_tar():
+    """archive_names._CheckedTarInfo remplace des méthodes de tarfile : après
+    une mise à jour de Python, elles doivent toujours exister, sinon les
+    contrôles ne seraient plus faits."""
+    for name in ("_proc_member", "_proc_gnusparse_00", "_proc_gnusparse_01",
+                 "_proc_gnusparse_10", "_apply_pax_info"):
+        assert callable(getattr(tarfile.TarInfo, name, None)), name
 
 
 # --- CB7 et CBR ------------------------------------------------------------------
@@ -386,16 +518,26 @@ def _writer(folder, chunks, pause):
 
 def test_extraction_larger_than_announced_is_stopped(tmp_path):
     """Taille écrite au-delà de la taille prévue : UnRAR arrêté en cours de
-    route, ou refusé à sa fin s'il a fini entre deux contrôles."""
+    route, ou refusé à sa fin s'il a fini entre deux contrôles.
+
+    Un dossier par appel, comme chaque extraction réelle : le page.jpg d'un
+    appel précédent peut rester un instant hors d'atteinte (programme tué
+    pas encore fermé, analyse de l'antivirus) ; réécrit, il garderait son
+    ancienne taille et fausserait la mesure de l'appel suivant."""
     import time
-    extraction = _extraction_in(tmp_path)
+
+    def run(name, chunks, pause, expected):
+        folder = tmp_path / name
+        folder.mkdir()
+        return _extraction_in(folder)._run_extraction(_writer(folder, chunks, pause), expected)
+
     start = time.monotonic()
     with pytest.raises(ArchiveRefusedError):
-        extraction._run_extraction(_writer(tmp_path, 200, 0.05), 100_000)
+        run("lent", 200, 0.05, 100_000)
     assert time.monotonic() - start < 5
     with pytest.raises(ArchiveRefusedError):
-        extraction._run_extraction(_writer(tmp_path, 2, 0), 100_000)
-    assert extraction._run_extraction(_writer(tmp_path, 2, 0), 2 * 65536) == 0
+        run("rapide", 2, 0, 100_000)
+    assert run("exact", 2, 0, 2 * 65536) == 0
 
 
 def test_extraction_is_stopped_when_the_disk_runs_low(tmp_path, monkeypatch):
