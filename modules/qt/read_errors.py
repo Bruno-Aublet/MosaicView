@@ -34,6 +34,10 @@ _CAUSES = (
     # longs (MAX_NAMES_SIZE) ou en-têtes TAR démesurés (archive_names.open_tar)
     ("too_many_files", re.compile(r"too many files in the archive", re.I)),
     ("name_too_long", re.compile(r"name too long", re.I)),
+    # Livre MOBI ou AZW3 (mobi_book) : protégé par DRM (refusé, jamais
+    # contourné), ou page dont l'image n'est que dans le fichier .azw.res voisin
+    ("drm", re.compile(r"DRM-protected book", re.I)),
+    ("image_in_res_file", re.compile(r"stored in the \.azw\.res file", re.I)),
     # Données abîmées : somme de contrôle fausse, ou données compressées
     # que zlib (« Error -3 while decompressing data »), bz2 (« Invalid data
     # stream ») ou lzma (« Corrupt input data ») ne savent pas décompresser

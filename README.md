@@ -4,7 +4,7 @@
 
 🌐 [https://bruno-aublet.github.io/MosaicView/](https://bruno-aublet.github.io/MosaicView/)
 
-**MosaicView** is a Windows desktop application for preparing, organizing, and processing image collections, with a particular focus on digital comics (CBZ, CBR, CB7, CBT, PDF).
+**MosaicView** is a Windows desktop application for preparing, organizing, and processing image collections, with a particular focus on digital comics (CBZ, CBR, CB7, CBT, PDF, EPUB, MOBI, AZW3).
 
 Its visual mosaic workspace lets you work directly with the pages contained in comic archives and other image-based documents: organize them, edit them, convert them, extract or assemble pages, manage metadata, and process multiple files at once. No manual extraction required.
 
@@ -94,10 +94,11 @@ The icon panel on the left is entirely optional. It can be hidden if you prefer 
 | CBT (TAR) | ✅ | — |
 | PDF | ✅ | — |
 | EPUB | ✅ (images only) | — |
+| MOBI / AZW3 (.mobi, .azw, .azw3, .prc) | ✅ (images only, not DRM-protected) | — |
 
-CBR, CB7, CBT and PDF files are always exported as CBZ after editing. This is a deliberate choice: the ZIP engine is free and open, while RAR is proprietary, and 7-Zip and TAR are rarely used in practice for comics.
+CBR, CB7, CBT, PDF, MOBI and AZW3 files are always exported as CBZ after editing. This is a deliberate choice: the ZIP engine is free and open, while RAR is proprietary, and 7-Zip and TAR are rarely used in practice for comics.
 
-MosaicView also detects misnamed archives (e.g. a CBR file saved with a CBR extension) and offers to rename them automatically.
+MosaicView also detects misnamed archives (e.g. a CBZ file saved with a CBR extension) and offers to rename them automatically.
 
 MosaicView also accepts loose image files (dragged individually or as a folder), in the following formats: JPG, PNG, GIF, WebP, AVIF, BMP, TIFF, ICO, JFIF.
 
@@ -242,7 +243,7 @@ MosaicView only ever runs as a single instance. If you double-click a comic file
 
 MosaicView also registers itself with Windows so it shows up in the "Open with" list for comic archives and images, under the name "MosaicView". This just makes it available as a choice; setting it as the default application for a file type is still done the usual Windows way (right-click a file → "Open with" → "Choose another app" → check "Always use this app").
 
-MosaicView can also show the cover of your comics as their thumbnail in Windows Explorer, instead of the file icon, for CBZ, CBR, CB7, CBT, EPUB and PDF files. Turn it on or off from the System menu (administrator rights needed). It then works for every account on the computer, even when MosaicView is closed. Before deleting MosaicView, turn the thumbnails off: they are installed in `C:\Program Files\MosaicView\Thumbnails`, not in the MosaicView folder.
+MosaicView can also show the cover of your comics as their thumbnail in Windows Explorer, instead of the file icon, for CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI and AZW3 files. Turn it on or off from the System menu (administrator rights needed). It then works for every account on the computer, even when MosaicView is closed. Before deleting MosaicView, turn the thumbnails off: they are installed in `C:\Program Files\MosaicView\Thumbnails`, not in the MosaicView folder.
 
 ---
 

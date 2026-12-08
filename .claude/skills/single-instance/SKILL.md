@@ -37,7 +37,7 @@ Le suffixe `%USERNAME%` isole les sessions Windows d'une même machine.
 2. Aiguille le chemin via `_open_associated_path(path)`, **le même** que celui du démarrage à froid :
    - chemin vide ou fichier inexistant → rien (simple remontée au premier plan) ;
    - `.mvdb` → `open_library_window(parent_panel=win._panel)` + `lib._action_open_db(path)` — voir skill `library` (la fenêtre Bibliothèque est un singleton jamais détruit, `open_library_window` gère déjà le re-affichage/raise ; `_action_open_db` ferme proprement la base courante avant d'ouvrir la nouvelle) ;
-   - extension dans `_COMIC_EXTS` (CBZ/CBR/CB7/CBT/EPUB/PDF/images) → `win._panel._load_files([path])` sur **panel1** — voir skills `archive-image-loading` (routeur `_load_files`) et `panels`. Comportement identique à un drop : si une archive est déjà ouverte, la fusion est proposée (`import_merge_qt`).
+   - extension dans `_COMIC_EXTS` (CBZ/CBR/CB7/CBT/EPUB/PDF, livres MOBI/AZW3 `.mobi`/`.azw`/`.azw3`/`.prc`, images) → `win._panel._load_files([path])` sur **panel1** — voir skills `archive-image-loading` (routeur `_load_files`) et `panels`. Comportement identique à un drop : si une archive est déjà ouverte, la fusion est proposée (`import_merge_qt`).
 
 Au démarrage à froid (pas d'instance existante), le même `_open_associated_path` est appelé différé de 200 ms (`QTimer.singleShot`) après la construction de la fenêtre.
 

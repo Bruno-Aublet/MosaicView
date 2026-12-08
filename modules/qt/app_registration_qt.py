@@ -35,6 +35,7 @@ _FRIENDLY_NAME = "MosaicView"  # nom affiché dans « Ouvrir avec » (sans .exe)
 _SUPPORTED_EXTS = (
     ".mvdb",
     ".cbz", ".cbr", ".cb7", ".cbt", ".epub", ".pdf",
+    ".mobi", ".azw", ".azw3", ".prc",
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp",
     ".tiff", ".tif", ".ico", ".avif", ".jfif", ".pjpeg", ".pjp",
 )

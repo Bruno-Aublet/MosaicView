@@ -563,9 +563,11 @@ class _PreviewWorker(QThread):
             img = None
             from modules.qt.archive_names import IMAGE_EXTS
 
-            if ext in ('.cbz', '.zip', '.cbt', '.cbr', '.cb7'):
+            if ext in ('.cbz', '.zip', '.cbt', '.cbr', '.cb7', '.mobi', '.azw', '.azw3', '.prc'):
                 # Première page, celle que montre l'ouverture de la BD, lue par
-                # les lecteurs communs (taille limitée, homonymes, liens TAR)
+                # les lecteurs communs (taille limitée, homonymes, liens TAR ;
+                # livre MOBI : ordre de lecture, livre protégé par DRM sans
+                # couverture)
                 try:
                     from modules.qt.archive_members import first_page
                     from modules.qt.entries import open_checked_image

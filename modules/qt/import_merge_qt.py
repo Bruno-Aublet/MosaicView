@@ -95,7 +95,9 @@ class ImportMergeWorker(QThread):
             ouverture (lecteur commun archive_members.open_archive, même
             ordre, mêmes protections) ; un EPUB : ses images seules, dans
             l'ordre de lecture du livre, nommées par leur rang
-            (archive_names.epub_page_name). Rend False si l'ajout est annulé."""
+            (archive_names.epub_page_name) ; un MOBI ou un AZW3 : ses images
+            seules, déjà nommées par leur rang (mobi_book). Rend False si
+            l'ajout est annulé."""
             with open_archive(filepath, kind) as archive:
                 is_epub = kind == "EPUB"
                 members = archive.epub_pages() if is_epub else archive.members
@@ -325,7 +327,11 @@ def import_and_merge_archive(filepath: str, win, canvas, state):
             return
         actual = filepath
         if choice == 'rename':
-            new_path = os.path.splitext(filepath)[0] + _TYPE_TO_EXT[real_kind]
+            new_ext = _TYPE_TO_EXT[real_kind]
+            if real_kind == "MOBI":
+                from modules.qt.mobi_book import mobi_extension
+                new_ext = mobi_extension(filepath)
+            new_path = os.path.splitext(filepath)[0] + new_ext
             try:
                 # os.rename refuse un nom déjà pris : jamais de fichier écrasé
                 os.rename(filepath, new_path)

@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog, QHBoxLayou
 from modules.qt.app_window_qt import QuestionWindowMixin
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 from modules.qt.localization import _
-from modules.qt.misnamed_archives import EXTENSION_OF_KIND
+from modules.qt.misnamed_archives import real_extension
 from modules.qt.state import get_current_theme
 
 _WIDTH = 500
@@ -27,8 +27,9 @@ _LIST_HEIGHT = 180
 
 def _new_extension(entry):
     """Extension donnée au fichier d'une entrée de `files` : la troisième
-    valeur si elle est donnée, sinon celle du format réel."""
-    return entry[2] if len(entry) > 2 else EXTENSION_OF_KIND[entry[1]]
+    valeur si elle est donnée, sinon celle du format réel (real_extension :
+    « .azw3 » pour un livre KF8 seul)."""
+    return entry[2] if len(entry) > 2 else real_extension(entry[0], entry[1])
 
 
 class MisnamedArchiveDialog(QuestionWindowMixin, QDialog):

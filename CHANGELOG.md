@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.11.2] - 2026-12-08 - MOBI and AZW3 books
+
+- MOBI and AZW3 books now open like comics (their pictures become the pages), with their cover in the Library and in Windows Explorer; DRM-protected books are refused.
+
 ## [1.11.1] - 2026-12-07 - Protection against comics with huge file names, Explorer thumbnails fixes, Library file icon and website update
 
 - A booby-trapped comic with huge file names inside (especially a compressed CBT of a few kilobytes) can no longer make MosaicView use hundreds of megabytes or gigabytes of memory when opening it, scanning it into the Library or converting it: it is refused with its reason, like an archive with too many files.

@@ -25,7 +25,7 @@ except ImportError:
 
 # Extensions supportées
 _ARCHIVE_EXTS   = {'.cbz', '.cbr', '.cb7', '.cbt', '.zip'}
-_EBOOK_EXTS     = {'.epub', '.mobi', '.azw', '.azw3', '.kfx', '.kepub'}
+_EBOOK_EXTS     = {'.epub', '.mobi', '.azw', '.azw3', '.prc', '.kfx', '.kepub'}
 _VIDEO_EXTS     = {'.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm',
                    '.m4v', '.mpg', '.mpeg', '.3gp', '.ts', '.m2ts', '.vob',
                    '.ogv', '.rm', '.rmvb', '.divx', '.asf', '.f4v',

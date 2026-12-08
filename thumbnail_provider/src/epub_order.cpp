@@ -1,6 +1,7 @@
 #include "epub_order.h"
 
 #include <initializer_list>
+#include <iterator>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -21,9 +22,10 @@ struct TooSlow {};
 
 struct Budget {
     std::uint64_t used = 0;
+    std::uint64_t limit = kMaxEpubWork;
     void spend(std::uint64_t steps) {
         used += steps;
-        if (used > kMaxEpubWork) {
+        if (used > limit) {
             throw TooSlow{};
         }
     }
@@ -547,6 +549,20 @@ bool epub_first_page(const std::vector<std::u32string>& images, const ReadMember
         }
         first = images[best];
     }
+    return true;
+}
+
+bool image_sources(const std::u32string& text, std::uint64_t& work, std::uint64_t max_work,
+                   std::vector<std::u32string>& found) {
+    Budget budget{work, max_work};
+    try {
+        std::vector<Text> here = find_image_sources(Span{text.data(), text.size(), &budget});
+        found.insert(found.end(), std::make_move_iterator(here.begin()), std::make_move_iterator(here.end()));
+    } catch (const TooSlow&) {
+        work = budget.used;
+        return false;
+    }
+    work = budget.used;
     return true;
 }
 

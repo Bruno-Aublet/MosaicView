@@ -42,6 +42,8 @@ def keys_instead_of_text(monkeypatch):
     ("too many files in the archive: more than 100000", "[too_many_files]"),
     ("too many files in the archive: list larger than 268435456 bytes", "[too_many_files]"),
     ("name too long in the archive: more than 131072 bytes", "[name_too_long]"),
+    ("DRM-protected book", "[drm]"),
+    ("image stored in the .azw.res file", "[image_in_res_file]"),
     ("4.20 Go > 500.0 Mo", "[too_large:max=500.0 Mo,size=4.20 Go]"),
     ("1.0 Mo > 976.6 Ko", "[too_large:max=976.6 Ko,size=1.0 Mo]"),
 ])

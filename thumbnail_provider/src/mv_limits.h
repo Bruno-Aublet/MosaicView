@@ -37,6 +37,17 @@ constexpr std::uint64_t kMaxDecompressedTar = 8ull * 1024 * 1024 * 1024;
 constexpr std::uint64_t kMaxEpubText = 16ull * 1024 * 1024;
 constexpr std::uint64_t kMaxEpubWork = 400ull * 1000 * 1000;
 
+// mobi_book.MAX_BOOK_TEXT et MAX_STRUCTURE_RECORD : texte d'un livre MOBI ou
+// AZW3 gardé pour en tirer l'ordre des pages (au-delà, ordre des
+// enregistrements), et taille d'un enregistrement de structure (texte
+// compressé, index, tables ; au-delà, il est jugé abîmé)
+constexpr std::uint64_t kMaxMobiText = 64ull * 1024 * 1024;
+constexpr std::uint64_t kMaxMobiRecord = 1024ull * 1024;
+
+// Propre à la DLL : nombre d'étapes de la recherche des images appelées par
+// le texte d'un livre MOBI ou AZW3. Au-delà, pas de miniature.
+constexpr std::uint64_t kMaxMobiWork = 400ull * 1000 * 1000;
+
 // archive_names.MAX_NAMES_SIZE : longueur totale des noms des membres
 // (octets bruts du nom dans l'archive pour un ZIP ou un TAR, fichiers seuls
 // pour un TAR ; chemins UTF-16 de 7z.dll pour un RAR ou un 7z), et total des

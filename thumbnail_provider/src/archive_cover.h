@@ -3,7 +3,7 @@
 // Page de couverture d'une BD, quel que soit son format : le format réel est
 // jugé sur les premiers octets du fichier, jamais sur son extension, comme
 // archive_type_detector.detect_archive_type (un CBR qui est en fait un ZIP
-// est lu comme un ZIP).
+// est lu comme un ZIP). Livres MOBI et AZW3 : mobi_reader.h.
 
 #include <windows.h>
 #include <objidl.h>

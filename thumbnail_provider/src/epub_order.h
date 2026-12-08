@@ -28,4 +28,12 @@ using ReadMember = std::function<MemberRead(const std::u32string& name, std::vec
 bool epub_first_page(const std::vector<std::u32string>& images, const ReadMember& read,
                      std::u32string& first);
 
+// Adresses des images de `text`, ajoutées à `found` : le motif des balises
+// d'images d'epub_reading_order, que mobi_book reprend pour les livres AZW3
+// (re.findall(r'<(?:\w+:)?(?:img|image)\b[^>]*?\b(?:src|xlink:href|href)\s*=\s*["\']([^"\']+)["\']')).
+// `work` : étapes d'analyse déjà faites, augmentées de celles-ci ; false
+// au-delà de `max_work` (résultat incomplet).
+bool image_sources(const std::u32string& text, std::uint64_t& work, std::uint64_t max_work,
+                   std::vector<std::u32string>& found);
+
 }  // namespace mv

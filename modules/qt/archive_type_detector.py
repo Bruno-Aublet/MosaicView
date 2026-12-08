@@ -2,13 +2,15 @@
 modules/qt/archive_type_detector.py
 Détection du format réel d'une archive par magic bytes.
 
-Formats supportés : CBZ (ZIP), EPUB (ZIP+mimetype), CBR (RAR), CB7 (7z)
-Retourne : "CBZ", "EPUB", "CBR", "CB7", ou None si format inconnu.
+Formats supportés : CBZ (ZIP), EPUB (ZIP+mimetype), CBR (RAR), CB7 (7z),
+MOBI (livre MOBI ou AZW3), CBT (TAR)
+Retourne : "CBZ", "EPUB", "CBR", "CB7", "MOBI", "CBT", ou None si format inconnu.
 """
 
 import zipfile
 
 from modules.qt.archive_names import open_tar
+from modules.qt.mobi_book import is_mobi
 
 
 # Magic bytes des formats supportés
@@ -23,19 +25,21 @@ _EPUB_MIMETYPE = b'application/epub+zip'
 def detect_archive_type(filepath: str) -> str | None:
     """
     Détecte le format réel d'une archive par magic bytes.
-    Retourne "CBZ", "EPUB", "CBR", "CB7", "CBT", ou None.
+    Retourne "CBZ", "EPUB", "CBR", "CB7", "MOBI", "CBT", ou None.
 
     - CBZ  : ZIP sans fichier mimetype EPUB
     - EPUB : ZIP contenant mimetype = "application/epub+zip"
     - CBR  : RAR (v4 ou v5)
     - CB7  : 7z
+    - MOBI : base Palm de type « BOOKMOBI » (octets 60 à 67) : MOBI, AZW3, AZW, PRC
     - CBT  : TAR (nu, gzip, bzip2) — détecté en dernier recours car pas de magic bytes fiables
     """
     try:
         with open(filepath, 'rb') as f:
-            magic = f.read(8)
+            head = f.read(68)
     except OSError:
         return None
+    magic = head[:8]
 
     if magic[:4] == _MAGIC_ZIP or magic[:4] == _MAGIC_ZIP_EMPTY:
         # ZIP — distinguer CBZ et EPUB
@@ -60,6 +64,9 @@ def detect_archive_type(filepath: str) -> str | None:
 
     if magic[:6] == _MAGIC_7Z:
         return "CB7"
+
+    if is_mobi(head):
+        return "MOBI"
 
     # TAR — pas de magic bytes fixes en tête : reconnu si tarfile lit son
     # premier membre (comme tarfile.is_tarfile), par open_tar, qui contrôle

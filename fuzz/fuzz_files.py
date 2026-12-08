@@ -1,9 +1,9 @@
 """Campagne de fuzzing des fichiers abîmés ou piégés : images, archives
-CBZ/EPUB, CBT, CB7, CBR, ComicInfo.xml et PDF passés par les vrais lecteurs
-de MosaicView.
+CBZ/EPUB, CBT, CB7, CBR, livres MOBI/AZW3, ComicInfo.xml et PDF passés par
+les vrais lecteurs de MosaicView.
 
 Lancement, depuis la racine du projet :
-    python fuzz/fuzz_files.py [--secondes N] [--graine G] [--cibles images,zip,tar,7z,rar,xml,pdf,chaine]
+    python fuzz/fuzz_files.py [--secondes N] [--graine G] [--cibles images,zip,tar,7z,rar,mobi,xml,pdf,chaine]
 
 Sans --graine, la graine est tirée au hasard : chaque lancement essaie des
 fichiers différents. Elle est affichée au départ ; --graine la rejoue (même
@@ -39,7 +39,8 @@ Contrôles, entrée par entrée, comme le fait le chargeur (LoadWorker) :
   lecture de chaque page par le lecteur du format (create_page_entry) ; une
   page lue n'a jamais plus d'octets que sa taille annoncée, ni plus que
   MAX_MEMBER_SIZE ; aucun 7z.exe ni UnRAR.exe ne reste en vie après la
-  lecture ;
+  lecture ; un livre MOBI/AZW3 (tests/mobi_builder, enregistrement 0 et
+  table des enregistrements visés) : mobi_extension ne lève jamais ;
 - archives mal nommées (cible chaine, une entrée sur trois) : archive abîmée
   sous une extension d'archive tirée au hasard ; détection
   (misnamed_real_kind, d'accord avec detect_archive_type), Bibliothèque
@@ -79,7 +80,7 @@ MEMORY_ALERT_MB = 600
 HANG_SECONDS = 20
 PDF_HANG_SECONDS = 50     # une entrée PDF attend jusqu'à 15 s le moteur, puis PdfProbe
 PDF_SILENCE_SECONDS = 15
-TARGETS = ("images", "zip", "tar", "7z", "rar", "xml", "pdf", "chaine")
+TARGETS = ("images", "zip", "tar", "7z", "rar", "mobi", "xml", "pdf", "chaine")
 
 
 # --- process de travail : limite de mémoire ------------------------------------
@@ -230,9 +231,8 @@ def load_app():
         else None)
     import rarfile
     rarfile.UNRAR_TOOL = os.path.join(REPO, "unrar", "UnRAR.exe")
-    import tarfile
     import zipfile
-    seven = os.path.join(REPO, "7zip", "7z.exe")
+    seven =os.path.join(REPO, "7zip", "7z.exe")
     # Lecteur d'archive commun : le vrai module (archive_members, sans Qt) ;
     # create_page_entry du chargeur (Qt) extraite par AST, avec son exception
     from modules.qt.archive_members import AlteredMemberError
@@ -463,6 +463,89 @@ def rar_seed(rng, seeds):
                         ("ComicInfo.xml", b"<ComicInfo/>"), ("Aaaa/002.png", _page(rng, seeds))])
 
 
+def mobi_seed(rng, seeds, work):
+    """Livre MOBI6 (<img recindex>) ou KF8 (squelettes, fragments insérés,
+    dessin SVG à part, kindle:embed), texte compressé ou non, données annexes
+    de fin, couverture et vignette déclarées une fois sur deux, image absente
+    du livre (fichier .azw.res) parfois, fabriqué par tests/mobi_builder."""
+    import mobi_builder as mb
+    images = [_page(rng, seeds) for _i in range(4)]
+    if rng.random() < 0.15:
+        images[rng.randrange(4)] = mb.PLACEHOLDER
+    compression = rng.choice((1, 2))
+    extra_flags = rng.choice((0, 1, 2, 3))
+    exth = {201: 3, 202: 2} if rng.random() < 0.5 else None
+    if rng.random() < 0.5:
+        text = b"<html><body>" + b"".join(b'<p><img recindex="%05d"/></p>' % n for n in (3, 1, 2)) + b"</body></html>"
+        recs = mb.text_records(text, compression, extra_flags)
+        r0 = mb.record0(text_len=len(text), text_count=len(recs), compression=compression,
+                        version=6, first_image=1 + len(recs), exth=exth, extra_flags=extra_flags)
+        records = [r0] + recs + images
+    else:
+        def tag(number):
+            return b'<img src="kindle:embed:' + mb.embed(number) + b'?mime=image/jpeg"/>'
+        head, tail = b"<html><body>", b"</body></html>"
+        documents = [(head + tail, [(len(head), tag(2)), (len(head), tag(1))]),
+                     (head + b'<img src="kindle:flow:0001?mime=image/svg+xml"/>' + tail, [])]
+        flow0, skeletons, fragments = b"", [], []
+        for number, (skeleton, inserts) in enumerate(documents):
+            start = len(flow0)
+            flow0 += skeleton
+            for offset, fragment in inserts:
+                fragments.append((start + offset, number, len(fragment)))
+                flow0 += fragment
+            skeletons.append((len(inserts), start, len(skeleton)))
+        svg = b'<svg><image xlink:href="kindle:embed:' + mb.embed(4) + b'"/></svg>'
+        text = flow0 + svg
+        recs = mb.text_records(text, compression, extra_flags)
+        n = len(recs)
+        r0 = mb.record0(text_len=len(text), text_count=n, compression=compression, version=8,
+                        first_image=6 + n, exth=exth, fdst=5 + n, fdst_count=2,
+                        skeleton=1 + n, fragment=3 + n, extra_flags=extra_flags)
+        records = ([r0] + recs + mb.skeleton_index(skeletons) + mb.fragment_index(fragments)
+                   + [mb.fdst([(0, len(flow0)), (len(flow0), len(text))])] + images)
+    path = os.path.join(work, "graine_mobi")
+    mb.write_pdb(path, records)
+    with open(path, "rb") as f:
+        data = f.read()
+    os.remove(path)
+    return data
+
+
+# Champs de l'enregistrement 0 (position, largeur) : compression, longueur et
+# nombre d'enregistrements du texte, chiffrement, longueur de l'en-tête MOBI,
+# version, première image, HUFF/CDIC, drapeaux EXTH, FDST, données de fin,
+# index des fragments et des squelettes
+_MOBI_RECORD0_FIELDS = [(0, 2), (4, 4), (8, 2), (12, 2), (20, 4), (36, 4), (0x6C, 4), (0x70, 4),
+                        (0x74, 4), (0x80, 4), (0xC0, 4), (0xC4, 4), (0xF2, 2), (0xF8, 4), (0xFC, 4)]
+
+
+def mutate_mobi(rng, data):
+    """Champs de l'enregistrement 0 et positions de la table des
+    enregistrements (valeurs limites, ou numéro d'enregistrement voisin pour
+    viser une autre structure), puis mutations aveugles. Le type « BOOKMOBI »
+    (octets 60 à 67) est gardé."""
+    import struct
+    b = bytearray(data)
+    count = struct.unpack_from(">H", b, 76)[0]
+    rec0 = struct.unpack_from(">L", b, 78)[0]
+    for _i in range(rng.randint(0, 3)):
+        if rng.random() < 0.7:
+            off, width = rng.choice(_MOBI_RECORD0_FIELDS)
+            pos = rec0 + off
+        else:
+            pos, width = 78 + 8 * rng.randrange(count), 4
+        if pos + width > len(b):
+            continue
+        if rng.random() < 0.5:
+            value = rng.randrange(count + 3)
+        else:
+            value = rng.choice(INTERESTING)
+        b[pos:pos + width] = (value & ((1 << (8 * width)) - 1)).to_bytes(width, "big")
+    data = bytes(b)
+    return mutate(rng, data, keep=68) if rng.random() < 0.6 else data
+
+
 # --- cibles -----------------------------------------------------------------------
 
 class Finding(Exception):
@@ -607,6 +690,26 @@ def check_tar(app, rng, seeds, work):
     return _read_like_the_loader(app, data, path, kind)
 
 
+def check_mobi(app, rng, seeds, work):
+    """Livre MOBI ou AZW3 abîmé, sous l'une de ses quatre extensions : en plus
+    de la lecture commune, mobi_book.mobi_extension (renommage d'un livre mal
+    nommé) ne lève jamais et rend .mobi ou .azw3."""
+    from modules.qt.mobi_book import mobi_extension
+    data = mutate_mobi(rng, mobi_seed(rng, seeds, work))
+    path = _write(work, rng.choice((".mobi", ".azw3", ".azw", ".prc")), data)
+    kind = _detect(app, path)
+    if kind != "MOBI":
+        return data, f"type {kind}"
+    try:
+        ext = mobi_extension(path)
+    except BaseException as e:  # noqa: BLE001
+        raise Finding(f"mobi_extension lève {type(e).__name__}: {e}") from e
+    if ext not in (".mobi", ".azw3"):
+        raise Finding(f"mobi_extension rend {ext!a}")
+    _check_first_page(app, path)
+    return _read_like_the_loader(app, data, path, kind)
+
+
 def _expected(exc):
     from modules.qt import error_log
     return error_log.is_expected_error(exc)
@@ -711,7 +814,7 @@ _ARCHIVE_EXTS = (".cbz", ".cbr", ".cb7", ".cbt", ".zip")
 
 
 def check_misnamed(app, rng, seeds, work):
-    """Archive abîmée (ZIP, TAR nu ou compressé, RAR) sous une extension
+    """Archive abîmée (ZIP, TAR nu ou compressé, livre MOBI, RAR) sous une extension
     d'archive tirée au hasard, passée par la détection, la Bibliothèque et le
     renommage :
     - misnamed_archives.misnamed_real_kind ne lève jamais et rend le format de
@@ -731,10 +834,12 @@ def check_misnamed(app, rng, seeds, work):
     choice = rng.random()
     if choice < 0.4:
         data = mutate_zip(rng, zip_seed(rng, seeds))
-    elif choice < 0.75:
+    elif choice < 0.7:
         data = mutate_tar(rng, tar_seed(rng, seeds))
         if rng.random() < 0.5:
             data = gzip.compress(data)
+    elif choice < 0.85:
+        data = mutate_mobi(rng, mobi_seed(rng, seeds, work))
     else:
         data = mutate(rng, rar_seed(rng, seeds), keep=7 if rng.random() < 0.85 else 0)
     ext = rng.choice(_ARCHIVE_EXTS)
@@ -779,8 +884,11 @@ def check_misnamed(app, rng, seeds, work):
         if real is None:
             return data, f"bien nommée ou format inconnu ({detected})"
 
+        # Extension du format réel (un livre MOBI : .azw3 ou .mobi selon son
+        # contenu), lue avant le renommage
+        real_ext = misnamed_archives.real_extension(path, real)
         # Fichier d'un autre programme déjà sous le nom corrigé, une fois sur deux
-        target = os.path.join(lib, "Aaaa" + misnamed_archives.EXTENSION_OF_KIND[real])
+        target = os.path.join(lib, "Aaaa" + real_ext)
         other = b"autre BD"
         if rng.random() < 0.5:
             with open(target, "wb") as f:
@@ -794,7 +902,7 @@ def check_misnamed(app, rng, seeds, work):
             raise Finding(f"rename_to_real_format lève {type(e).__name__}: {e}") from e
         if os.path.exists(path) or not os.path.exists(new_path):
             raise Finding(f"renommage incomplet : {os.listdir(lib)!a}")
-        if not new_path.lower().endswith(misnamed_archives.EXTENSION_OF_KIND[real]):
+        if not new_path.lower().endswith(real_ext):
             raise Finding(f"extension du nouveau nom {new_path!a} pour {real}")
         with open(new_path, "rb") as f:
             if f.read() != data:
@@ -1213,6 +1321,8 @@ def worker(target, seed, start, seconds, outdir):
                 _data, outcome = check_zip(app, rng, seeds, work)
             elif target == "tar":
                 _data, outcome = check_tar(app, rng, seeds, work)
+            elif target == "mobi":
+                _data, outcome = check_mobi(app, rng, seeds, work)
             elif target == "7z":
                 _data, outcome = check_7z(app, rng, seeds, work, job, cache)
             elif target == "rar":

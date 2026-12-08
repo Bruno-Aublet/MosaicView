@@ -312,8 +312,9 @@ class ArchiveListRefusedError(ArchiveRefusedError):
     """Archive valide dont la liste des membres est refusée par une limite :
     plus de MAX_ARCHIVE_MEMBERS membres, liste d'un 7z démesurée, noms trop
     longs ou en-têtes TAR démesurés (archive_members._check_member_count,
-    _check_names_size, _list_7z_members, open_tar). Le message
-    brut dit pourquoi (read_errors : too_many_files, name_too_long) :
+    _check_names_size, _list_7z_members, open_tar), ou livre protégé par
+    DRM (mobi_book.ProtectedBookError). Le message brut dit pourquoi
+    (read_errors : too_many_files, name_too_long, drm) :
     l'ouverture l'affiche avec cette raison, jamais comme une archive
     invalide ou abîmée (LoadWorker._get_namelist)."""
 
@@ -424,7 +425,7 @@ def open_tar(path):
 IMAGE_EXTS = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp',
               '.tiff', '.tif', '.ico', '.jfif', '.pjpeg', '.pjp', '.avif')
 
-COMIC_EXTS = ('.cbz', '.cbr', '.cb7', '.cbt', '.epub')
+COMIC_EXTS = ('.cbz', '.cbr', '.cb7', '.cbt', '.epub', '.mobi', '.azw', '.azw3', '.prc')
 ANNEX_EXTS = ('.nfo', '.txt', '.xml')
 # Types acceptés à l'arrivée dans un document (PanelWidget._load_files). Tout
 # autre fichier, présent dans une archive, reste affiché, mais ne se coupe pas :

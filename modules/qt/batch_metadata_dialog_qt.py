@@ -532,10 +532,10 @@ class _BatchMetadataOrchestrator:
         « X (1).cbz »… si le nom est pris), ou le laisse de côté. Refusé,
         impossible ou laissé de côté : compté en erreur, avec sa raison, et le
         lot passe au suivant. Lignes du journal (Bloc-notes) : _wt."""
-        from modules.qt.misnamed_archives import EXTENSION_OF_KIND
+        from modules.qt.misnamed_archives import real_extension
         if choice != "rename":
             self._on_load_error(_wt("messages.errors.batch_misnamed_not_renamed",
-                                    real=real_kind, ext=EXTENSION_OF_KIND[real_kind]))
+                                    real=real_kind, ext=real_extension(path, real_kind)))
             return
         from modules.qt.file_picker_qt import _files_in_use, _open_documents
         from modules.qt.misnamed_archives import RenameRefusedError, rename_to_real_format

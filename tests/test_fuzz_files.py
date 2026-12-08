@@ -1,6 +1,6 @@
 """Fichiers abîmés ou piégés passés par les vrais lecteurs : images
-(entries.create_entry), CBZ/EPUB et CBT (lecteurs d'archive_members et
-create_page_entry d'archive_loader).
+(entries.create_entry), CBZ/EPUB, CBT et livres MOBI (lecteurs
+d'archive_members et create_page_entry d'archive_loader).
 
 Régressions :
 - detect_archive_type lit le membre « mimetype » d'un ZIP sans jamais le
@@ -493,6 +493,60 @@ def test_damaged_cbt_pages_are_read_like_the_loader(tmp_path, logged):
                         continue
                     assert len(page) <= member.size, msg
                     entries.create_entry(member.name, page, EXTS)
+        except Exception as e:  # noqa: BLE001
+            assert error_log.is_expected_error(e), f"{msg} : {e!r}"
+        assert not logged, f"{msg} : {logged!r}"
+
+
+def _mobi_seed(rng, seeds, path):
+    """Livre MOBI6 de synthèse (tests/mobi_builder), dont un champ de
+    l'enregistrement 0 ou une position de la table des enregistrements est
+    forcé : valeur limite ou numéro d'enregistrement voisin."""
+    import struct
+
+    import mobi_builder as mb
+    text = b"<html>" + b"".join(b'<img recindex="%05d"/>' % n for n in (2, 1, 3)) + b"</html>"
+    compression = rng.choice((1, 2))
+    recs = mb.text_records(text, compression, rng.choice((0, 3)))
+    r0 = mb.record0(text_len=len(text), text_count=len(recs), compression=compression,
+                    first_image=1 + len(recs), exth={201: 2} if rng.random() < 0.5 else None)
+    mb.write_pdb(path, [r0] + recs + [rng.choice(seeds)[1] for _i in range(3)])
+    b = bytearray(path.read_bytes())
+    count, rec0 = struct.unpack_from(">H", b, 76)[0], struct.unpack_from(">L", b, 78)[0]
+    for _i in range(rng.randint(0, 2)):
+        if rng.random() < 0.7:
+            pos = rec0 + rng.choice((0, 4, 8, 12, 20, 0x6C, 0x70, 0x74, 0x80, 0xF2))
+        else:
+            pos = 78 + 8 * rng.randrange(count)
+        value = rng.randrange(count + 3) if rng.random() < 0.5 else rng.choice(_LIMITS)
+        b[pos:pos + 2] = (value & 0xFFFF).to_bytes(2, "big")
+    return bytes(b)
+
+
+def test_damaged_mobi_books_are_read_like_the_loader(tmp_path, logged):
+    """Livre MOBI abîmé (cible mobi de fuzz/fuzz_files.py, version courte) :
+    toujours détecté « MOBI » (type gardé), mobi_extension rend .mobi ou
+    .azw3, la liste et chaque page passent par le lecteur commun et
+    create_page_entry sans erreur inattendue ; jamais plus d'octets que la
+    taille annoncée."""
+    from modules.qt.mobi_book import mobi_extension
+    ns = _readers()
+    seeds = _image_seeds()
+    rng = random.Random(SEED + 5)
+    path = tmp_path / "a.mobi"
+    for i in range(300):
+        data = _mobi_seed(rng, seeds, path)
+        path.write_bytes(_mutate(rng, data, keep=68) if rng.random() < 0.6 else data)
+        msg = f"graine {SEED}, entrée {i}"
+        assert detect_archive_type(str(path)) == "MOBI", msg
+        assert mobi_extension(str(path)) in (".mobi", ".azw3"), msg
+        try:
+            with open_archive(str(path), "MOBI") as archive:
+                for member in archive.files():
+                    entry, _message = ns["create_page_entry"](
+                        member.name, lambda m=member: archive.read(m))
+                    if entry["bytes"] is not None:
+                        assert len(entry["bytes"]) <= member.size, msg
         except Exception as e:  # noqa: BLE001
             assert error_log.is_expected_error(e), f"{msg} : {e!r}"
         assert not logged, f"{msg} : {logged!r}"

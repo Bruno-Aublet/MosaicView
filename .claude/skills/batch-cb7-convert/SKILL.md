@@ -28,7 +28,7 @@ Le lot lit le CB7 par le lecteur commun (`archive_members.open_archive(chemin, "
 
 ## Détection du vrai format et redirection
 
-Même mécanique que `batch-cbr-convert` (`detect_archive_type`), mais les 4 formats de redirection possibles sont **CBZ, CBR, CBT et EPUB** (pas CB7 lui-même, puisqu'un fichier déjà détecté 7z reste dans le flux normal) — `renamed_cbz`/`renamed_cbr`/`renamed_cbt`/`renamed_epub`, renommage par `_rename_misnamed`, résumé et journal à 4 compteurs conditionnels (ligne écrite seulement si > 0, « Renommés (CB7→CBZ) ») comme pour CBR (voir `batch-cbr-convert` pour le détail de cette UI, identique).
+Même mécanique que `batch-cbr-convert` (`detect_archive_type`), mais les 5 formats de redirection possibles sont **CBZ, CBR, CBT, EPUB et MOBI** (pas CB7 lui-même, puisqu'un fichier déjà détecté 7z reste dans le flux normal ; un livre MOBI prend `.azw3` ou `.mobi` selon son contenu) — `renamed_cbz`/`renamed_cbr`/`renamed_cbt`/`renamed_epub`/`renamed_mobi`, renommage par `_rename_misnamed`, résumé et journal à 5 compteurs conditionnels (ligne écrite seulement si > 0, « Renommés (CB7→CBZ) ») comme pour CBR (voir `batch-cbr-convert` pour le détail de cette UI, identique).
 
 ## Écriture du CBZ et suppression
 
@@ -56,7 +56,7 @@ Strictement identiques à `batch-cbr-convert` : normalisation `CMYK`/`YCbCr`/`I`
 ## Références croisées
 
 - `batch-processing` — architecture commune (pattern confirm/progress/summary/thread, contrat de callbacks, registre anti-GC, points d'entrée menu/drop) ; à lire avant ce skill-ci.
-- `batch-cbr-convert` — structure de résumé/log quasi identique (4 compteurs de renommage), à consulter pour le détail complet transposable ici.
+- `batch-cbr-convert` — structure de résumé/log quasi identique (5 compteurs de renommage), à consulter pour le détail complet transposable ici.
 - `batch-cbt-convert` — le troisième format de redirection possible pour un fichier `.cb7` mal nommé.
 - `archive-image-loading` — lecteur commun (`open_archive`) et `_list_7z_members`/`_read_7z_file`/`_get_7z_exe` réutilisés tels quels pour le chargement normal (non-batch) d'une archive CB7.
 - `check-embedded-versions` — version du binaire `7zip/7z.exe` embarqué, à vérifier avant une release.

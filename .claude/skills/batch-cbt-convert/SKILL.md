@@ -22,7 +22,7 @@ La vignette ne montre que des images (`IMAGE_EXTS`, choix de `first_page`) ; la 
 
 ## Détection du vrai format et redirection
 
-Même mécanique que les autres flux (`detect_archive_type`) — 4 formats de redirection possibles pour un `.cbt` mal nommé : **CBZ, CBR, CB7 et EPUB** (`renamed_cbz`/`renamed_cbr`/`renamed_cb7`/`renamed_epub`), renommage par `_rename_misnamed`, résumé et journal à 4 compteurs conditionnels (ligne écrite seulement si > 0, « Renommés (CBT→CBZ) ») identiques en structure à `batch-cbr-convert`/`batch-cb7-convert`.
+Même mécanique que les autres flux (`detect_archive_type`) — 5 formats de redirection possibles pour un `.cbt` mal nommé : **CBZ, CBR, CB7, EPUB et MOBI** (`renamed_cbz`/`renamed_cbr`/`renamed_cb7`/`renamed_epub`/`renamed_mobi` ; un livre MOBI prend `.azw3` ou `.mobi` selon son contenu), renommage par `_rename_misnamed`, résumé et journal à 5 compteurs conditionnels (ligne écrite seulement si > 0, « Renommés (CBT→CBZ) ») identiques en structure à `batch-cbr-convert`/`batch-cb7-convert`.
 
 ## Écriture du CBZ, suppression, log, résumé
 
@@ -41,7 +41,7 @@ Strictement identiques aux deux autres flux "archive classique" (voir `batch-cbr
 ## Références croisées
 
 - `batch-processing` — architecture commune (pattern confirm/progress/summary/thread, contrat de callbacks, registre anti-GC, points d'entrée menu/drop) ; à lire avant ce skill-ci ; recommande ce flux CBT comme modèle de copie pour un nouveau format.
-- `batch-cbr-convert` — détail complet du pattern d'écriture CBZ/log/résumé à 3 compteurs, transposable directement ici.
+- `batch-cbr-convert` — détail complet du pattern d'écriture CBZ/log/résumé à 5 compteurs, transposable directement ici.
 - `batch-cb7-convert` — le troisième format de redirection possible pour un fichier `.cbt` mal nommé.
 - `zip-compression` — réglage appliqué à l'écriture du CBZ de sortie.
 - `temp-files` — emplacement du log d'erreurs/renommages.

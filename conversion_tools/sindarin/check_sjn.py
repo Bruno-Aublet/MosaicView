@@ -47,6 +47,8 @@ ALLOWED |= {
     "Lietuvių", "Melayu", "Malti", "Nederlands", "Norsk", "Polski", "Português", "Română",
     "Slovenčina", "Slovenščina", "Svenska", "Tamil", "Čeština", "Thai", "Türkçe", "Ukrainska",
     "Tiếng", "Việt", "latin", "comicvine", "gamespot", "com", "xlsx",
+    # Livres MOBI/AZW3 : formats, extensions et fichier annexe (.azw.res)
+    "AZW", "PRC", "mobi", "azw3", "prc", "azw", "res",
 }
 
 FORBIDDEN = {

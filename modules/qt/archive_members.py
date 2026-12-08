@@ -409,10 +409,11 @@ def first_page(archive_path):
 # Lecteur d'archive commun : liste et lecture des membres, mêmes règles partout
 # ═══════════════════════════════════════════════════════════════════════════════
 
-ARCHIVE_KINDS = ("CBZ", "EPUB", "CBR", "CB7", "CBT")
+ARCHIVE_KINDS = ("CBZ", "EPUB", "CBR", "CB7", "CBT", "MOBI")
 
 _KIND_OF_EXTENSION = {".cbz": "CBZ", ".zip": "CBZ", ".epub": "EPUB", ".cbr": "CBR",
-                      ".cb7": "CB7", ".cbt": "CBT"}
+                      ".cb7": "CB7", ".cbt": "CBT", ".mobi": "MOBI", ".azw": "MOBI",
+                      ".azw3": "MOBI", ".prc": "MOBI"}
 
 
 def _handle_comment(handle, kind):
@@ -456,7 +457,7 @@ def archive_comment(path):
 
 def kind_from_extension(path):
     """Format annoncé par l'extension de `path` (« CBZ », « EPUB », « CBR »,
-    « CB7 », « CBT »), None sinon. Le format réel se lit dans le contenu
+    « CB7 », « CBT », « MOBI »), None sinon. Le format réel se lit dans le contenu
     (archive_type_detector.detect_archive_type)."""
     return _KIND_OF_EXTENSION.get(os.path.splitext(path)[1].lower())
 
@@ -569,6 +570,14 @@ class ArchiveReader:
             files, dirs = _list_7z_members(path)
             members.extend(ArchiveMember(n, False, None, n) for n in files)
             members.extend(ArchiveMember(n, True, None, None) for n in dirs)
+        elif kind == "MOBI":
+            # Livre MOBI ou AZW3 : ses images seules, nommées par leur rang
+            # dans l'ordre de lecture (« 0001.jpg »), que l'ordre des noms
+            # reproduit ; refusé s'il est protégé par DRM (mobi_book)
+            from modules.qt.mobi_book import MobiBook
+            self._handle = MobiBook(path)
+            for page in self._handle.pages:
+                members.append(ArchiveMember(page.name, False, page.size, page))
         else:
             from modules.qt.archive_names import open_tar, tar_entry_name
             # En-têtes contrôlés avant leur lecture (open_tar)
@@ -648,6 +657,8 @@ class ArchiveReader:
             return _rar_read(self._handle, member.ref)
         if self.kind == "CB7":
             return _read_7z_file(self.path, member.ref)
+        if self.kind == "MOBI":
+            return self._handle.read(member.ref)
         return _tar_info_read(self._handle, member.ref)
 
 
@@ -881,7 +892,7 @@ class _RarExtraction:
 
 def open_archive(path, kind):
     """ArchiveReader de l'archive `path`, au format `kind` (« CBZ », « EPUB »,
-    « CBR », « CB7 », « CBT ») : format réel (detect_archive_type) ou annoncé
+    « CBR », « CB7 », « CBT », « MOBI ») : format réel (detect_archive_type) ou annoncé
     par l'extension (kind_from_extension), selon l'appelant. À utiliser dans
     un bloc with (archive refermée à la sortie)."""
     return ArchiveReader(path, kind)

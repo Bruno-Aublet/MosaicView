@@ -9,7 +9,7 @@ Architecture :
   - modules/          : modules logique métier (state, entries, localization…)
 """
 
-__version__ = "1.11.1"
+__version__ = "1.11.2"
 
 import sys
 import os
@@ -1481,6 +1481,7 @@ def main():
 
     # ── Ouverture via association de fichier Windows ───────────────────────
     _COMIC_EXTS = {'.cbz', '.cbr', '.cb7', '.cbt', '.epub', '.pdf',
+                   '.mobi', '.azw', '.azw3', '.prc',
                    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp',
                    '.tiff', '.tif', '.ico', '.avif', '.jfif', '.pjpeg', '.pjp'}
 

@@ -1010,7 +1010,8 @@ class _CbrSummaryDialog(AppWindowMixin, QDialog):
         self._renamed_cb7_lbl = None
         self._renamed_cbt_lbl = None
         self._renamed_epub_lbl = None
-        for key in ("renamed_cbz", "renamed_cb7", "renamed_cbt", "renamed_epub"):
+        self._renamed_mobi_lbl = None
+        for key in ("renamed_cbz", "renamed_cb7", "renamed_cbt", "renamed_epub", "renamed_mobi"):
             if data.get(key, 0) > 0:
                 lbl = QLabel()
                 lbl.setTextFormat(Qt.PlainText)
@@ -1069,7 +1070,8 @@ class _CbrSummaryDialog(AppWindowMixin, QDialog):
         )
         data = self._data
         has_renamed = any(data.get(k, 0) > 0
-                          for k in ("renamed_cbz", "renamed_cb7", "renamed_cbt", "renamed_epub"))
+                          for k in ("renamed_cbz", "renamed_cb7", "renamed_cbt", "renamed_epub",
+                                    "renamed_mobi"))
         if data.get("has_errors") or has_renamed:
             self._msg_lbl.setText(_("dialogs.batch_cbr.complete_message_errors").format(
                 count=data["converted_count"], total=data["total"]))
@@ -1083,6 +1085,7 @@ class _CbrSummaryDialog(AppWindowMixin, QDialog):
             ("renamed_cb7", "dialogs.batch_cbr.renamed_cb7_count"),
             ("renamed_cbt", "dialogs.batch_cbr.renamed_cbt_count"),
             ("renamed_epub", "dialogs.batch_cbr.renamed_epub_count"),
+            ("renamed_mobi", "dialogs.batch_cbr.renamed_mobi_count"),
         ):
             lbl = getattr(self, f"_{key}_lbl")
             if lbl is not None:
@@ -1409,6 +1412,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
     renamed_cb7      = [0]
     renamed_cbt      = [0]
     renamed_epub     = [0]
+    renamed_mobi     = [0]
     handled          = [0]    # fichiers réellement faits (_handled_counter)
 
     signals.update_filename.connect(prog.set_filename)
@@ -1434,12 +1438,13 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
             # Détection du format réel par magic bytes
             real_type = detect_archive_type(cbr_path)
 
-            # Fichier mal nommé : ZIP, 7z, TAR ou EPUB → simple renommage
-            if real_type in ("CBZ", "CB7", "CBT", "EPUB"):
+            # Fichier mal nommé : ZIP, 7z, TAR, EPUB ou livre MOBI → simple
+            # renommage (un livre MOBI : .azw3 ou .mobi selon son contenu)
+            if real_type in ("CBZ", "CB7", "CBT", "EPUB", "MOBI"):
                 label_map   = {"CBZ": "CBR → CBZ", "CB7": "CBR → CB7", "CBT": "CBR → CBT",
-                               "EPUB": "CBR → EPUB"}
+                               "EPUB": "CBR → EPUB", "MOBI": "CBR → MOBI/AZW3"}
                 counter_map = {"CBZ": renamed_cbz, "CB7": renamed_cb7, "CBT": renamed_cbt,
-                               "EPUB": renamed_epub}
+                               "EPUB": renamed_epub, "MOBI": renamed_mobi}
                 new_path = _rename_misnamed(cbr_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -1552,7 +1557,8 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
                     # Ancienne extension → nouvelle (celle du format réel),
                     # seulement pour les renommages qui ont eu lieu
                     for kind, count in (("CBR→CBZ", renamed_cbz[0]), ("CBR→CB7", renamed_cb7[0]),
-                                        ("CBR→CBT", renamed_cbt[0]), ("CBR→EPUB", renamed_epub[0])):
+                                        ("CBR→CBT", renamed_cbt[0]), ("CBR→EPUB", renamed_epub[0]),
+                                        ("CBR→MOBI/AZW3", renamed_mobi[0])):
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
@@ -1581,6 +1587,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
             "renamed_cb7":     renamed_cb7[0],
             "renamed_cbt":     renamed_cbt[0],
             "renamed_epub":    renamed_epub[0],
+            "renamed_mobi":    renamed_mobi[0],
             "errors_count":    len(conversion_errors),
             "has_errors":      bool(conversion_errors),
             "disk_full":       disk_full[0] if disk_full else None,
@@ -1634,7 +1641,8 @@ class _Cb7SummaryDialog(AppWindowMixin, QDialog):
         self._renamed_cbr_lbl = None
         self._renamed_cbt_lbl = None
         self._renamed_epub_lbl = None
-        for key in ("renamed_cbz", "renamed_cbr", "renamed_cbt", "renamed_epub"):
+        self._renamed_mobi_lbl = None
+        for key in ("renamed_cbz", "renamed_cbr", "renamed_cbt", "renamed_epub", "renamed_mobi"):
             if data.get(key, 0) > 0:
                 lbl = QLabel()
                 lbl.setTextFormat(Qt.PlainText)
@@ -1685,7 +1693,8 @@ class _Cb7SummaryDialog(AppWindowMixin, QDialog):
         )
         data = self._data
         has_renamed = any(data.get(k, 0) > 0
-                          for k in ("renamed_cbz", "renamed_cbr", "renamed_cbt", "renamed_epub"))
+                          for k in ("renamed_cbz", "renamed_cbr", "renamed_cbt", "renamed_epub",
+                                    "renamed_mobi"))
         if data.get("has_errors") or has_renamed:
             self._msg_lbl.setText(_("dialogs.batch_cb7.complete_message_errors").format(
                 count=data["converted_count"], total=data["total"]))
@@ -1699,6 +1708,7 @@ class _Cb7SummaryDialog(AppWindowMixin, QDialog):
             ("renamed_cbr", "dialogs.batch_cb7.renamed_cbr_count"),
             ("renamed_cbt", "dialogs.batch_cb7.renamed_cbt_count"),
             ("renamed_epub", "dialogs.batch_cb7.renamed_epub_count"),
+            ("renamed_mobi", "dialogs.batch_cb7.renamed_mobi_count"),
         ):
             lbl = getattr(self, f"_{key}_lbl")
             if lbl is not None:
@@ -1806,6 +1816,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
     renamed_cbr       = [0]
     renamed_cbt       = [0]
     renamed_epub      = [0]
+    renamed_mobi      = [0]
     handled           = [0]    # fichiers réellement faits (voir le lot CBR)
 
     signals.update_filename.connect(prog.set_filename)
@@ -1831,12 +1842,13 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
             # Détection du format réel par magic bytes
             real_type = detect_archive_type(cb7_path)
 
-            # Fichier mal nommé : ZIP, RAR, TAR ou EPUB → simple renommage
-            if real_type in ("CBZ", "CBR", "CBT", "EPUB"):
+            # Fichier mal nommé : ZIP, RAR, TAR, EPUB ou livre MOBI → simple
+            # renommage (un livre MOBI : .azw3 ou .mobi selon son contenu)
+            if real_type in ("CBZ", "CBR", "CBT", "EPUB", "MOBI"):
                 label_map   = {"CBZ": "CB7 → CBZ", "CBR": "CB7 → CBR", "CBT": "CB7 → CBT",
-                               "EPUB": "CB7 → EPUB"}
+                               "EPUB": "CB7 → EPUB", "MOBI": "CB7 → MOBI/AZW3"}
                 counter_map = {"CBZ": renamed_cbz, "CBR": renamed_cbr, "CBT": renamed_cbt,
-                               "EPUB": renamed_epub}
+                               "EPUB": renamed_epub, "MOBI": renamed_mobi}
                 new_path = _rename_misnamed(cb7_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -1943,7 +1955,8 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
                     # Ancienne extension → nouvelle (celle du format réel),
                     # seulement pour les renommages qui ont eu lieu
                     for kind, count in (("CB7→CBZ", renamed_cbz[0]), ("CB7→CBR", renamed_cbr[0]),
-                                        ("CB7→CBT", renamed_cbt[0]), ("CB7→EPUB", renamed_epub[0])):
+                                        ("CB7→CBT", renamed_cbt[0]), ("CB7→EPUB", renamed_epub[0]),
+                                        ("CB7→MOBI/AZW3", renamed_mobi[0])):
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
@@ -1972,6 +1985,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
             "renamed_cbr":     renamed_cbr[0],
             "renamed_cbt":     renamed_cbt[0],
             "renamed_epub":    renamed_epub[0],
+            "renamed_mobi":    renamed_mobi[0],
             "errors_count":    len(conversion_errors),
             "has_errors":      bool(conversion_errors),
             "disk_full":       disk_full[0] if disk_full else None,
@@ -2025,7 +2039,8 @@ class _CbtSummaryDialog(AppWindowMixin, QDialog):
         self._renamed_cbr_lbl = None
         self._renamed_cb7_lbl = None
         self._renamed_epub_lbl = None
-        for key in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_epub"):
+        self._renamed_mobi_lbl = None
+        for key in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_epub", "renamed_mobi"):
             if data.get(key, 0) > 0:
                 lbl = QLabel()
                 lbl.setTextFormat(Qt.PlainText)
@@ -2076,7 +2091,8 @@ class _CbtSummaryDialog(AppWindowMixin, QDialog):
         )
         data = self._data
         has_renamed = any(data.get(k, 0) > 0
-                          for k in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_epub"))
+                          for k in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_epub",
+                                    "renamed_mobi"))
         if data.get("has_errors") or has_renamed:
             self._msg_lbl.setText(_("dialogs.batch_cbt.complete_message_errors").format(
                 count=data["converted_count"], total=data["total"]))
@@ -2090,6 +2106,7 @@ class _CbtSummaryDialog(AppWindowMixin, QDialog):
             ("renamed_cbr", "dialogs.batch_cbt.renamed_cbr_count"),
             ("renamed_cb7", "dialogs.batch_cbt.renamed_cb7_count"),
             ("renamed_epub", "dialogs.batch_cbt.renamed_epub_count"),
+            ("renamed_mobi", "dialogs.batch_cbt.renamed_mobi_count"),
         ):
             lbl = getattr(self, f"_{key}_lbl")
             if lbl is not None:
@@ -2197,6 +2214,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
     renamed_cbr       = [0]
     renamed_cb7       = [0]
     renamed_epub      = [0]
+    renamed_mobi      = [0]
     handled           = [0]    # fichiers réellement faits (voir le lot CBR)
 
     signals.update_filename.connect(prog.set_filename)
@@ -2222,12 +2240,13 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
             # Détection du format réel par magic bytes
             real_type = detect_archive_type(cbt_path)
 
-            # Fichier mal nommé : ZIP, RAR, 7z ou EPUB → simple renommage
-            if real_type in ("CBZ", "CBR", "CB7", "EPUB"):
+            # Fichier mal nommé : ZIP, RAR, 7z, EPUB ou livre MOBI → simple
+            # renommage (un livre MOBI : .azw3 ou .mobi selon son contenu)
+            if real_type in ("CBZ", "CBR", "CB7", "EPUB", "MOBI"):
                 label_map   = {"CBZ": "CBT → CBZ", "CBR": "CBT → CBR", "CB7": "CBT → CB7",
-                               "EPUB": "CBT → EPUB"}
+                               "EPUB": "CBT → EPUB", "MOBI": "CBT → MOBI/AZW3"}
                 counter_map = {"CBZ": renamed_cbz, "CBR": renamed_cbr, "CB7": renamed_cb7,
-                               "EPUB": renamed_epub}
+                               "EPUB": renamed_epub, "MOBI": renamed_mobi}
                 new_path = _rename_misnamed(cbt_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -2339,7 +2358,8 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
                     # Ancienne extension → nouvelle (celle du format réel),
                     # seulement pour les renommages qui ont eu lieu
                     for kind, count in (("CBT→CBZ", renamed_cbz[0]), ("CBT→CBR", renamed_cbr[0]),
-                                        ("CBT→CB7", renamed_cb7[0]), ("CBT→EPUB", renamed_epub[0])):
+                                        ("CBT→CB7", renamed_cb7[0]), ("CBT→EPUB", renamed_epub[0]),
+                                        ("CBT→MOBI/AZW3", renamed_mobi[0])):
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
@@ -2368,6 +2388,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
             "renamed_cbr":     renamed_cbr[0],
             "renamed_cb7":     renamed_cb7[0],
             "renamed_epub":    renamed_epub[0],
+            "renamed_mobi":    renamed_mobi[0],
             "errors_count":    len(conversion_errors),
             "has_errors":      bool(conversion_errors),
             "disk_full":       disk_full[0] if disk_full else None,
@@ -3121,7 +3142,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
             return _("dialogs.batch_all.section_recompress", count=data["total"])
         renamed = any(data.get(k, 0) > 0
                       for k in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_cbt",
-                                "renamed_epub"))
+                                "renamed_epub", "renamed_mobi"))
         suffix = "_errors" if data.get("has_errors") or renamed else ""
         if kind == "img":
             return _(f"dialogs.batch_all.section_images{suffix}",
@@ -3162,7 +3183,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
                     for ext in sorted(by_ext)]
         return [_(f"dialogs.batch_{kind}.{key}_count").format(count=data[key])
                 for key in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_cbt",
-                            "renamed_epub")
+                            "renamed_epub", "renamed_mobi")
                 if data.get(key, 0) > 0]
 
     def _retranslate(self):
@@ -4789,7 +4810,7 @@ _CONVERT_ALL_LABELS = {"cbr": "CBR→CBZ", "cb7": "CB7→CBZ", "cbt": "CBT→CBZ
 # Renommages faits par un lot de conversion (fichier mal nommé) : clé du
 # compteur de son résumé → extension donnée
 _LOT_RENAMES = (("renamed_cbz", "CBZ"), ("renamed_cbr", "CBR"), ("renamed_cb7", "CB7"),
-                ("renamed_cbt", "CBT"), ("renamed_epub", "EPUB"))
+                ("renamed_cbt", "CBT"), ("renamed_epub", "EPUB"), ("renamed_mobi", "MOBI/AZW3"))
 
 
 def convert_all_files(directories, natural_sort_key):

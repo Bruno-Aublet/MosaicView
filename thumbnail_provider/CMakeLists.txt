@@ -19,6 +19,7 @@ add_library(mv_thumbnails_core OBJECT
     src/archive_cover.cpp
     src/cbz_reader.cpp
     src/epub_order.cpp
+    src/mobi_reader.cpp
     src/tar_reader.cpp
     src/sevenzip.cpp
     src/zip_names.cpp

@@ -570,6 +570,30 @@ def test_epub_misnamed_is_renamed_to_epub(batch, ext, loop):
     assert f"('kind', '{ext[1:].upper()}→EPUB')" in batch.log(summary)
 
 
+@pytest.mark.parametrize("ext, loop", [(".cbr", "_run_cbr_conversion"),
+                                       (".cb7", "_run_cb7_conversion"),
+                                       (".cbt", "_run_cbt_conversion")])
+@pytest.mark.parametrize("version, wanted", [(6, "Aaaa.mobi"), (8, "Aaaa.azw3")])
+def test_mobi_misnamed_is_renamed_to_mobi_or_azw3(batch, ext, loop, version, wanted):
+    """Livre MOBI nommé .cbr, .cb7 ou .cbt : renommé, contenu intact, en
+    .azw3 pour un livre KF8 seul, en .mobi sinon ; jamais lu comme une
+    archive de l'extension (erreur au lieu d'un renommage)."""
+    import mobi_builder as mb
+    src = batch.folder / f"Aaaa{ext}"
+    text = b'<img recindex="00001"/>'
+    recs = mb.text_records(text)
+    mb.write_pdb(src, [mb.record0(text_len=len(text), text_count=len(recs), version=version,
+                                  first_image=1 + len(recs))] + recs + [RED])
+    before = src.read_bytes()
+    summary = run_archive_loop(batch, loop, [str(src)])
+    assert content(batch.folder) == [wanted]
+    assert (batch.folder / wanted).read_bytes() == before
+    assert batch.trashed == []
+    assert summary["renamed_mobi"] == 1 and summary["converted_count"] == 0
+    assert summary["errors_count"] == 0
+    assert f"('kind', '{ext[1:].upper()}→MOBI/AZW3')" in batch.log(summary)
+
+
 def test_misnamed_file_never_overwrites_a_file_under_the_corrected_name(batch):
     """Règle commune de renommage (misnamed_archives.rename_to_real_format) :
     « Aaaa.cbz » existe déjà à côté du ZIP nommé « Aaaa.cbt », qui devient

@@ -13,8 +13,10 @@ Sans Qt : appelée depuis la fenêtre de la question et testable seule.
 import os
 from typing import NamedTuple
 
-# Extension donnée à une archive renommée selon son format réel
-EXTENSION_OF_KIND = {"CBZ": ".cbz", "EPUB": ".epub", "CBR": ".cbr", "CB7": ".cb7", "CBT": ".cbt"}
+# Extension donnée à une archive renommée selon son format réel ; un livre
+# MOBI KF8 seul prend « .azw3 » (real_extension)
+EXTENSION_OF_KIND = {"CBZ": ".cbz", "EPUB": ".epub", "CBR": ".cbr", "CB7": ".cb7", "CBT": ".cbt",
+                     "MOBI": ".mobi"}
 
 # Essais de noms libres au plus (« X.cbz », « X (1).cbz »…) : borne une
 # boucle que des noms tous refusés ne termineraient jamais
@@ -27,16 +29,17 @@ _MAX_NAME_TRIES = 10_000
 # (compressé ou non) annoncent le même format : detect_archive_type ne les
 # distingue pas.
 COMIC_EXTENSIONS = {".cbz": "CBZ", ".cbr": "CBR", ".cb7": "CB7", ".cbt": "CBT",
-                    ".epub": "EPUB", ".pdf": "PDF"}
+                    ".epub": "EPUB", ".pdf": "PDF", ".mobi": "MOBI", ".azw": "MOBI",
+                    ".azw3": "MOBI", ".prc": "MOBI"}
 ARCHIVE_EXTENSIONS = {".zip": "CBZ", ".rar": "CBR", ".7z": "CB7", ".tar": "CBT",
                       ".tgz": "CBT", ".tar.gz": "CBT", ".tbz": "CBT", ".tbz2": "CBT",
                       ".tar.bz2": "CBT", ".txz": "CBT", ".tar.xz": "CBT"}
-# Extension donnée selon le format réel, pour chaque famille. EPUB et PDF
-# n'ont qu'une extension.
+# Extension donnée selon le format réel, pour chaque famille. EPUB, PDF et
+# MOBI ont la même dans les deux (MOBI : real_extension choisit .mobi ou .azw3).
 _COMIC_EXTENSION_OF_KIND = {"CBZ": ".cbz", "CBR": ".cbr", "CB7": ".cb7", "CBT": ".cbt",
-                            "EPUB": ".epub", "PDF": ".pdf"}
+                            "EPUB": ".epub", "PDF": ".pdf", "MOBI": ".mobi"}
 _ARCHIVE_EXTENSION_OF_KIND = {"CBZ": ".zip", "CBR": ".rar", "CB7": ".7z", "CBT": ".tar",
-                              "EPUB": ".epub", "PDF": ".pdf"}
+                              "EPUB": ".epub", "PDF": ".pdf", "MOBI": ".mobi"}
 # Extensions vérifiées, les plus longues d'abord : « x.tar.gz » est un
 # « .tar.gz », pas un « .gz »
 _CHECKED_EXTENSIONS = sorted({**COMIC_EXTENSIONS, **ARCHIVE_EXTENSIONS}, key=len, reverse=True)
@@ -73,6 +76,18 @@ class RenameRefusedError(Exception):
         self.name = name
 
 
+def real_extension(path, real_kind, extension_of_kind=EXTENSION_OF_KIND):
+    """Extension à donner à `path` selon son format réel : celle de
+    `extension_of_kind`, sauf pour un livre MOBI, qui prend « .azw3 » s'il
+    est en KF8 seul, « .mobi » sinon (mobi_book.mobi_extension). Les
+    extensions .mobi, .azw, .azw3 et .prc annoncent le même format : un livre
+    n'est jamais renommé de l'une à l'autre."""
+    if real_kind == "MOBI":
+        from modules.qt.mobi_book import mobi_extension
+        return mobi_extension(path)
+    return extension_of_kind[real_kind]
+
+
 def misnamed_real_kind(path):
     """Format réel de `path` (« CBZ », « CBR »…) si son extension annonce
     une archive d'un autre format, None sinon : extension qui n'est pas celle
@@ -103,7 +118,7 @@ def checked_extension(path):
 def real_file_kind(path):
     """Format réel de `path`, lu dans son contenu : celui d'une archive
     (archive_type_detector.detect_archive_type : « CBZ », « EPUB », « CBR »,
-    « CB7 », « CBT »), sinon « PDF » si son en-tête est dans le premier Ko,
+    « CB7 », « CBT », « MOBI »), sinon « PDF » si son en-tête est dans le premier Ko,
     sinon None (format non reconnu, fichier illisible ou absent). Les
     archives sont reconnues d'abord : un TAR ou un ZIP qui contient un PDF
     non compressé porte « %PDF- » dans son premier Ko.
@@ -151,7 +166,7 @@ def check_extension(path):
         declared, targets = ARCHIVE_EXTENSIONS[ext], _ARCHIVE_EXTENSION_OF_KIND
     if real is None or real == declared:
         return ExtensionCheck(path, ext, real, None)
-    return ExtensionCheck(path, ext, real, targets[real])
+    return ExtensionCheck(path, ext, real, real_extension(path, real, targets))
 
 
 def rename_label(old_extension, new_extension):
@@ -176,7 +191,7 @@ def rename_to_real_format(path, real_kind, claims=None, open_files=(), files_in_
 
     Lève RenameRefusedError (raison traduisible) dans ces cas, OSError si
     Windows refuse le renommage."""
-    return rename_with_extension(path, os.path.splitext(path)[1], EXTENSION_OF_KIND[real_kind],
+    return rename_with_extension(path, os.path.splitext(path)[1], real_extension(path, real_kind),
                                  claims=claims, open_files=open_files,
                                  files_in_use=files_in_use)
 

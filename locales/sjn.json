@@ -692,6 +692,9 @@
       "cbt_invalid": {
         "message": "I barlas « {file} » ú-levn TAR maer, egor feithannen."
       },
+      "mobi_invalid": {
+        "message": "I barlas « {file} » ú-barf MOBI egor AZW3 maer, egor feithannen."
+      },
       "disk_full": {
         "message": "Sad ú-far vi colch i ven.\nBaurannen : {needed}\nLost : {free}"
       },
@@ -993,6 +996,8 @@
       "larger_than_announced": "i daeras pednen o levn ú-far",
       "too_many_files": "perlais rem mi levn",
       "name_too_long": "eneth parlas and",
+      "drm": "parf barn na DRM, ú-hennannen",
+      "image_in_res_file": "em mi barlas .azw.res i barf, ú-hennannen",
       "other": "ú-hennui ({detail})"
     },
     "trash": {
@@ -1181,7 +1186,8 @@
       "renamed_cbz_count": "{count} parlas adestannen na CBZ",
       "renamed_cb7_count": "{count} parlas adestannen na CB7",
       "renamed_cbt_count": "{count} parlas adestannen na CBT",
-      "renamed_epub_count": "{count} parlas adestannen na EPUB"
+      "renamed_epub_count": "{count} parlas adestannen na EPUB",
+      "renamed_mobi_count": "{count} parlas adestannen na MOBI egor AZW3"
     },
     "close_warning": {
       "title": "Gored !",
@@ -1516,7 +1522,8 @@
       "renamed_cbz_count": "{count} parlas adestannen na CBZ",
       "renamed_cbr_count": "{count} parlas adestannen na CBR",
       "renamed_cbt_count": "{count} parlas adestannen na CBT",
-      "renamed_epub_count": "{count} parlas adestannen na EPUB"
+      "renamed_epub_count": "{count} parlas adestannen na EPUB",
+      "renamed_mobi_count": "{count} parlas adestannen na MOBI egor AZW3"
     },
     "batch_cbt": {
       "select_directory_title": "Cilo i golch gar perlais CBT",
@@ -1536,7 +1543,8 @@
       "renamed_cbz_count": "{count} parlas adestannen na CBZ",
       "renamed_cbr_count": "{count} parlas adestannen na CBR",
       "renamed_cb7_count": "{count} parlas adestannen na CB7",
-      "renamed_epub_count": "{count} parlas adestannen na EPUB"
+      "renamed_epub_count": "{count} parlas adestannen na EPUB",
+      "renamed_mobi_count": "{count} parlas adestannen na MOBI egor AZW3"
     },
     "batch_metadata": {
       "no_files_title": "Ú-parlas maer",
@@ -1605,7 +1613,7 @@
     "batch_extensions": {
       "select_directory_title": "Cilo i golch : cethed i thail",
       "no_files_title": "Ú-parlas hirnen",
-      "no_files_message": "Ú-parlas CBZ, CBR, CB7, CBT, EPUB, PDF, ZIP, RAR, 7Z egor TAR hirnen vi colch :\n{directory}",
+      "no_files_message": "Ú-parlas CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW, AZW3, PRC, ZIP, RAR, 7Z egor TAR hirnen vi colch :\n{directory}",
       "checking_title": "Cethed i thail...",
       "checking_progress": "Cethed parlas {current} o {total}",
       "question_message": "{count} parlas gar tâl ú-maer.\n\nAdesto hain ?",
@@ -1862,7 +1870,7 @@
     "title": "MosaicView - Grest",
     "intro": "Na MosaicView ce maethach ar gwistach perf noth pen tolthad o i livn. I maethas maer ero vi pan 64 bits.",
     "open_files": "Edro perlais",
-    "open_files_content": "• Apho vi « Edro parlas » egor logo a dodo parlas vi henneth\n• Cant maer : CBZ, CBR, CB7, CBT, PDF, im (JPG, PNG, WEBP, AVIF, BMP, TIFF, GIF, ICO). Ce edrach eithro perlais EPUB, eb ero i im tolthar (i pith lithannen). Sarth : i dâl tanannen na caran (WEBP, TIFF, GIF, ICO…) tanar cant ú-maer an maethas hennad iaur CBZ/CBR. Eb MosaicView maetha hin na rhaed senu.\n• PDF na peth hûl (baurannen an edrad) : ú-tolthui i barlas, dŷl tanannen.\n• PDF barn o gwist (peth hûl i aran) : i phelt tolthannen. MosaicView anna haudhad adu lediannen i barlas vi colch ain.\n• Etholthad i im caetheb o PDF : vi henneth cilad meiras, cilo Etholtho i im caetheb o i PDF ; pain im i PDF gwistar na pelt, ú-gwistannen, ero i im, ú-i naid i phelt. Ir cilach hen, ce cilach eithro Ianno i im ristannen mîn pelt edaid : ianna i im ristannen mîn i phelt, ero ir i rest glân ; ir ú-glân, i saith dartha said, a ce iannach hin na Ianno i phelt. Ce cilach i dad ir tolthach PDF vi barf edrannen.\n• Hirad pelt gwanon : ir edrad levn, i phelt ain (dŷl cethed egor iannad) tanannen na gaud na till culuin vi emig. I garf « Maetho i ngwenyn » (narth Gwist, Apho na forvo vi sarnem egor vi emig) edra henneth gar i ngwenyn, na taith an palt an haedad i adu laew.\n• Tolthad o i nath : logo em (egor lîf na palt) o maethas-nath na sarnem, egor maetho « Toltho o i nath » (narth Parlas, egor Apho na forvo vi sarnem) an annad men. I im goiannannen vi methed, vi pan i dodad.",
+    "open_files_content": "• Apho vi « Edro parlas » egor logo a dodo parlas vi henneth\n• Cant maer : CBZ, CBR, CB7, CBT, PDF, im (JPG, PNG, WEBP, AVIF, BMP, TIFF, GIF, ICO). Ce edrach eithro perf EPUB, MOBI ar AZW3 (.mobi, .azw, .azw3, .prc) : eb ero i im tolthar, vi ban i barf. Parf barn na DRM ú-edrannen. Sarth : i dâl tanannen na caran (WEBP, TIFF, GIF, ICO…) tanar cant ú-maer an maethas hennad iaur CBZ/CBR. Eb MosaicView maetha hin na rhaed senu.\n• PDF na peth hûl (baurannen an edrad) : ú-tolthui i barlas, dŷl tanannen.\n• PDF barn o gwist (peth hûl i aran) : i phelt tolthannen. MosaicView anna haudhad adu lediannen i barlas vi colch ain.\n• Etholthad i im caetheb o PDF : vi henneth cilad meiras, cilo Etholtho i im caetheb o i PDF ; pain im i PDF gwistar na pelt, ú-gwistannen, ero i im, ú-i naid i phelt. Ir cilach hen, ce cilach eithro Ianno i im ristannen mîn pelt edaid : ianna i im ristannen mîn i phelt, ero ir i rest glân ; ir ú-glân, i saith dartha said, a ce iannach hin na Ianno i phelt. Ce cilach i dad ir tolthach PDF vi barf edrannen.\n• Hirad pelt gwanon : ir edrad levn, i phelt ain (dŷl cethed egor iannad) tanannen na gaud na till culuin vi emig. I garf « Maetho i ngwenyn » (narth Gwist, Apho na forvo vi sarnem egor vi emig) edra henneth gar i ngwenyn, na taith an palt an haedad i adu laew.\n• Tolthad o i nath : logo em (egor lîf na palt) o maethas-nath na sarnem, egor maetho « Toltho o i nath » (narth Parlas, egor Apho na forvo vi sarnem) an annad men. I im goiannannen vi methed, vi pan i dodad.",
     "mosaic": "I harnem",
     "mosaic_content": "I harnem tana pain i phelt i barf lín sui emig. Ce :\n• Adpanno i phelt na logad a dodad (adnediad na gaud, na rhaed adnediad edrannen)\n• Cilo pelt laew (Ctrl+Apho egor Shift+Apho)\n• Gwisto daeras emig na lad egor Ctrl+rind\n• Tíro emig an tanad golu : eneth, daeras parlas, daeras, noth till, DPI, nûras crui ar, an em cuin, noth i im\n• Adesto i pherlais na gam na aphad vi eneth\n• Logo a dodo perlais parf (CBZ/CBR/CB7/CBT/PDF) o Explorer Windows vi parf egel edrannen an iannad\n• Menno pain emig tanannen vi colch cilen (carf dolen, ero na Ctrl+Alt+T)\n• Tano sarnem bîn : sath na forvo i harnem, tana pain i phelt pîn, na cant-canad i sad tanannen hí. Apho egor logo an menad vi barf. Edrannen o narth Pan egor Apho na forvo vi sarnem.",
     "mosaic_frames_content": "Rain caran ar rain culuin :\n• Rain caran : i balt feithannen, ú-tanannen. Apho na forvo vi emig : Adpanno egor Haedo. Ce i barf ú-haudhannen ; MosaicView tana ir haudhad.\n• Rain culuin : i balt tanannen, ach feithannen ce : noth i balt ú-vaer na parlas. Tíro i balt vi Tírad, a Adpanno egor Haedo ir ú-vaer. I rain toblannen ir gwistannen. Ir haudhad, MosaicView tana.\nTíro emig gar rain an tanad golu.",
@@ -1934,7 +1942,7 @@
     "create_icon_content": "MosaicView ce echad perlais aerem (.ico) o em vi sarnem.\n• Apho na forvo vi em → « Echado aerem »\n• Risto i sad vi Tírad (i aerem boe cant-canad ain)\n• Gwisto i heledhras ir baurach\n• Cavo : i barlas .ico goiannannen na sarnem\n• I pherlais .ico gar pain noth till senu (16×16 na 256×256)\n• Ir parlas .ico vi sarnem, haudhad vi levn CBZ bodannen : i gant ICO ú-maer vi livn hin. Menno i barlas .ico said (Ctrl+C ar panno vi colch Windows), ar haedo hen o i sarnem nui haudhad.",
     "batch_convert": "Gwistad hoth",
     "batch_convert_content": "MosaicView anna 8 carf gwistad hoth, ero ir i harnem lost. An pain, i men ain : cilo colch, cavo, tíro i ngwist, tíro i narn thent medui. Taith ce haedad i pherlais caetheb pen menad na colch-haedad.\n• CBR → CBZ : gwista pain perlais CBR (RAR) i golch ar nugylch. Ir CBR ZIP, 7z egor TAR naed, i barlas adestannen na tâl maer (.cbz, .cb7 egor .cbt) pen gwistad. I pherlais adestannen ar i dŷl teithannen vi narth.\n• CB7 → CBZ : gwista pain perlais CB7 (7-Zip) i golch ar nugylch. Ir CB7 ZIP, RAR egor TAR naed, i barlas adestannen na tâl maer (.cbz, .cbr egor .cbt) pen gwistad. I pherlais adestannen ar i dŷl teithannen vi narth.\n• CBT → CBZ : gwista pain perlais CBT (TAR) i golch ar nugylch. Ir CBT ZIP, RAR egor 7z naed, i barlas adestannen na tâl maer (.cbz, .cbr egor .cb7) pen gwistad. I pherlais adestannen ar i dŷl teithannen vi narth.\n• PDF → CBZ : gwista pain perlais PDF i golch ar nugylch. I im tolthannen pen adgwelthad.\n• IM ERIB → CBZ : echad CBZ said an pain perlais em vi colch ar nugylch. I im ú-maer, feithannen, na pelt laew (TIFF) egor cuin (GIF) lithannen ar teithannen vi narth.\n• TOLTHAD GOLU : toltha na gaud i olu (enas, lîr, ceryn…) o ComicVine an pain perlais maer (CBZ, CBR, CB7, CBT, PDF) i golch ar nugylch. Grest edra an pain perlais.\n• ECHAD PARTHAM : nedia pain perlais maer i golch ar nugylch vi partham MosaicView sain (*.mvdb). Tíro i narn Partham an golu laew.\n• ADGWELTHAD CBZ NA MEIRAS SENU : ceth pain perlais CBZ, CBR, CB7 ar CBT i golch ar nugylch. I gant naed i barlas hirnen pen i dâl : parlas na eneth ú-maer (sui .cbr i ZIP naed) adestannen na tâl maer nui maethad. Ero i CBZ naed adgwelthannen, ar ero ir ú-vi meiras senu. I narn thent medui tana noth i pherlais cethnen, adgwelthannen, vi meiras senu, ar lithannen (ú-CBZ).",
-    "batch_extensions_content": "CETHED I THAIL : ar i 8 carf hain, MosaicView ceth i dâl pain perlais CBZ, CBR, CB7, CBT, EPUB, PDF, ZIP, RAR, 7Z egor TAR (ar TGZ, TAR.GZ…) i golch ar nugylch, na i gant. I pherlais gar tâl ú-maer tanannen vi narth, ar adestannen ero ab aphad na « Adesto ». Parf heb tâl parf (ir CBR ZIP naed, adestannen na .cbz), levn heb tâl levn (ir RAR ZIP naed, adestannen na .zip). Parlas edrannen vi sath tanannen na daith vi narth ; adestannen, edrannen na eneth sain. I pherlais gar cant ú-sint ar i pherlais ú-adestannen teithannen vi narth. Partham gar perlais adestannen heb i eneth iaur ; i cethed abor cýra hí.",
+    "batch_extensions_content": "CETHED I THAIL : ar i 8 carf hain, MosaicView ceth i dâl pain perlais CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW, AZW3, PRC, ZIP, RAR, 7Z egor TAR (ar TGZ, TAR.GZ…) i golch ar nugylch, na i gant. I pherlais gar tâl ú-maer tanannen vi narth, ar adestannen ero ab aphad na « Adesto ». Parf heb tâl parf (ir CBR ZIP naed, adestannen na .cbz), levn heb tâl levn (ir RAR ZIP naed, adestannen na .zip). Parf MOBI egor AZW3 adestannen na .mobi egor .azw3. Parlas edrannen vi sath tanannen na daith vi narth ; adestannen, edrannen na eneth sain. I pherlais gar cant ú-sint ar i pherlais ú-adestannen teithannen vi narth. Partham gar perlais adestannen heb i eneth iaur ; i cethed abor cýra hí.",
     "batch_all_content": "Gwistad a gwelthad i pherf : vi colch a nugylch, i thail cethnen (perlais gar tâl ú-maer adestannen), a i pherlais CBR, CB7, CBT, PDF a im erib gwistannen na CBZ. Medui, i CBZ iaur adgwelthannen na meiras senu. I CBZ sain ú-adgwelthannen. Man covad an i im anírach ? Narth er an pain maethad. Maethad darnen : ú-carnen pain. Dŷl egel : i maethad ú-darnen.",
     "config_open_temp_folder": "Edro i golch lû",
     "config_open_config_folder": "Edro i golch pan",
@@ -1944,7 +1952,7 @@
     "nfo_editor": "Echad a gwistad perlais NFO",
     "nfo_editor_content": "Parlas NFO parlas pith (tâl .nfo) an haudhad golu i levn : narn thent, ceryn, serth…\n\nAn echad parlas NFO, maetho i aerem vi lîr carf, i narth Parlas, egor Apho na forvo vi sarnem. I garf sí ero ir i harnem ú-lost. Anno eneth ar narn : i barlas panna vi sarnem, pen tolthad egor haudhad.\n\nAn gwistad parlas NFO, Apho edaid vi hen vi sarnem. I henneth edra na i eneth ar i narn, ar ce gwistach hin. Vi pain, i garth haudhannen vi narth Dangaro.",
     "explorer_thumbnails": "Emig vi Explorer Windows",
-    "explorer_thumbnails_content": "MosaicView ce tana i gwael i pherf lín sui emig vi Explorer Windows, sennui i aerem i barlas, an perlais CBZ, CBR, CB7, CBT, EPUB ar PDF. I gwael i balt minui i barf, sui vi sarnem MosaicView.\n\n• Edrad : narth Pan, « Edro i emig vi Explorer Windows ». Erui i hîr i gonodor edra hen : Windows mabed i nunnad lín, egor i beth dolen i hîr i gonodor. Ab hen, Windows tana i emig an pain vi gonodor, ir MosaicView hollen.\n• Cýrad : ir cýrad an emig sí, MosaicView anna hen erlu, ir iesta. Ce cýrach hen ir anírach, o narth Pan, « Cýro i emig vi Explorer Windows ».\n• Holad : narth Pan, « Holo i emig vi Explorer Windows ». Ir i garf eno edrannen vi Explorer Windows, haedannen na i edrad abor i gonodor. I emig tanannen ce dartha lû ; ab hen, Windows lítha hain.\n\nAn tanad i emig, Windows maetha garf i edra MosaicView ir Edro. MosaicView echad adu i garf hen, MosaicViewThumbnails.dll ar 7z.dll, vi colch C:\\Program Files\\MosaicView\\Thumbnails, ú-vi colch MosaicView. Dartha sí ir haedach MosaicView : holo i emig nui haedad MosaicView.\n\nAn perlais PDF dolen na AES-256, egor othovor feithannen, emig ú-sí : Windows henna hain an echad i emig, ar ú-edra hain.",
+    "explorer_thumbnails_content": "MosaicView ce tana i gwael i pherf lín sui emig vi Explorer Windows, sennui i aerem i barlas, an perlais CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI ar AZW3. I gwael i balt minui i barf, sui vi sarnem MosaicView.\n\n• Edrad : narth Pan, « Edro i emig vi Explorer Windows ». Erui i hîr i gonodor edra hen : Windows mabed i nunnad lín, egor i beth dolen i hîr i gonodor. Ab hen, Windows tana i emig an pain vi gonodor, ir MosaicView hollen.\n• Cýrad : ir cýrad an emig sí, MosaicView anna hen erlu, ir iesta. Ce cýrach hen ir anírach, o narth Pan, « Cýro i emig vi Explorer Windows ».\n• Holad : narth Pan, « Holo i emig vi Explorer Windows ». Ir i garf eno edrannen vi Explorer Windows, haedannen na i edrad abor i gonodor. I emig tanannen ce dartha lû ; ab hen, Windows lítha hain.\n\nAn tanad i emig, Windows maetha garf i edra MosaicView ir Edro. MosaicView echad adu i garf hen, MosaicViewThumbnails.dll ar 7z.dll, vi colch C:\\Program Files\\MosaicView\\Thumbnails, ú-vi colch MosaicView. Dartha sí ir haedach MosaicView : holo i emig nui haedad MosaicView.\n\nAn perlais PDF dolen na AES-256, egor othovor feithannen, emig ú-sí : Windows henna hain an echad i emig, ar ú-edra hain. An parf MOBI egor AZW3 barn na DRM, emig ú-sí.",
     "metadata": "Golu ComicVine",
     "metadata_content": "MosaicView ce toltha na gaud i olu i pherf lín (enas, lîr, noth, ceryn, narn thent...) o i dond-golu ComicVine, palt-nath echannen na covas.\n\nRhaed parf er : edro parf, ar maetho i garf vi lîr carf egor i narth Golu. Grest na paid tâd edra : cilo minui i lîr, ar i noth. I olu teithannen vi parlas ComicInfo.xml vi levn.\n\nRhaed hoth : dodo colch egor cylch vi sarnem ar cilo « Tolthad golu na hoth », egor maetho i garf vi lîr carf egor i narth Golu. I grest edra an pain perlais hirnen (CBZ, CBR, CB7, CBT, PDF). I pherlais ú-CBZ gwistannen na gaud na CBZ ab teithad i olu.\n\nLedil API : ledil API ComicVine lain baurannen. I maethas tana i ven an tolthad hen. Tolthannen vi comicvine.gamespot.com ab echad genediad. I ledil ú-haudhannen pen hûl : barn na Windows DPAPI ar hennui ero na genediad Windows lín.\n\nTaeg API : i daeg hin o ComicVine ar ú-gwistui.\n• 200 mabed an eithel ar an oreth. Ir i daeg hirnen, i gestad ú-garnen an i methed i oreth.\n• 100 hirnen beleg an mabed : an lîr na nyth laew, i gestad thagnen vi mabed laew.\n• 1 mabed an s davnen na i balt-nath. An garthad, MosaicView dartha 2 s mîn mabed : mabed lim ce caetha taeg.\n\nCant men ComicVine : men palt ComicVine ce gar cant tâd, o i în tîn. MosaicView ista pain.\n• Cant sain : comicvine.gamespot.com/.../4000-XXXXX an noth, comicvine.gamespot.com/.../4050-XXXXX an lîr.\n• Cant iaur : comicvine.com/.../37-XXXXX an noth (i noth ab - ain ; ero i sad ar i noth minui gwistannen).\n\nI garf hen o i maethas lain {scraper}.",
     "page_types": "Cant palt",

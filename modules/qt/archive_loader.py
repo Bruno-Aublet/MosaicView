@@ -52,6 +52,9 @@ _TYPE_TO_EXT = {
     "CBR":  ".cbr",
     "CB7":  ".cb7",
     "CBT":  ".cbt",
+    # Livre KF8 seul : .azw3, choisi par mobi_book.mobi_extension là où le
+    # fichier est renommé
+    "MOBI": ".mobi",
 }
 
 
@@ -295,6 +298,9 @@ class ExtensionCorrectionDialog(QuestionWindowMixin, QDialog):
         self._detected = detected
         self._declared = declared
         self._rename_ext = _TYPE_TO_EXT.get(detected.upper(), "." + detected.lower())
+        if detected.upper() == "MOBI":
+            from modules.qt.mobi_book import mobi_extension
+            self._rename_ext = mobi_extension(filepath)
 
         layout = QVBoxLayout(self)
         self._lbl = QLabel()
@@ -430,6 +436,12 @@ class LoadWorker(QThread):
         ".cbr":  "CBR",
         ".cb7":  "CB7",
         ".cbt":  "CBT",
+        # Mêmes livres sous quatre extensions : jamais renommés de l'une à
+        # l'autre
+        ".mobi": "MOBI",
+        ".azw":  "MOBI",
+        ".azw3": "MOBI",
+        ".prc":  "MOBI",
     }
     _ERROR_KEYS = {
         "CBZ":  "messages.errors.zip_invalid.message",
@@ -437,6 +449,7 @@ class LoadWorker(QThread):
         "CBR":  "messages.errors.rar_invalid.message",
         "CB7":  "messages.errors.7z_invalid.message",
         "CBT":  "messages.errors.cbt_invalid.message",
+        "MOBI": "messages.errors.mobi_invalid.message",
     }
 
     @staticmethod
@@ -446,7 +459,9 @@ class LoadWorker(QThread):
         ComicInfo.xml, .nfo… (une conversion en CBZ propose ensuite de
         supprimer l'original, qui ne doit rien emporter avec lui), et ses
         dossiers, vides compris ; pour un EPUB, ses images seules, dans
-        l'ordre de lecture du livre (nommées par leur rang, epub_page_name)."""
+        l'ordre de lecture du livre (nommées par leur rang, epub_page_name) ;
+        pour un MOBI ou un AZW3, ses images seules, déjà nommées par leur rang
+        dans l'ordre de lecture (mobi_book)."""
         return archive.epub_pages() if archive.kind == "EPUB" else archive.members
 
     def _get_namelist(self, filepath, real_type):
@@ -518,6 +533,9 @@ class LoadWorker(QThread):
 
         if choice == 'rename':
             new_ext = _TYPE_TO_EXT.get(real_type, declared_ext)
+            if real_type == "MOBI":
+                from modules.qt.mobi_book import mobi_extension
+                new_ext = mobi_extension(filepath)
             base_path = os.path.splitext(filepath)[0]
             new_filepath = (self.rename_target(base_path, new_ext) if self.rename_target
                             else base_path + new_ext)

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "cbz_reader.h"
+#include "mobi_reader.h"
 #include "mv_limits.h"
 #include "page_order.h"
 #include "py_text.h"
@@ -106,6 +107,9 @@ Cover read_archive_cover(IStream* stream, std::vector<std::uint8_t>& cover) {
     }
     if (received >= 6 && std::memcmp(head, "7z\xBC\xAF\x27\x1C", 6) == 0) {
         return found(read_7zip_cover(sz::kFormat7z, stream, cover));
+    }
+    if (is_mobi_head(head, received)) {
+        return found(read_mobi_cover(stream, cover));
     }
     // Sans signature fixe : TAR, essayé avant le PDF (un TAR qui contient un
     // PDF porte « %PDF- » dans son premier Ko)

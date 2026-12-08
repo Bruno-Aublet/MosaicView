@@ -37,6 +37,8 @@ self._SECTIONS = [
 
 Section « Vignettes dans l'Explorateur » (`help.explorer_thumbnails`, `help.explorer_thumbnails_content`), juste avant `LANGUAGE_SECTION` et dont les clés suivent `help.nfo_editor_content` dans les fichiers de langue : formats et couverture, puis trois puces (activation, mise à jour, désactivation) qui citent les libellés du menu Système, le module installé dans `C:\Program Files\MosaicView\Thumbnails` (à désactiver avant de supprimer MosaicView) et les PDF sans vignette (AES-256, trop abîmés). Si un libellé du menu `menu.explorer_thumbnails_*` change, ce texte le cite et change avec lui, dans toutes les langues (skill `explorer-thumbnails`).
 
+**Textes qui énumèrent les formats lus** (CBZ, CBR, CB7, CBT, EPUB, PDF, livres MOBI et AZW3) : `help.open_files_content`, `help.explorer_thumbnails_content`, `help.batch_extensions_content` et le message `dialogs.batch_extensions.no_files_message` (hors mode d'emploi), plus `feat_thumbnails_desc` de la page web (`index.html`, skill `add-translation`). Un format ajouté ou retiré se reporte dans chacun d'eux, dans toutes les langues.
+
 L'ordre de la liste = l'ordre d'affichage dans la fenêtre. Pour ajouter une section : insérer un tuple à la position voulue, dans `_SECTIONS`.
 
 ## Sections spéciales (`XXX_SECTION`)
