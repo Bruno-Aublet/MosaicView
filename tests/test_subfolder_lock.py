@@ -70,8 +70,9 @@ FREE_IN_SUBFOLDER = {
     "fermeture de l'application": {"on_window_close"},
     "lots : fichiers du disque, pas la BD ouverte": {
         "batch_convert_cb7_to_cbz", "batch_convert_cbr_to_cbz", "batch_convert_cbt_to_cbz",
-        "batch_convert_img_to_cbz", "batch_convert_pdf_to_cbz", "batch_metadata",
-        "batch_check_extensions", "batch_convert_all_to_cbz", "batch_recompress_cbz"},
+        "batch_convert_djvu_to_cbz", "batch_convert_img_to_cbz", "batch_convert_pdf_to_cbz",
+        "batch_metadata", "batch_check_extensions", "batch_convert_all_to_cbz",
+        "batch_recompress_cbz"},
     "réglages, aide, liens, fichiers de l'application hors BD": {
         "change_apikey", "check_for_updates", "clear_clipboard_files", "clear_config_file",
         "clear_recent_files", "clear_recent_files_about", "clear_temp_files",
@@ -81,7 +82,7 @@ FREE_IN_SUBFOLDER = {
         "reset_settings", "reset_to_defaults", "reveal_scan_log", "save_all_icons",
         "show_changelog", "show_distillat_dialog", "show_donation_dialog",
         "show_error_log", "show_full_7zip_license", "show_full_gpl_license",
-        "show_full_miniz_license",
+        "show_full_miniz_license", "show_full_djvu_rs_license",
         "show_full_piqad_license", "show_full_tengwar_license", "show_full_unrar_license",
         "show_license_dialog", "show_user_guide", "toggle_bookmarks_enabled"},
 }

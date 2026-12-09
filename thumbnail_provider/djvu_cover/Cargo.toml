@@ -1,0 +1,27 @@
+# Couverture d'un document DjVu pour MosaicViewThumbnails.dll : bibliothèque
+# statique en Rust autour de djvu-rs, le décodeur qu'utilise MosaicView
+# (paquet Python djvu-rs, modules/qt/djvu_book.py). Compilée par build.ps1.
+#
+# djvu-rs est fixé à la version du paquet Python de MosaicView : la vignette
+# doit être rendue par le même décodeur que la page de MosaicView. Les deux
+# se mettent à jour ensemble (skill check-embedded-versions).
+
+[package]
+name = "mv_djvu_cover"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+djvu-rs = "=0.46.0"
+
+[profile.release]
+# Un arrêt interne de djvu-rs (panic) est rattrapé à la frontière avec le C++
+# (catch_unwind) : il ne doit jamais fermer dllhost.exe
+panic = "unwind"
+lto = true
+codegen-units = 1

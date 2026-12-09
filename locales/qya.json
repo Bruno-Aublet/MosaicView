@@ -70,6 +70,7 @@
     "rename_to_ext": "Vista essë: {ext}",
     "batch_cb7_to_cbz": "Vistië úmessë\ncómion CB7 mir CBZ",
     "batch_cbt_to_cbz": "Vistië úmessë\ncómion CBT mir CBZ",
+    "batch_djvu_to_cbz": "Vistië úmessë\ncómion DjVu mir CBZ",
     "batch_metadata": "Tulta istalë úmessë",
     "batch_library": "Cara parmasan colcallo hya colcallor",
     "batch_recompress": "Ensanga i CBZ senya lestanen",
@@ -695,6 +696,9 @@
       "mobi_invalid": {
         "message": "I cómë « {file} » lá téra parma MOBI hya AZW3, hya ná hastaina."
       },
+      "djvu_invalid": {
+        "message": "I cómë « {file} » lá téra parma DjVu, hya ná hastaina."
+      },
       "disk_full": {
         "message": "Ufárea latsë i rincossë mentiëo.\nMaurina: {needed}\nFérima: {free}"
       },
@@ -1051,6 +1055,7 @@
     "view_full_7zip_license": "Cenë i namna 7-Zip",
     "license_7zip_full": "Namna 7-Zip",
     "license_miniz_full": "Namna miniz",
+    "license_djvu_rs_full": "Namna djvu-rs",
     "icon_toolbar_show_thumb_slider": "Tana i lesta höassëo emmincion",
     "icon_toolbar_show_lang_combo": "Tana i cilmë lambëo",
     "adjusting": "Hora: vistier...\n{current} / {total}",
@@ -1187,7 +1192,8 @@
       "renamed_cb7_count": "{count} cómi estainë ve CB7",
       "renamed_cbt_count": "{count} cómi estainë ve CBT",
       "renamed_epub_count": "{count} cómi estainë ve EPUB",
-      "renamed_mobi_count": "{count} cómi estainë ve MOBI hya AZW3"
+      "renamed_mobi_count": "{count} cómi estainë ve MOBI hya AZW3",
+      "renamed_djvu_count": "{count} cómi estainë ve DJVU"
     },
     "close_warning": {
       "title": "Órë!",
@@ -1449,6 +1455,7 @@
       "title_cbr": "Nyárë vistiëo úmessë: CBR mir CBZ",
       "title_cb7": "Nyárë vistiëo úmessë: CB7 mir CBZ",
       "title_cbt": "Nyárë vistiëo úmessë: CBT mir CBZ",
+      "title_djvu": "Nyárë vistiëo úmessë: DjVu mir CBZ",
       "title_pdf": "Nyárë vistiëo úmessë: PDF mir CBZ",
       "title_img": "Nyárë vistiëo úmessë: emmar mir CBZ",
       "title_img_single": "Nyárë vistiëo: emmar mir er cómë CBZ",
@@ -1523,7 +1530,8 @@
       "renamed_cbr_count": "{count} cómi estainë ve CBR",
       "renamed_cbt_count": "{count} cómi estainë ve CBT",
       "renamed_epub_count": "{count} cómi estainë ve EPUB",
-      "renamed_mobi_count": "{count} cómi estainë ve MOBI hya AZW3"
+      "renamed_mobi_count": "{count} cómi estainë ve MOBI hya AZW3",
+      "renamed_djvu_count": "{count} cómi estainë ve DJVU"
     },
     "batch_cbt": {
       "select_directory_title": "Cila i colca ya cava i cómi CBT",
@@ -1543,6 +1551,29 @@
       "renamed_cbz_count": "{count} cómi estainë ve CBZ",
       "renamed_cbr_count": "{count} cómi estainë ve CBR",
       "renamed_cb7_count": "{count} cómi estainë ve CB7",
+      "renamed_epub_count": "{count} cómi estainë ve EPUB",
+      "renamed_mobi_count": "{count} cómi estainë ve MOBI hya AZW3",
+      "renamed_djvu_count": "{count} cómi estainë ve DJVU"
+    },
+    "batch_djvu": {
+      "select_directory_title": "Cila i colca ya cava i cómi DjVu",
+      "no_djvu_title": "Ú cómë DjVu",
+      "no_djvu_message": "Ú cómë DjVu hirina i colcassë:\n{directory}",
+      "confirm_title": "Vistië úmessë: DjVu mir CBZ",
+      "confirm_message": "{count} cómi DjVu vistien mi {directory} (ar mi nucolcar).",
+      "checkbox_permanent_delete": "Haita i celuvë cómi DjVu ú mentiëo\ni haitacolcanna (Ú NANWENIË)",
+      "start_button": "Yesta",
+      "converting_title": "Vistië...",
+      "converting_progress": "Vistië i cómëo {current} mi {total}",
+      "page_progress": "Parmalassë {current} / {total}",
+      "complete_title": "Vistië carina",
+      "complete_message": "{count} cómi DjVu vistainë i colcassë:",
+      "complete_message_errors": "{count} cómi DjVu vistainë mi {total}, i colcassë:",
+      "errors_count": "{count} loimar hirinë.",
+      "renamed_cbz_count": "{count} cómi estainë ve CBZ",
+      "renamed_cbr_count": "{count} cómi estainë ve CBR",
+      "renamed_cb7_count": "{count} cómi estainë ve CB7",
+      "renamed_cbt_count": "{count} cómi estainë ve CBT",
       "renamed_epub_count": "{count} cómi estainë ve EPUB",
       "renamed_mobi_count": "{count} cómi estainë ve MOBI hya AZW3"
     },
@@ -1613,7 +1644,7 @@
     "batch_extensions": {
       "select_directory_title": "Cila i colca hentien extension",
       "no_files_title": "Ú cómë hentien",
-      "no_files_message": "Ú cómë CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW, AZW3, PRC, ZIP, RAR, 7Z hya TAR hirina i colcassë:\n{directory}",
+      "no_files_message": "Ú cómë CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW, AZW3, PRC, DJVU, DJV, ZIP, RAR, 7Z hya TAR hirina i colcassë:\n{directory}",
       "checking_title": "Extension hentië...",
       "checking_progress": "Hentië i cómëo {current} mi {total}",
       "question_message": "{count} cómi haryar útéra extension.\n\nVista i essi?",
@@ -1807,7 +1838,7 @@
     "batch_pdf_to_cbz": "Vista mir CBZ ilyë cómi PDF colcassë ar nucolcaryassen. I emmar nar ettucainë ar hepinë ve nar, ú ilya ensangiëo.",
     "batch_pdf_permanent_delete": "ÓRË: qui cilmë sina ná cilina, i celuvë cómi PDF nauvar haitainë oialë apa i vistië; nanwenië lá cárima. Mecin, hepa tatyië qui maurina.",
     "batch_all_permanent_delete": "ÓRË: qui cilmë sina ná cilina, i celuvë cómi nauvar haitainë oialë apa i vistië; nanwenië lá cárima. Mecin, hepa tatyië qui maurina.",
-    "batch_all_to_cbz": "Vista mir CBZ i cómi CBR, CB7, CBT, PDF ar eryë emmar colcassë ar nucolcaryassen, esta i cómi ó útéra extension, ar métima ensanga i yárë CBZ i senya tyellessë.",
+    "batch_all_to_cbz": "Vista mir CBZ i cómi CBR, CB7, CBT, DjVu, PDF ar eryë emmar colcassë ar nucolcaryassen, esta i cómi ó útéra extension, ar métima ensanga i yárë CBZ i senya tyellessë.",
     "batch_cbr_to_cbz": "Vista mir CBZ ilyë cómi CBR colcassë ar nucolcaryassen.",
     "batch_cbr_permanent_delete": "ÓRË: qui cilmë sina ná cilina, i celuvë cómi CBR nauvar haitainë oialë apa i vistië; nanwenië lá cárima. Mecin, hepa tatyië qui maurina.",
     "renumber_btn_1": "Lé: imcarila hirië rimbë parmalassion\nToca formanen vistien i lé",
@@ -1830,6 +1861,7 @@
     "batch_cb7_permanent_delete": "ÓRË: qui cilmë sina ná cilina, i celuvë cómi CB7 nauvar haitainë oialë apa i vistië; nanwenië lá cárima. Mecin, hepa tatyië qui maurina.",
     "batch_cbt_to_cbz": "Vista mir CBZ ilyë cómi CBT colcassë ar nucolcaryassen.",
     "batch_cbt_permanent_delete": "ÓRË: qui cilmë sina ná cilina, i celuvë cómi CBT nauvar haitainë oialë apa i vistië; nanwenië lá cárima. Mecin, hepa tatyië qui maurina.",
+    "batch_djvu_permanent_delete": "ÓRË: qui cilmë sina ná cilina, i celuvë cómi DjVu nauvar haitainë oialë apa i vistië; nanwenië lá cárima. Mecin, hepa tatyië qui maurina.",
     "batch_metadata": "Tultië istaléo úmessë",
     "renumber_btn_0": "Lé holyaina (ú ennotiëo)\nToca formanen vistien i lé",
     "renumber_indicator_0": "Ennotië parmalassion holyaina\nToca vistien i lé",
@@ -1870,7 +1902,7 @@
     "title": "MosaicView - Ásë",
     "intro": "MosaicView lavë lyen mahta ar vista emmaparmar nótaro ú ettuciëo limnallon. I tamma ná yuhtima er nótarissen 64 bits.",
     "open_files": "Latya cómi",
-    "open_files_content": "• Toca i cortangwa 'Latya cómë', hya luca ar lanta cómë i lattinessë\n• Nostali cavinë: CBZ, CBR, CB7, CBT, PDF, emmar (JPG, PNG, WEBP, AVIF, BMP, TIFF, GIF, ICO). I parmar EPUB, MOBI ar AZW3 (.mobi, .azw, .azw3, .prc) nar aryë latyimë: er emmantar nar ettucainë, i tyellessë i parmo. Parma varyaina ló DRM lá latyima. Sartë: nostali tanainë carnë quilenen (WEBP, TIFF, GIF, ICO…) cé lá nar cavinë ló yárë cendamar CBZ/CBR; MosaicView mahta tai senyavë.\n• PDF nulda (nulda quetta maurina latyien): i cómë lá ná tultima, ar loima ná tanaina.\n• PDF varyaina: lá vistima (nulda quetta i haryaro): i parmalassi nar tultainë senyavë. MosaicView anta hepië tatyiëo latyaina i imya colcassë.\n• Tultië altamnë emmaron mi PDF: i lattinessë cilmeo eumëo, i cilmë Tulta i altamnë emmar i PDF tulta ilya emma i PDF ve ná hepina sassë, mi celuva höassë; ilya emma ná parmalassë, ú ya i parmalassë i PDF panya os sa hya or sa. I cilmë Yanta i emmar ristainë imbë atta parmalassi, ya ná férima apa i minya cilmë, yanta tá i emmar ristainë imbë atta parmalassi, er yá i rista ná sinwa; qui lá sinwa, i astar lemyar satyë, ar polilyë yanta tai i cilmenen Yanta i parmalassi. Atta cilmi sinë ear aryë yá PDF ná tultaina mir emmaparma latyaina.\n• Hirië onónë parmalassion: yá limna ná latyaina, i parmalassi aqua imyë (loima hentiëo hya yantiëo) nar imcarila tanainë culuina tiksenen or i emminci. I tamma « Mahta i onónar » (nyarda Tengwistië, forma tocië i saremmassë, hya forma tocië emmincessë) latya lattin ya tana i comi imyë parmalassion, ó tehta cilmëo ilya parmalassen haitien i tatyier pella maurë.\n• Tultië natsello: luca emma (hya limë natse-parmalassenna) i natsetammallo i saremmanna, hya yuhta « Tulta natsello » (nyarda Cómë, hya forma tocië i saremmassë) tecien tengessë. I emmar nar napannë i mettassë, i tyellessë yassë lantanelyë tai.",
+    "open_files_content": "• Toca i cortangwa 'Latya cómë', hya luca ar lanta cómë i lattinessë\n• Nostali cavinë: CBZ, CBR, CB7, CBT, PDF, emmar (JPG, PNG, WEBP, AVIF, BMP, TIFF, GIF, ICO). I parmar EPUB, MOBI ar AZW3 (.mobi, .azw, .azw3, .prc) nar aryë latyimë: er emmantar nar ettucainë, i tyellessë i parmo. Parma varyaina ló DRM lá latyima. I cómi DjVu (.djvu, .djv) nar aryë latyimë: ilya parmalassë ná vistaina mir emma PNG, ilya tikse hepina; parmalassë morë ar ninquë ná vistaina mir emma morë ar ninquë. Sartë: nostali tanainë carnë quilenen (WEBP, TIFF, GIF, ICO…) cé lá nar cavinë ló yárë cendamar CBZ/CBR; MosaicView mahta tai senyavë.\n• PDF nulda (nulda quetta maurina latyien): i cómë lá ná tultima, ar loima ná tanaina.\n• PDF varyaina: lá vistima (nulda quetta i haryaro): i parmalassi nar tultainë senyavë. MosaicView anta hepië tatyiëo latyaina i imya colcassë.\n• Tultië altamnë emmaron mi PDF: i lattinessë cilmeo eumëo, i cilmë Tulta i altamnë emmar i PDF tulta ilya emma i PDF ve ná hepina sassë, mi celuva höassë; ilya emma ná parmalassë, ú ya i parmalassë i PDF panya os sa hya or sa. I cilmë Yanta i emmar ristainë imbë atta parmalassi, ya ná férima apa i minya cilmë, yanta tá i emmar ristainë imbë atta parmalassi, er yá i rista ná sinwa; qui lá sinwa, i astar lemyar satyë, ar polilyë yanta tai i cilmenen Yanta i parmalassi. Atta cilmi sinë ear aryë yá PDF ná tultaina mir emmaparma latyaina.\n• Hirië onónë parmalassion: yá limna ná latyaina, i parmalassi aqua imyë (loima hentiëo hya yantiëo) nar imcarila tanainë culuina tiksenen or i emminci. I tamma « Mahta i onónar » (nyarda Tengwistië, forma tocië i saremmassë, hya forma tocië emmincessë) latya lattin ya tana i comi imyë parmalassion, ó tehta cilmëo ilya parmalassen haitien i tatyier pella maurë.\n• Tultië natsello: luca emma (hya limë natse-parmalassenna) i natsetammallo i saremmanna, hya yuhta « Tulta natsello » (nyarda Cómë, hya forma tocië i saremmassë) tecien tengessë. I emmar nar napannë i mettassë, i tyellessë yassë lantanelyë tai.",
     "mosaic": "I saremma",
     "mosaic_content": "I saremma tana ilyë parmalassi emmaparmalyo ve emminci. Polilyë:\n• Panya i parmalassi lucienen ar lantienen (i ennotië parmalassion nauva imcarila, i lénen ennotiëo yuhtaina)\n• Cila rimbë parmalassi (Ctrl+tocië hya Shift+tocië)\n• Vista i höassë emmincion i lestanen hya Ctrl+querma\n• Lelya or emmincë tanien istalerya: essë, lungumë i cómëo, lestar, nótë tikseron, DPI, tumnië quilëo ar, levemman, i nótë emmaron\n• Vista essi cómion mánen tocien essentar\n• Luca ar lanta cómi emmaparmaron (CBZ/CBR/CB7/CBT/PDF) i Explorer Windows mir hyana emmaparma latyaina yantien tai\n• Menta ilyë emminci tanainë mir colca cilmelyo (tamma muina, er ó Ctrl+Alt+T)\n• Tana pitya saremma: permë lá maurina ara i saremma, ó apacen ilyë parmalassion ar cantil ya tana i latsë cénima sí. Toca hya luca sa lelyien i emmaparmassë. Yuhtima nyardallo Nótar hya forma tocienen i saremmassë.",
     "mosaic_frames_content": "Cantar quilion os emminci:\n• Canta carnë: i parmalassë ná hastaina, lá tanaima. Toca formanen i emmincessë: Quapta hya Haita. Cenasta i emmaparma lá ná hepima: MosaicView tanuva sa lúmessë hepiëo.\n• Canta kuluina: i parmalassë ná tanaina, mal cenasta hastaina ná: nótë tyastiëo i cómessë raica ná. Cena sa i Cendamassë: qui mára, hepa sa; qui lá, Quapta hya Haita sa. I canta auta íre vistalyë sa. Nó hepië emmaparmo ya en cava taiti parmalassi, MosaicView tanuva sa.\nLelya or emmincë ó canta istien ambë.",
@@ -1941,9 +1973,9 @@
     "create_icon": "Cara airemma",
     "create_icon_content": "MosaicView lavë lyen cara cómi airemmaron (.ico) ilya emmallo i saremmo.\n• Forma tocië emmassë → 'Cara airemma'\n• Rista i latsë ya merilyë i Cendamassë (i airemma nauva cantil imya landiëo ar táriëo)\n• Panya i liquistië qui maurina\n• Cara: i cómë .ico ná napanna arrongo i saremmanna\n• I cómi .ico cavar imcarila ilyë senyë höassi (16×16 tenna 256×256)\n• Lan cómë .ico ëa i saremmassë, i hepië mir limna CBZ ná pustaina, pan i nostalë ICO lá ná cavina limnassen sinë. Menta i cómë .ico eressë (Ctrl+C, san caita colcassë Windows), san haita sa i saremmallo nó hepilyë.",
     "batch_convert": "Vistië úmessë",
-    "batch_convert_content": "MosaicView anta toldo tammar vistiëo úmessë, férimë er yá i saremma ná lusta. Ilyassë i lé ná imya: cila colca, tancata, cenë i lelyië lan ná carila, cenda i nauca quenta i mettassë. Cilmë lavë haita oialë i celuvë cómi, lá mentien tai i haitacolcanna.\n• CBR → CBZ: vista ilyë cómi CBR (RAR) colcassë ar nucolcaryassen. Qui CBR ná nanwavë ZIP, 7z hya TAR, i cómë ná estaina ó i téra extension (.cbz, .cb7 hya .cbt) ú vistiëo. I cómi estainë ar i loimar nar tecinë nyárëo.\n• CB7 → CBZ: vista ilyë cómi CB7 (7-Zip) colcassë ar nucolcaryassen. Qui CB7 ná nanwavë ZIP, RAR hya TAR, i cómë ná estaina ó i téra extension (.cbz, .cbr hya .cbt) ú vistiëo. I cómi estainë ar i loimar nar tecinë nyárëo.\n• CBT → CBZ: vista ilyë cómi CBT (TAR) colcassë ar nucolcaryassen. Qui CBT ná nanwavë ZIP, RAR hya 7z, i cómë ná estaina ó i téra extension (.cbz, .cbr hya .cb7) ú vistiëo. I cómi estainë ar i loimar nar tecinë nyárëo.\n• PDF → CBZ: vista ilyë cómi PDF colcassë ar nucolcaryassen. I emmar nar ettucainë ú ensangiëo.\n• ERYË EMMAR → CBZ: cara véra CBZ ilya cómen emmo hirina colcassë ar nucolcaryassen. I emmar útérë, hastainë, rimbë parmalassion (TIFF) hya levemmar (GIF) nar hehtainë ar tecinë nyárëo.\n• TULTIË ISTALÉO: tulta imcarila i istalë (essë, téma, tecindor…) ló ComicVine ilyë cómin cavinë (CBZ, CBR, CB7, CBT, PDF) colcassë ar nucolcaryassen. Rastando latya immo ilya cómen, minë apa minë.\n• CARA PARMASAN: hepa ilyë cómi cavinë colcassë ar nucolcaryassen vinya parmasanessë MosaicView (*.mvdb). Cenë i putton Parmasan ambë istalen.\n• ENSANGA I CBZ SENYA TYELLENEN: henta ilyë cómi CBZ, CBR, CB7 ar CBT colcassë ar nucolcaryassen. I nanwa nostalë ilya cómëo ná hirina ú i extension: cómë ulca esseo (ve .cbr ya ná nanwavë ZIP) ná estaina ó i téra extension nó ná mahtaina. Er i nanwë CBZ nar ensangainë, ar er qui lá nar tensi i senya tyellessë. I nauca quenta i mettassë tana i nótë cómion hentainë, ensangainë, tensi i senya tyellessë, ar hehtainë (lá CBZ).",
-    "batch_extensions_content": "HENTIË EXTENSIONO: as tammar sinë toldo, MosaicView henta i extension ilyë cómion CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW, AZW3, PRC, ZIP, RAR, 7Z hya TAR (ar TGZ, TAR.GZ…) colcassë ar nucolcaryassen, ve nanwa cantalta. I cómi ó útéra extension nar tanainë nyardassë, ar nauvar estainë er apa cilmelya. Emmaparma hepa extension emmaparmo (qui CBR ná nanwavë ZIP, nauva .cbz), limna hepa extension limno (qui RAR ná nanwavë ZIP, nauva .zip). Parma MOBI hya AZW3 nauva .mobi hya .azw3. Cómë latina mi permë ná tehtaina i nyardassë; apa estië, lemya latina ó vinya essë. I cómi ó canta ú sinwa ar i cómi lá estainë nar tecinë nyárëo. Parmasan ya cava cómi estainë hepa yárë essiltar tenna i hentië neuna.",
-    "batch_all_content": "Vistië ar sanga emmaparmaron: mi colca ar mi nucolcar, i extension hentië (cómi ó útéra extension nauvar estainë), tá vistië i cómion CBR, CB7, CBT, PDF ar eryë emmaron mir CBZ. Métima, i yárë CBZ nauvar ensangainë i senya tyellessë. I vinyë CBZ lá nauvar ensangainë. Manen merilyë hosta i emmar? Er nyárë ilyë carien. Carië pustaina: ilyë lá carinë. Hyana loima lá pusta i carië.",
+    "batch_convert_content": "MosaicView anta nertë tammar vistiëo úmessë, férimë er yá i saremma ná lusta. Ilyassë i lé ná imya: cila colca, tancata, cenë i lelyië lan ná carila, cenda i nauca quenta i mettassë. Cilmë lavë haita oialë i celuvë cómi, lá mentien tai i haitacolcanna.\n• CBR → CBZ: vista ilyë cómi CBR (RAR) colcassë ar nucolcaryassen. Qui CBR ná nanwavë ZIP, 7z, TAR hya DjVu, i cómë ná estaina ó i téra extension (.cbz, .cb7, .cbt hya .djvu) ú vistiëo. I cómi estainë ar i loimar nar tecinë nyárëo.\n• CB7 → CBZ: vista ilyë cómi CB7 (7-Zip) colcassë ar nucolcaryassen. Qui CB7 ná nanwavë ZIP, RAR, TAR hya DjVu, i cómë ná estaina ó i téra extension (.cbz, .cbr, .cbt hya .djvu) ú vistiëo. I cómi estainë ar i loimar nar tecinë nyárëo.\n• CBT → CBZ: vista ilyë cómi CBT (TAR) colcassë ar nucolcaryassen. Qui CBT ná nanwavë ZIP, RAR, 7z hya DjVu, i cómë ná estaina ó i téra extension (.cbz, .cbr, .cb7 hya .djvu) ú vistiëo. I cómi estainë ar i loimar nar tecinë nyárëo.\n• DJVU → CBZ: vista ilyë cómi DjVu (.djvu, .djv) colcassë ar nucolcaryassen. Ilya parmalassë ná vistaina mir emma PNG, ilya tikse hepina. Qui cómë DjVu ná nanwavë ZIP, RAR, 7z, TAR, EPUB hya parma MOBI, i cómë ná estaina ó i téra extension ú vistiëo. I cómi estainë ar i loimar nar tecinë nyárëo.\n• PDF → CBZ: vista ilyë cómi PDF colcassë ar nucolcaryassen. I emmar nar ettucainë ú ensangiëo.\n• ERYË EMMAR → CBZ: cara véra CBZ ilya cómen emmo hirina colcassë ar nucolcaryassen. I emmar útérë, hastainë, rimbë parmalassion (TIFF) hya levemmar (GIF) nar hehtainë ar tecinë nyárëo.\n• TULTIË ISTALÉO: tulta imcarila i istalë (essë, téma, tecindor…) ló ComicVine ilyë cómin cavinë (CBZ, CBR, CB7, CBT, PDF) colcassë ar nucolcaryassen. Rastando latya immo ilya cómen, minë apa minë.\n• CARA PARMASAN: hepa ilyë cómi cavinë colcassë ar nucolcaryassen vinya parmasanessë MosaicView (*.mvdb). Cenë i putton Parmasan ambë istalen.\n• ENSANGA I CBZ SENYA TYELLENEN: henta ilyë cómi CBZ, CBR, CB7 ar CBT colcassë ar nucolcaryassen. I nanwa nostalë ilya cómëo ná hirina ú i extension: cómë ulca esseo (ve .cbr ya ná nanwavë ZIP) ná estaina ó i téra extension nó ná mahtaina. Er i nanwë CBZ nar ensangainë, ar er qui lá nar tensi i senya tyellessë. I nauca quenta i mettassë tana i nótë cómion hentainë, ensangainë, tensi i senya tyellessë, ar hehtainë (lá CBZ).",
+    "batch_extensions_content": "HENTIË EXTENSIONO: as tammar sinë nertë, MosaicView henta i extension ilyë cómion CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW, AZW3, PRC, DJVU, DJV, ZIP, RAR, 7Z hya TAR (ar TGZ, TAR.GZ…) colcassë ar nucolcaryassen, ve nanwa cantalta. I cómi ó útéra extension nar tanainë nyardassë, ar nauvar estainë er apa cilmelya. Emmaparma hepa extension emmaparmo (qui CBR ná nanwavë ZIP, nauva .cbz), limna hepa extension limno (qui RAR ná nanwavë ZIP, nauva .zip). Parma MOBI hya AZW3 nauva .mobi hya .azw3. Cómë DjVu nauva .djvu. Cómë latina mi permë ná tehtaina i nyardassë; apa estië, lemya latina ó vinya essë. I cómi ó canta ú sinwa ar i cómi lá estainë nar tecinë nyárëo. Parmasan ya cava cómi estainë hepa yárë essiltar tenna i hentië neuna.",
+    "batch_all_content": "Vistië ar sanga emmaparmaron: mi colca ar mi nucolcar, i extension hentië (cómi ó útéra extension nauvar estainë), tá vistië i cómion CBR, CB7, CBT, DjVu, PDF ar eryë emmaron mir CBZ. Métima, i yárë CBZ nauvar ensangainë i senya tyellessë. I vinyë CBZ lá nauvar ensangainë. Manen merilyë hosta i emmar? Er nyárë ilyë carien. Carië pustaina: ilyë lá carinë. Hyana loima lá pusta i carië.",
     "config_open_temp_folder": "Latya i colca lúmëa cómion",
     "config_open_config_folder": "Latya i colca partaléo",
     "icon_toolbar": "Tarma airemmaron",
@@ -1952,7 +1984,7 @@
     "nfo_editor": "Carië ar tengwistië cómion NFO",
     "nfo_editor_content": "Cómë NFO ná cómë sarmëo (extension .nfo) hepien istalë pá i limna: nauca quenta, essi i carindoron, sarti…\n\nCarien cómë NFO, yuhta i véra airemma i tarmassë airemmaron, i nyarda Cómë, hya i nyarda forma tociëo (forma tocië i saremmassë). I tamma ná férima er yá i saremma lá lusta. Teca essë ar sarmë: i cómë ná mittaina arrongo i saremmanna, ú ettuciëo hya hepiëo imbë.\n\nVistien cómë NFO ya ëa, atatya tocië sassë i saremmassë. I lattin latya quanta ó i essë ar i sarmë ya ëar, yúyo vistimë. Yúyo lúmessë, i carië ná hepina i nyárë Nancara/Encara.",
     "explorer_thumbnails": "Emminci mi Explorer Windows",
-    "explorer_thumbnails_content": "MosaicView polë tana i túpo emmaparmaron ve emmincë mi Explorer Windows, mí i nómë i airemmo i cómëo, ho cómi CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI ar AZW3. I túpo ná i minya parmalassë i emmaparmo, cílina ve i saremmassë MosaicView.\n\n• Yuhtië: i nyarda Nótar, « Yuhta i emminci mi Explorer Windows ». Er i heru i nótaro polë panya sa: Windows maquetë sáquetielya, hya i nulda quetta i heruo i nótaro. Apa sina, i emminci nar tanainë ilyain mi i nótar, ar yá MosaicView ná holyaina.\n• Enhanyalë: yá enhanyalë i emmincion ná férima, MosaicView anta sa lyen er lú, yá yesta. Polilyë panya sa ilya lúmessë, ho i nyarda Nótar, « Enhanya i emminci mi Explorer Windows ».\n• Pustië: i nyarda Nótar, « Pusta i emminci mi Explorer Windows ». Qui i tamma ya tanë i emminci ná tensi latyaina ló Explorer Windows, nauva haitaina yá i nótar ata yestuva. I emminci tanainë lertar lemya cénimë lumincë, tenna Windows avacenë te.\n\nTanien i emminci, Windows yuhta tamma ya MosaicView panya yá yuhtalyë te. Tamma sina, carina ho i cómi MosaicViewThumbnails.dll ar 7z.dll, ná tatyaina mir i colca C:\\Program Files\\MosaicView\\Thumbnails, lá mir i colca MosaicView. Lemya yassë ná qui haitalyë MosaicView: pusta i emminci nó haitalyë sa.\n\nLá ëa emmincë cómin PDF nuldë ló AES-256, hya hastainë. Windows, ya cenda tai carien i emmincë, lá polë latya tai. Lá ëa emmincë yú parman MOBI hya AZW3 varyaina ló DRM.",
+    "explorer_thumbnails_content": "MosaicView polë tana i túpo emmaparmaron ve emmincë mi Explorer Windows, mí i nómë i airemmo i cómëo, ho cómi CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW3 ar DjVu. I túpo ná i minya parmalassë i emmaparmo, cílina ve i saremmassë MosaicView.\n\n• Yuhtië: i nyarda Nótar, « Yuhta i emminci mi Explorer Windows ». Er i heru i nótaro polë panya sa: Windows maquetë sáquetielya, hya i nulda quetta i heruo i nótaro. Apa sina, i emminci nar tanainë ilyain mi i nótar, ar yá MosaicView ná holyaina.\n• Enhanyalë: yá enhanyalë i emmincion ná férima, MosaicView anta sa lyen er lú, yá yesta. Polilyë panya sa ilya lúmessë, ho i nyarda Nótar, « Enhanya i emminci mi Explorer Windows ».\n• Pustië: i nyarda Nótar, « Pusta i emminci mi Explorer Windows ». Qui i tamma ya tanë i emminci ná tensi latyaina ló Explorer Windows, nauva haitaina yá i nótar ata yestuva. I emminci tanainë lertar lemya cénimë lumincë, tenna Windows avacenë te.\n\nTanien i emminci, Windows yuhta tamma ya MosaicView panya yá yuhtalyë te. Tamma sina, carina ho i cómi MosaicViewThumbnails.dll ar 7z.dll, ná tatyaina mir i colca C:\\Program Files\\MosaicView\\Thumbnails, lá mir i colca MosaicView. Lemya yassë ná qui haitalyë MosaicView: pusta i emminci nó haitalyë sa.\n\nLá ëa emmincë cómin PDF nuldë ló AES-256, hya hastainë. Windows, ya cenda tai carien i emmincë, lá polë latya tai. Lá ëa emmincë yú parman MOBI hya AZW3 varyaina ló DRM.",
     "metadata": "Istalë ComicVine",
     "metadata_content": "MosaicView lavë tulta imcarila i istalë emmaparmalyaron (essë, téma, nótë, tecindor, nauca quenta...) i istalehaurallo ComicVine, natsemen carna ló uomë.\n\nLé erya emmaparmo: latya emmaparma, san yuhta i cortangwa i tarmo airemmaron hya i nyarda Istalë. Rastando atta patinen latya: cila minyavë i téma, san i nótë ya hilya. I istalë ná tecina cómessë ComicInfo.xml i limnassë.\n\nLé úmëo: lanta er colca hya ambë i saremmanna ar cila « Tulta istalë úmessë », hya yuhta i véra cortangwa i tarmo airemmaron hya i nyarda Istalë. I rastando latya immo ilya cómen hirina (CBZ, CBR, CB7, CBT, PDF), minë apa minë. I cómi ú CBZ nar vistainë imcarila mir CBZ apa i tecië i istaléo.\n\nLatil API: lehta latil API ComicVine ná maurina. I tamma rastuva lyë hirien sa. Ná tultaina comicvine.gamespot.com, apa cariëlyo essë i natsemenessë. I latil lá ná oialë hepina latina: ná nulda ló Windows DPAPI ar ná cendima er ló esselya Windows.\n\nLanyar i API: lanyar sinë nar panyainë ló ComicVine ar lá nar pellimë.\n• 200 iquistar ilya astassë ar ilya lúmessë. Qui lanya sina ná rahtaina, i cesier loitar tenna metta i lúmëo.\n• Ingëa 100 tyardar ilya iquistassë: i cesier témaron ó rimbë nóti maurar rimbë iquistar.\n• 1 iquista ilya lúmincessë ná lavina ló i natsemen. Varnassen, MosaicView hora 2 lúminci imbë ilya iquista, pan ambë lintë iquistar polir tulya lúmëa pustier.\n\nNostali tengession ComicVine: tengessë parmalasseo ComicVine polë náva atta nostalessë, yárierya ve. MosaicView hanya yúyo.\n• Nostalë sí: comicvine.gamespot.com/.../4000-XXXXX nótin, comicvine.gamespot.com/.../4050-XXXXX témen.\n• Yára nostalë: comicvine.com/.../37-XXXXX nótin (i nótë apa i tië ná i imya; er i essë i natsemeno ar i yesta nar vistainë).\n\nTamma sina ná aqua tulcaina i latina tengwestassë {scraper}.",
     "page_types": "Nostalë parmalassëo",
@@ -2174,6 +2206,7 @@
     "check_for_updates": "Tyasta enhanyalë",
     "batch_cb7_to_cbz": "CB7 → CBZ",
     "batch_cbt_to_cbz": "CBT → CBZ",
+    "batch_djvu_to_cbz": "DjVu → CBZ",
     "show_changelog": "Nyárë vistiéron",
     "webpage": "Natse-parmalassë",
     "zip_recompress_default": "Ensanga senya lestanen",

@@ -1,6 +1,6 @@
 ---
 name: check-embedded-versions
-description: Vérifier les versions des logiciels embarqués dans MosaicView (7-Zip, UnRAR, PyMuPDF, Pillow, lxml, PySide6/Qt) face aux dernières publiées (retard de sécurité). À invoquer sur demande explicite ou avant une compilation PyInstaller destinée à être distribuée.
+description: Vérifier les versions des logiciels embarqués dans MosaicView (7-Zip, UnRAR, PyMuPDF, Pillow, lxml, PySide6/Qt, djvu-rs) face aux dernières publiées (retard de sécurité). À invoquer sur demande explicite ou avant une compilation PyInstaller destinée à être distribuée.
 ---
 
 # Vérification des versions des logiciels externes embarqués — MosaicView
@@ -11,7 +11,7 @@ Ces composants sont du code natif C/C++ qui parse des fichiers téléchargés no
 
 Historique de CVE réelles sur ces composants : UnRAR CVE-2022-30333 (RCE exploitée contre Zimbra), 7-Zip CVE-2024-11477 / CVE-2025-53816/53817 (corruption mémoire parsing RAR, corrigées en 25.00), libwebp CVE-2023-4863 (0-day exploité, touche Pillow via .webp), MuPDF (flux continu de bugs mémoire PDF).
 
-## Les 6 composants et où ils vivent
+## Les 7 composants et où ils vivent
 
 | Composant | Emplacement | Utilisé pour |
 |---|---|---|
@@ -21,6 +21,7 @@ Historique de CVE réelles sur ces composants : UnRAR CVE-2022-30333 (RCE exploi
 | Pillow | package pip dans `.venv` | décodage de chaque image de chaque page |
 | lxml (libxml2) | package pip dans `.venv` | analyse du HTML des pages web lors de l'import web (`lxml.html.fromstring`, `web_import_qt.py`, import facultatif avec repli) |
 | PySide6 (Qt) | package pip dans `.venv` | décodage des couvertures téléchargées depuis ComicVine (`QImage.fromData`, `comicvine_dialog_qt.py`) ; QtNetwork embarqué |
+| djvu-rs | package pip dans `.venv` (module compilé en Rust), et dépendance Rust de la DLL des vignettes (`thumbnail_provider/djvu_cover/Cargo.toml`, même version) | décodage des documents DjVu (`djvu_book.py`), dans le process de l'application, et vignettes des DjVu dans l'Explorateur ; sa licence et celles des bibliothèques Rust qu'il contient sont recopiées dans `licenses/djvu-rs/LICENSE.txt` (skill `license-window`), à refaire à chaque mise à jour |
 
 Écartés après examen : **tifffile** (lit, en repli, les pages de TIFF externes que Pillow ne sait pas décoder dans `entries.py`, mais Python pur, pas de code natif) et **opencv** (`deskew.py`, ne traite que des tableaux déjà décodés par Pillow, jamais des données externes).
 
@@ -48,7 +49,7 @@ Croiser avec `requirements.txt` (liste de référence des dépendances du projet
 ./unrar/UnRAR.exe | head -2        # ex. "UNRAR 7.11 x64 freeware"
 
 # Packages pip de l'environnement de build/exécution
-.venv/Scripts/python.exe -m pip show PyMuPDF Pillow lxml PySide6 | grep -E "^(Name|Version)"
+.venv/Scripts/python.exe -m pip show PyMuPDF Pillow lxml PySide6 djvu-rs | grep -E "^(Name|Version)"
 ```
 
 Lancer `7z.exe`/`UnRAR.exe` sans argument est sans danger (affichage d'aide/bannière uniquement).
@@ -66,6 +67,7 @@ Chercher sur le web (WebSearch/WebFetch), à chaque fois, même si l'état de r�
 - Pillow : https://pypi.org/project/pillow/
 - lxml : https://pypi.org/project/lxml/ (changelog : https://lxml.de/changes-<version>.html)
 - PySide6 : https://pypi.org/project/PySide6/ (avis de sécurité Qt : https://www.qt.io/blog, recherche « security advisory »)
+- djvu-rs : https://pypi.org/project/djvu-rs/ (changelog : https://github.com/matyushkin/djvu-rs/blob/main/CHANGELOG.md)
 
 **Piège PyPI** : la page HTML d'un projet PyPI peut ne pas se charger via WebFetch (« A required part of this site couldn't load ») ; l'API JSON `https://pypi.org/pypi/<projet>/json` (champ `info.version`) répond dans ce cas.
 
@@ -80,6 +82,7 @@ Présenter un tableau version embarquée / dernière version / état (✅ récen
 - **7-Zip** : remplacer `7zip/7z.exe` et `7zip/7z.dll` par ceux d'une installation standard (Program Files\7-Zip). Garder `7zip/license.txt`.
 - **UnRAR** : remplacer `unrar/UnRAR.exe` par celui de rarlab (UnRAR for Windows, version ligne de commande). Garder `unrar/license.txt`.
 - **PyMuPDF / Pillow / lxml / PySide6** : `.venv/Scripts/python.exe -m pip install -U pymupdf pillow lxml pyside6` (PySide6 met aussi à jour `PySide6_Essentials`, `PySide6_Addons` et `shiboken6`).
+- **djvu-rs** : deux copies, toujours à la même version : le paquet Python (MosaicView) et la dépendance Rust de la DLL des vignettes (`thumbnail_provider/djvu_cover/Cargo.toml`, `djvu-rs = "=<version>"`). `.venv/Scripts/python.exe -m pip install -U djvu-rs`, puis la même version dans `requirements.txt` (`djvu-rs==<version>`, version exacte) et dans `Cargo.toml`, `cargo update -p djvu-rs --manifest-path thumbnail_provider/djvu_cover/Cargo.toml` (met à jour `Cargo.lock`), recompilation de la DLL et `thumbnail_provider/tests/cases_djvu.py` (pixels identiques des deux côtés), skill `explorer-thumbnails`. Puis refaire `licenses/djvu-rs/LICENSE.txt` : `LICENSE`, deux lignes vides, puis `THIRD_PARTY_NOTICES`, tous deux pris dans `djvu_rs-<version>.dist-info/licenses` du paquet installé (la liste des bibliothèques Rust qu'il contient change d'une version à l'autre). Relire le changelog : l'API utilisée par `djvu_book.py` (`Document.open`, `page_count`, `page`, `width`, `height`, `dpi`, `render().to_pil()`, `djvu_rs.Error`) ne doit pas avoir changé. Revérifier aussi dans les sources de la nouvelle version (archive source sur PyPI, `crates/djvu-jb2/src/image.rs`) que djvu-rs plafonne toujours lui-même la taille d'un masque JB2 (`MAX_PIXELS`, 64 millions de pixels dans la version 0.46.0) : `djvu_book.py` ne contrôle pas ce masque et compte sur ce plafond (skill `archive-image-loading`, section DjVu). Plafond retiré ou relevé : le signaler à l'utilisateur avant de livrer la mise à jour.
 - **Dépendances arrivées avec la mise à jour** : lire la ligne « Successfully installed » de pip. Tout paquet qui n'y était pas avant doit être examiné : est-il embarqué par les deux `.spec` (`MosaicView_ONE_DIR.spec`, `MosaicView_ONE_FILE.spec`, via un `collect_all` ou un import suivi par PyInstaller), et est-il chargé au démarrage d'une bibliothèque que l'application importe ? Si MosaicView ne s'en sert pas, l'exclure des deux `.spec` (liste `excludes`, et filtre du `collect_all` concerné s'il se trouve à l'intérieur du paquet collecté). Mesurer au besoin le coût d'un import par `.venv/Scripts/python.exe -X importtime -c "import <module>"`.
 - **Piège PyMuPDF — module d'IA `pymupdf.layout`** : depuis PyMuPDF 2.0, pip installe d'office `pymupdf4llm`, `pymupdf_layout`, `onnxruntime` et `networkx`, et `import pymupdf` charge `pymupdf.layout` (sous-paquet de `pymupdf`, avec ses modèles ONNX) dans un `try/except ImportError`. Inutile pour MosaicView, il ajouterait environ 100 Mo à l'exe et environ 2 s à chaque démarrage d'un process PDF (`_spawn_pdf_process`, `PdfProbe`). Les deux `.spec` l'écartent : `excludes` (`'pymupdf.layout', 'pymupdf4llm', 'pymupdf_layout', 'onnxruntime', 'networkx'`) et filtre `_not_layout` sur le résultat de `collect_all('pymupdf')`. PyMuPDF fonctionne normalement sans lui. Après une mise à jour de PyMuPDF, vérifier que ces noms sont toujours les bons (module renommé, nouvelle dépendance du même genre) : `collect_all('pymupdf')` ne doit plus rendre aucun fichier `.onnx`. En mode développement, le module reste chargé tant qu'il est installé dans `.venv`.
 - **Cohérence `requirements.txt`** : si la mise à jour corrige une CVE (ou si une version minimale est requise pour être sûr), relever le minimum correspondant dans `requirements.txt` (ex. passer `Pillow>=10.0` à `Pillow>=X`) — sinon une installation depuis les sources sur une autre machine peut satisfaire `requirements.txt` tout en retombant sur une version vulnérable. Ne pas y toucher pour une mise à jour purement fonctionnelle.

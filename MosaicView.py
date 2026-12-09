@@ -9,7 +9,7 @@ Architecture :
   - modules/          : modules logique métier (state, entries, localization…)
 """
 
-__version__ = "1.11.2"
+__version__ = "1.11.3"
 
 import sys
 import os
@@ -915,6 +915,10 @@ class MainWindow(QMainWindow):
         from modules.qt.license_dialog_qt import show_full_miniz_license_window_qt
         show_full_miniz_license_window_qt(self._active_panel)
 
+    def _show_full_djvu_rs_license(self):
+        from modules.qt.license_dialog_qt import show_full_djvu_rs_license_window_qt
+        show_full_djvu_rs_license_window_qt(self._active_panel)
+
     def _on_comic(self, action):
         """Raccourci d'une commande sur la BD du panneau actif : sans effet
         tant qu'il affiche un sous-dossier, où l'on ne peut que remonter,
@@ -1481,7 +1485,7 @@ def main():
 
     # ── Ouverture via association de fichier Windows ───────────────────────
     _COMIC_EXTS = {'.cbz', '.cbr', '.cb7', '.cbt', '.epub', '.pdf',
-                   '.mobi', '.azw', '.azw3', '.prc',
+                   '.mobi', '.azw', '.azw3', '.prc', '.djvu', '.djv',
                    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp',
                    '.tiff', '.tif', '.ico', '.avif', '.jfif', '.pjpeg', '.pjp'}
 

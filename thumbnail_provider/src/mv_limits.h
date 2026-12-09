@@ -62,4 +62,10 @@ constexpr std::uint64_t kMaxNamesSize = 32ull * 1024 * 1024;
 // le sommaire entier d'un ZIP (noms, champs supplémentaires et commentaires)
 constexpr std::uint64_t kMaxZipDirectory = 64ull * 1024 * 1024;
 
+// Propre à la DLL : taille d'un document DjVu. djvu-rs demande le document
+// entier en mémoire : la DLL lui donne un tampon de cette taille, où seules les
+// parties utiles à la première page sont lues (djvu_cover/src/lib.rs). Les
+// tailles d'un DjVu tiennent sur 4 octets : au-delà de 4 Go, pas de miniature.
+constexpr std::uint64_t kMaxDjvuFile = 4ull * 1024 * 1024 * 1024;
+
 }  // namespace mv

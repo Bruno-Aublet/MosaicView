@@ -563,7 +563,17 @@ class _PreviewWorker(QThread):
             img = None
             from modules.qt.archive_names import IMAGE_EXTS
 
-            if ext in ('.cbz', '.zip', '.cbt', '.cbr', '.cb7', '.mobi', '.azw', '.azw3', '.prc'):
+            if ext in ('.djvu', '.djv'):
+                # Première page rendue directement à la taille de l'aperçu : la
+                # page entière en PNG (first_page) prenait plusieurs secondes
+                try:
+                    from modules.qt.djvu_book import DjvuBook
+                    if not self.cancelled:
+                        with DjvuBook(self.abs_path) as book:
+                            img = book.cover(self.max_w, self.max_h)
+                except Exception:
+                    pass  # repli : pas de couverture (image vide émise)
+            elif ext in ('.cbz', '.zip', '.cbt', '.cbr', '.cb7', '.mobi', '.azw', '.azw3', '.prc'):
                 # Première page, celle que montre l'ouverture de la BD, lue par
                 # les lecteurs communs (taille limitée, homonymes, liens TAR ;
                 # livre MOBI : ordre de lecture, livre protégé par DRM sans
@@ -4094,11 +4104,12 @@ class LibraryWindow(AppWindowMixin, QWidget):
         else:
             self._action_fetch_metadata()
 
-    _CONVERTIBLE_EXTS = ('.cbr', '.cb7', '.cbt')
+    # Convertis un par un par _convert_file_to_cbz (lecture par LoadWorker)
+    _CONVERTIBLE_EXTS = ('.cbr', '.cb7', '.cbt', '.djvu', '.djv')
 
     def _convertible_selection(self) -> list:
         """[(id, chemin)] des fichiers sélectionnés convertibles en CBZ :
-        archives CBR/CB7/CBT, PDF, images (archive_names.IMAGE_EXTS), présents
+        archives CBR/CB7/CBT, documents DjVu, PDF, images (archive_names.IMAGE_EXTS), présents
         sur le disque. Les autres lignes de la sélection (CBZ, vidéos…) sont
         ignorées."""
         if not self._db:
@@ -4114,7 +4125,8 @@ class LibraryWindow(AppWindowMixin, QWidget):
 
     def _can_convert_selection(self) -> bool:
         """« Convertir en CBZ » : au moins un fichier convertible (archive
-        CBR/CB7/CBT, PDF, image) ; jamais pendant une conversion par lot."""
+        CBR/CB7/CBT, document DjVu, PDF, image) ; jamais pendant une
+        conversion par lot."""
         if self._batch_chain_running:
             return False
         return bool(self._convertible_selection())
@@ -4141,7 +4153,7 @@ class LibraryWindow(AppWindowMixin, QWidget):
         """Plusieurs fichiers sélectionnés : convertis par les traitements par
         lot (fenêtre de confirmation, case de suppression définitive,
         progression, journal), un lot par type de fichier, enchaînés (CBR,
-        CB7, CBT, PDF, puis images, avec la question « un CBZ par image /
+        CB7, CBT, DjVu, PDF, puis images, avec la question « un CBZ par image /
         toutes dans un seul CBZ » si elles sont toutes dans un même dossier,
         un CBZ par image sinon). Après chaque lot, la base est mise à jour
         (_index_after_batch). Les lots n'affichent pas leur résumé : un seul
@@ -4157,17 +4169,17 @@ class LibraryWindow(AppWindowMixin, QWidget):
         from modules.qt import batch_dialogs_qt as batches
         from modules.qt.archive_names import IMAGE_EXTS
         from modules.qt.batch_claims import files_in_running_batch
-        launchers = (('.cbr', batches.batch_convert_cbr_to_cbz_confirm),
-                     ('.cb7', batches.batch_convert_cb7_to_cbz_confirm),
-                     ('.cbt', batches.batch_convert_cbt_to_cbz_confirm),
-                     ('.pdf', batches.batch_convert_pdf_to_cbz_confirm),
-                     ('image', batches.batch_convert_image_list))
-        image_exts = set(IMAGE_EXTS)
+        # Extensions de chaque lot, dans l'ordre de la chaîne
+        launchers = ((('.cbr',), batches.batch_convert_cbr_to_cbz_confirm),
+                     (('.cb7',), batches.batch_convert_cb7_to_cbz_confirm),
+                     (('.cbt',), batches.batch_convert_cbt_to_cbz_confirm),
+                     (batches.DJVU_EXTENSIONS, batches.batch_convert_djvu_to_cbz_confirm),
+                     (('.pdf',), batches.batch_convert_pdf_to_cbz_confirm),
+                     (tuple(IMAGE_EXTS), batches.batch_convert_image_list))
         queue = []
-        for kind, launcher in launchers:
+        for extensions, launcher in launchers:
             group = [(i, p) for i, p in items
-                     if (os.path.splitext(p)[1].lower() in image_exts if kind == 'image'
-                         else os.path.splitext(p)[1].lower() == kind)]
+                     if os.path.splitext(p)[1].lower() in extensions]
             if group:
                 queue.append((launcher, group))
         if not queue:
@@ -4285,7 +4297,8 @@ class LibraryWindow(AppWindowMixin, QWidget):
                 self._refresh_row_after_convert(comic_id, new_files[0])
 
     def _action_convert_to_cbz(self):
-        """Point d'entrée menu contextuel : une seule archive CBR/CB7/CBT est
+        """Point d'entrée menu contextuel : une seule archive CBR/CB7/CBT ou un
+        seul document DjVu est
         convertie directement (_convert_file_to_cbz, même dossier, même nom,
         question « Supprimer l'original ? ») ; un seul PDF ou une seule image
         par le lot de son type, suivi de la même question
@@ -4306,7 +4319,8 @@ class LibraryWindow(AppWindowMixin, QWidget):
             self._convert_by_batches(items)
 
     def _convert_file_to_cbz(self, abs_path: str, old_id: int, on_done=None):
-        """Convertit une archive .cbr/.cb7/.cbt en .cbz (même dossier, même
+        """Convertit une archive .cbr/.cb7/.cbt ou un document DjVu (pages
+        rendues en PNG) en .cbz (même dossier, même
         nom, ou le suivant de libre s'il est pris). Non bloquant : extraction
         dans un thread (LoadWorker), avec une question de correction d'extension
         propre à la conversion si le format réel détecté diffère de l'extension

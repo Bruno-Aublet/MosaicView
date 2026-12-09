@@ -2173,7 +2173,8 @@ def _write_apply_new_names(parent, canvas, callbacks, _done, state):
                                     _write_cbz, lambda: _done(False))
         return
 
-    elif ext in (".cbr", ".cb7", ".cbt", ".epub", ".pdf", ".mobi", ".azw", ".azw3", ".prc"):
+    elif ext in (".cbr", ".cb7", ".cbt", ".epub", ".pdf", ".mobi", ".azw", ".azw3", ".prc",
+                 ".djvu", ".djv"):
         # Conversion : l'ancien format ne peut pas être réécrit, un nouveau
         # CBZ est demandé, puis la suppression de l'original est proposée.
         # Seuls les textes de la confirmation diffèrent pour un PDF.

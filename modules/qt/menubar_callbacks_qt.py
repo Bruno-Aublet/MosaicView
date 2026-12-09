@@ -74,6 +74,7 @@ def build_menubar_callbacks(mw) -> dict:
         "batch_convert_cbr_to_cbz": mw._batch_convert_cbr_to_cbz,
         "batch_convert_cb7_to_cbz": mw._batch_convert_cb7_to_cbz,
         "batch_convert_cbt_to_cbz": mw._batch_convert_cbt_to_cbz,
+        "batch_convert_djvu_to_cbz": mw._batch_convert_djvu_to_cbz,
         "batch_convert_pdf_to_cbz": mw._batch_convert_pdf_to_cbz,
         "batch_convert_img_to_cbz": mw._batch_convert_img_to_cbz,
         "batch_check_extensions":   mw._batch_check_extensions,
@@ -198,6 +199,7 @@ def build_menubar_callbacks(mw) -> dict:
         "show_full_unrar_license":  mw._show_full_unrar_license,
         "show_full_7zip_license":   mw._show_full_7zip_license,
         "show_full_miniz_license":  mw._show_full_miniz_license,
+        "show_full_djvu_rs_license": mw._show_full_djvu_rs_license,
         "show_full_piqad_license":   mw._show_full_piqad_license,
         "show_full_tengwar_license": mw._show_full_tengwar_license,
         # ── Sélection (contexte image) ────────────────────────────────────────

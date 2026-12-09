@@ -56,6 +56,8 @@ ALLOWED |= {
     "Tiếng", "Việt", "latin", "comicvine", "gamespot", "com", "xlsx", "Cymraeg", "tlhIngan", "Hol",
     # Livres MOBI/AZW3 : formats, extensions et fichier annexe (.azw.res)
     "AZW", "PRC", "mobi", "azw3", "prc", "azw", "res",
+    # Documents DjVu : format, sigles, extensions et décodeur (djvu-rs)
+    "DjVu", "DJVU", "DJV", "djvu", "djv", "rs",
 }
 
 # Faux sens vérifiés de l'ancien lexique (section 1 du lexique), et mots d'autres langues.

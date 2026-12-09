@@ -30,7 +30,8 @@ CLSID = "{8BD7A98C-D1BA-49F7-9978-6B5F7219554F}"
 # Interface IThumbnailProvider : clé ShellEx qui désigne le fournisseur de
 # miniatures d'une extension
 THUMBNAIL_HANDLER = "{e357fccd-a995-4576-b01f-234630154e96}"
-EXTENSIONS = (".cbz", ".cbr", ".cb7", ".cbt", ".epub", ".pdf", ".mobi", ".azw", ".azw3", ".prc")
+EXTENSIONS = (".cbz", ".cbr", ".cb7", ".cbt", ".epub", ".pdf", ".mobi", ".azw", ".azw3", ".prc",
+              ".djvu", ".djv")
 
 DLL_NAME = "MosaicViewThumbnails.dll"
 SEVENZIP_NAME = "7z.dll"

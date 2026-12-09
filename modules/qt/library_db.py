@@ -25,7 +25,10 @@ except ImportError:
 
 # Extensions supportées
 _ARCHIVE_EXTS   = {'.cbz', '.cbr', '.cb7', '.cbt', '.zip'}
-_EBOOK_EXTS     = {'.epub', '.mobi', '.azw', '.azw3', '.prc', '.kfx', '.kepub'}
+_EBOOK_EXTS     = {'.epub', '.mobi', '.azw', '.azw3', '.prc', '.kfx', '.kepub',
+                   '.djvu', '.djv'}
+# Documents DjVu : pages comptées par le décodeur (djvu_book), sans rendu
+_DJVU_EXTS      = {'.djvu', '.djv'}
 _VIDEO_EXTS     = {'.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm',
                    '.m4v', '.mpg', '.mpeg', '.3gp', '.ts', '.m2ts', '.vob',
                    '.ogv', '.rm', '.rmvb', '.divx', '.asf', '.f4v',
@@ -313,6 +316,12 @@ def _count_pages(filepath, pdf_probe=None, kind=_DETECT):
                 return len(archive.images())
         elif ext == '.pdf':
             return pdf_probe.page_count(filepath) if pdf_probe else None
+        elif ext in _DJVU_EXTS:
+            # Nombre de pages lu dans le document, aucune page rendue ; un
+            # document refusé (ArchiveRefusedError) reste sans nombre
+            from modules.qt.djvu_book import DjvuBook
+            with DjvuBook(filepath) as book:
+                return len(book.pages)
         elif ext in ('.tiff', '.tif'):
             from PIL import Image
             with Image.open(filepath) as img:

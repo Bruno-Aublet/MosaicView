@@ -69,23 +69,32 @@ def load_files():
 
 def test_each_lot_gets_its_files_in_subfolders(tmp_path):
     touch(tmp_path, "b.cbr", "a.CBR", "sous/c.cb7", "d.cbt", "e.PDF", "p01.jpg",
-          "sous/p02.png", "f.cbz", "g.zip", "h.epub", "notes.txt")
+          "sous/p02.png", "f.cbz", "g.zip", "h.epub", "notes.txt", "i.djvu", "sous/j.DJV")
     found = load_files()([str(tmp_path)], natural_key)
     names = {kind: [os.path.basename(f) for f in files] for kind, files in found.items()}
     assert names == {"cbr": ["a.CBR", "b.cbr"], "cb7": ["c.cb7"], "cbt": ["d.cbt"],
-                     "pdf": ["e.PDF"], "img": ["p01.jpg", "p02.png"]}
+                     "djvu": ["i.djvu", "j.DJV"], "pdf": ["e.PDF"],
+                     "img": ["p01.jpg", "p02.png"]}
 
 
 # ---------------------------------------------------------------------------
 # Étapes et enchaînement
 # ---------------------------------------------------------------------------
 
+def load_steps():
+    return ast_loader.load(MODULE, {"_convert_all_steps", "_CONVERT_ALL_DOCUMENT_KINDS"},
+                           _ImgModeDialog=FAKE_IMG_MODE)["_convert_all_steps"]
+
+
+# Renommages d'un fichier mal nommé par un lot (_extra_lines, _section_message)
+LOT_RENAMES = ast_loader.load(MODULE, {"_LOT_RENAMES"})["_LOT_RENAMES"]
+
+
 def test_steps_check_extensions_first_then_each_lot():
-    steps = ast_loader.load(MODULE, {"_convert_all_steps"},
-                            _ImgModeDialog=FAKE_IMG_MODE)["_convert_all_steps"]
+    steps = load_steps()
     assert steps(["A", "B"], FAKE_IMG_MODE.MODE_ONE_PER_IMAGE) == [
-        ("extensions", None), ("cbr", None), ("cb7", None), ("cbt", None), ("pdf", None),
-        ("img", None), ("recompress", None)]
+        ("extensions", None), ("cbr", None), ("cb7", None), ("cbt", None), ("djvu", None),
+        ("pdf", None), ("img", None), ("recompress", None)]
     assert steps(["A"], None)[-2:] == [("img", None), ("recompress", None)]
     # Toutes les images dans un seul CBZ : un CBZ par dossier déposé
     assert steps(["A", "B"], FAKE_IMG_MODE.MODE_ALL_IN_ONE)[-3:] == [
@@ -106,7 +115,8 @@ class Chain:
         self.ns = ast_loader.load(
             MODULE, {"_run_convert_all", "_convert_all_steps", "_convert_all_step_files",
                      "convert_all_files", "_CONVERT_ALL_EXTENSIONS", "CONVERT_ALL_KINDS",
-                     "_note_busy", "_path_key", "recompress_step_files"},
+                     "_CONVERT_ALL_DOCUMENT_KINDS", "_note_busy", "_path_key",
+                     "recompress_step_files"},
             os=os, walk_without_links=walk_without_links, IMAGE_EXTS=IMAGE_EXTS,
             _ImgModeDialog=FAKE_IMG_MODE, extension_check_files=self.extension_files,
             files_in_running_batch=files_in_running_batch,
@@ -323,7 +333,7 @@ def test_cancelled_extension_step_renames_nothing(tmp_path):
 def load_log():
     return ast_loader.load(
         MODULE, {"_write_convert_all_log", "_convert_all_counts", "log_line", "log_title",
-                 "_CONVERT_ALL_LABELS", "_LOT_RENAMES"},
+                 "_CONVERT_ALL_LABELS", "_LOT_RENAMES", "_CONVERT_ALL_DOCUMENT_KINDS"},
         os=os, _wt=_tr, log_text=lambda t: t,
         unique_log_path=lambda d, kind, now: os.path.join(d, f"Log_{kind}.txt"))
 
@@ -421,7 +431,8 @@ def test_log_without_interruption_has_no_stopped_line(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_summary_lines_of_the_extension_step():
-    chain = ast_loader.load_methods(MODULE, "_ChainSummaryDialog", {"_extra_lines"}, _=_tr)
+    chain = ast_loader.load_methods(MODULE, "_ChainSummaryDialog", {"_extra_lines"}, _=_tr,
+                                    _LOT_RENAMES=LOT_RENAMES)
     data = {"renamed_count": 2, "kept_count": 0, "unknown_count": 1, "errors_count": 0,
             "well_named": 5}
     assert chain._extra_lines("extensions", data) == [
@@ -434,7 +445,8 @@ def test_summary_lines_of_the_extension_step():
 
 def test_summary_lines_of_the_recompression_step():
     chain = ast_loader.load_methods(MODULE, "_ChainSummaryDialog",
-                                    {"_extra_lines", "_section_message"}, _=_tr)
+                                    {"_extra_lines", "_section_message"}, _=_tr,
+                                    _LOT_RENAMES=LOT_RENAMES)
     data = {"total": 4, "recompressed_count": 2, "already_optimal_count": 1,
             "renamed_count": 0}
     assert chain._section_message("recompress", data) == (
@@ -446,9 +458,9 @@ def test_summary_lines_of_the_recompression_step():
 
 
 def test_confirmation_announces_the_recompression_and_its_level():
-    details = ast_loader.load(MODULE, {"_convert_all_details"}, _=_tr,
-                              _ImgModeDialog=FAKE_IMG_MODE)["_convert_all_details"]
-    counts = {"cbr": 1, "cb7": 0, "cbt": 0, "pdf": 0, "img": 0}
+    details = ast_loader.load(MODULE, {"_convert_all_details", "_CONVERT_ALL_DOCUMENT_KINDS"},
+                              _=_tr, _ImgModeDialog=FAKE_IMG_MODE)["_convert_all_details"]
+    counts = {"cbr": 1, "cb7": 0, "cbt": 0, "djvu": 0, "pdf": 0, "img": 0}
     lines = details(2, counts, None, 3, 6)
     assert lines[-1] == "dialogs.batch_all.detail_recompress [('count', 3), ('level', 6)]"
     assert not any("recompress" in line for line in details(2, counts, None, 0, 6))
@@ -457,7 +469,8 @@ def test_confirmation_announces_the_recompression_and_its_level():
 def test_section_messages_never_end_with_the_directory():
     """Résumé unique : chaque section dit son lot et son compte, jamais
     « dans le répertoire : » (les dossiers sont listés une fois, en bas)."""
-    chain = ast_loader.load_methods(MODULE, "_ChainSummaryDialog", {"_section_message"}, _=_tr)
+    chain = ast_loader.load_methods(MODULE, "_ChainSummaryDialog", {"_section_message"}, _=_tr,
+                                    _LOT_RENAMES=LOT_RENAMES)
     lot = {"converted_count": 2, "total": 3, "has_errors": True}
     assert chain._section_message("cbr", lot) == (
         "dialogs.batch_all.section_kind_errors [('count', 2), ('kind', 'CBR'), ('total', 3)]")
@@ -515,8 +528,7 @@ def test_every_choice_of_the_window_leads_to_a_treatment():
                                                           "batch_library"}
     assert set(_dict_keys(DROP_HANDLER, "single")) == set(STEP_KINDS)
     # Les traitements du groupe sont ceux de la conversion complète
-    steps = ast_loader.load(MODULE, {"_convert_all_steps"},
-                            _ImgModeDialog=FAKE_IMG_MODE)["_convert_all_steps"]
+    steps = load_steps()
     chain = {"img" if kind == "img_single" else kind
              for kind, _folder in steps(["A"], FAKE_IMG_MODE.MODE_ONE_PER_IMAGE)}
     assert chain == set(STEP_KINDS)
@@ -622,8 +634,7 @@ def test_group_shows_a_partial_selection():
 
 
 def test_only_the_checked_steps_are_chained():
-    steps = ast_loader.load(MODULE, {"_convert_all_steps"},
-                            _ImgModeDialog=FAKE_IMG_MODE)["_convert_all_steps"]
+    steps = load_steps()
     assert steps(["A"], None, {"cb7", "cbt"}) == [("cb7", None), ("cbt", None)]
     assert steps(["A", "B"], FAKE_IMG_MODE.MODE_ALL_IN_ONE, {"img", "recompress"}) == [
         ("img_single", "A"), ("img_single", "B"), ("recompress", None)]

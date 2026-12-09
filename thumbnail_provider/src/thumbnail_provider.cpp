@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "archive_cover.h"
+#include "djvu_cover.h"
 #include "image_decode.h"
 #include "pdf_render.h"
 
@@ -72,6 +73,8 @@ IFACEMETHODIMP ThumbnailProvider::GetThumbnail(UINT size, HBITMAP* bitmap, WTS_A
                     return E_FAIL;
                 }
                 break;
+            case Cover::Djvu:
+                return make_djvu_thumbnail(stream_.Get(), size, bitmap, alpha);
             case Cover::Absent:
                 return E_FAIL;
         }

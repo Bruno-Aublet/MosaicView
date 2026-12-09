@@ -49,6 +49,8 @@ ALLOWED |= {
     "Tiếng", "Việt", "latin", "comicvine", "gamespot", "com", "xlsx",
     # Livres MOBI/AZW3 : formats, extensions et fichier annexe (.azw.res)
     "AZW", "PRC", "mobi", "azw3", "prc", "azw", "res",
+    # Documents DjVu : format, sigles, extensions et décodeur (djvu-rs)
+    "DjVu", "DJVU", "DJV", "djvu", "djv", "rs",
 }
 
 FORBIDDEN = {

@@ -55,6 +55,7 @@ _TYPE_TO_EXT = {
     # Livre KF8 seul : .azw3, choisi par mobi_book.mobi_extension là où le
     # fichier est renommé
     "MOBI": ".mobi",
+    "DJVU": ".djvu",
 }
 
 
@@ -442,6 +443,9 @@ class LoadWorker(QThread):
         ".azw":  "MOBI",
         ".azw3": "MOBI",
         ".prc":  "MOBI",
+        # Deux extensions du même format : jamais renommées de l'une à l'autre
+        ".djvu": "DJVU",
+        ".djv":  "DJVU",
     }
     _ERROR_KEYS = {
         "CBZ":  "messages.errors.zip_invalid.message",
@@ -450,6 +454,7 @@ class LoadWorker(QThread):
         "CB7":  "messages.errors.7z_invalid.message",
         "CBT":  "messages.errors.cbt_invalid.message",
         "MOBI": "messages.errors.mobi_invalid.message",
+        "DJVU": "messages.errors.djvu_invalid.message",
     }
 
     @staticmethod
@@ -461,7 +466,8 @@ class LoadWorker(QThread):
         dossiers, vides compris ; pour un EPUB, ses images seules, dans
         l'ordre de lecture du livre (nommées par leur rang, epub_page_name) ;
         pour un MOBI ou un AZW3, ses images seules, déjà nommées par leur rang
-        dans l'ordre de lecture (mobi_book)."""
+        dans l'ordre de lecture (mobi_book) ; pour un DjVu, ses pages rendues
+        en PNG, nommées par leur rang (djvu_book)."""
         return archive.epub_pages() if archive.kind == "EPUB" else archive.members
 
     def _get_namelist(self, filepath, real_type):

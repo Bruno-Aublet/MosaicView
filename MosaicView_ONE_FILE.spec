@@ -20,6 +20,7 @@ datas = [
     ('7zip/7z.dll', '7zip'),
     ('7zip/license.txt', '7zip'),
     ('thumbnail_provider/third_party/miniz/LICENSE', 'thumbnail_provider/third_party/miniz'),
+    ('licenses/djvu-rs/LICENSE.txt', 'licenses/djvu-rs'),
     # Vignettes de l'Explorateur : copiée dans Program Files à l'activation
     # (explorer_thumbnails.install), avec 7zip/7z.dll
     ('thumbnail_provider/bin/MosaicViewThumbnails.dll', 'thumbnail_provider/bin'),
@@ -122,7 +123,7 @@ hiddenimports = [
     'rarfile',
     'win32clipboard', 'win32print', 'win32ui', 'win32con', 'win32crypt',
     'win32com', 'win32com.client', 'win32com.client.dynamic', 'pythoncom',
-    'numpy', 'tifffile', 'olefile', 'defusedxml', 'cv2',
+    'numpy', 'tifffile', 'olefile', 'defusedxml', 'cv2', 'djvu_rs',
 ]
 
 tmp_ret = collect_all('numpy')
@@ -220,6 +221,13 @@ except:
 
 try:
     tmp_ret = collect_all('defusedxml')
+    datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+except:
+    pass
+
+# Décodeur DjVu (modules/qt/djvu_book.py) : module compilé (Rust)
+try:
+    tmp_ret = collect_all('djvu_rs')
     datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 except:
     pass

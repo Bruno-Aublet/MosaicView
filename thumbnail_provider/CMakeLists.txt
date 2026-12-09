@@ -27,8 +27,16 @@ add_library(mv_thumbnails_core OBJECT
     src/py_text.cpp
     src/image_decode.cpp
     src/pdf_render.cpp
+    src/djvu_cover.cpp
     third_party/miniz/miniz.c
 )
+
+# Bibliothèque Rust des documents DjVu (djvu_cover/, autour de djvu-rs),
+# compilée par build.ps1 avant CMake
+set(MV_DJVU_COVER_LIB ${CMAKE_SOURCE_DIR}/build/djvu_cover/release/mv_djvu_cover.lib)
+if(NOT EXISTS ${MV_DJVU_COVER_LIB})
+    message(FATAL_ERROR "mv_djvu_cover.lib introuvable : compiler par build.ps1")
+endif()
 
 # MosaicViewThumbnails.dll : la DLL livrée et installée
 add_library(MosaicViewThumbnails SHARED src/MosaicViewThumbnails.def)
@@ -61,4 +69,8 @@ foreach(target MosaicViewThumbnails MosaicViewThumbnailsTest)
     # ce moteur
     target_link_libraries(${target} PRIVATE windowscodecs shlwapi ole32 oleaut32 uuid advapi32
                           windowsapp shcore)
+    # Bibliothèque Rust, et les bibliothèques de Windows qu'elle demande
+    # (cargo rustc -- --print native-static-libs)
+    target_link_libraries(${target} PRIVATE ${MV_DJVU_COVER_LIB}
+                          kernel32 ntdll userenv ws2_32 dbghelp synchronization)
 endforeach()

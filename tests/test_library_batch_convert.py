@@ -91,9 +91,10 @@ def batches(monkeypatch):
         return run
 
     fake = types.ModuleType("modules.qt.batch_dialogs_qt")
-    for kind in ("cbr", "cb7", "cbt", "pdf", "img"):
+    for kind in ("cbr", "cb7", "cbt", "djvu", "pdf", "img"):
         setattr(fake, f"batch_convert_{kind}_to_cbz_confirm", launcher(kind))
     fake.batch_convert_image_list = launcher("image")
+    fake.DJVU_EXTENSIONS = ('.djvu', '.djv')
 
     def single(parent, path, callbacks, kept, on_finished=None):
         calls.append(types.SimpleNamespace(kind="single", files=[path], kept=kept,
@@ -129,11 +130,12 @@ def files(tmp_path, *names):
     return paths
 
 
-def test_one_archive_is_converted_directly(tmp_path, batches):
-    lib = Library(files(tmp_path, "Aaaa.cbr"), [1])
+@pytest.mark.parametrize("name", ["Aaaa.cbr", "Aaaa.djvu", "Aaaa.DJV"])
+def test_one_archive_is_converted_directly(tmp_path, batches, name):
+    lib = Library(files(tmp_path, name), [1])
     assert lib._can_convert_selection()
     lib._action_convert_to_cbz()
-    assert lib.converted_one == ["Aaaa.cbr"] and batches == []
+    assert lib.converted_one == [name] and batches == []
 
 
 @pytest.mark.parametrize("name", ["Aaaa.pdf", "Aaaa.jpg"])
@@ -186,6 +188,18 @@ def test_cbz_and_missing_files_are_ignored(tmp_path, batches):
     paths = files(tmp_path, "Aaaa.cbz", "Bbbb.cbr") + [str(tmp_path / "Cccc.cbr")]
     lib = Library(paths, [1, 2, 3])
     assert [os.path.basename(p) for _i, p in lib._convertible_selection()] == ["Bbbb.cbr"]
+
+
+def test_djvu_documents_have_their_own_lot_before_the_pdf(tmp_path, batches):
+    """.djvu et .djv vont dans le même lot, entre les CBT et les PDF."""
+    paths = files(tmp_path, "Aaaa.pdf", "Bbbb.djvu", "Cccc.DJV", "Dddd.cbt")
+    lib = Library(paths, [1, 2, 3, 4])
+    lib._action_convert_to_cbz()
+    batches[0].finish([], ("cbt", data("t")))
+    assert [c.kind for c in batches] == ["cbt", "djvu"]
+    assert [os.path.basename(p) for p in batches[1].files] == ["Bbbb.djvu", "Cccc.DJV"]
+    batches[1].finish([], ("djvu", data("d")))
+    assert [c.kind for c in batches] == ["cbt", "djvu", "pdf"]
 
 
 def test_several_files_are_chained_by_type(tmp_path, batches):

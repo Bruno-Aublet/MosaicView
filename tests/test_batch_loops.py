@@ -1,5 +1,5 @@
 """Boucles complètes des traitements par lot (batch_dialogs_qt) : CBR, CB7,
-CBT et images → CBZ, images → un seul CBZ, recompression.
+CBT, DjVu et images → CBZ, images → un seul CBZ, recompression.
 
 Les briques (écriture du CBZ, copie des pages, relecture, réservations) sont
 testées ailleurs ; ici, c'est leur enchaînement, sur de vrais fichiers :
@@ -51,8 +51,9 @@ from fakes import Signal as _Signal, tr as _tr
 
 LOOPS = {"_run_cbr_conversion", "_run_cb7_conversion", "_run_cbt_conversion",
          "_run_img_conversion", "_run_imgs_to_single_cbz", "_run_recompress",
-         "_run_pdf_conversion"}
+         "_run_pdf_conversion", "_run_djvu_conversion"}
 HELPERS = {"_start_batch_thread", "_claim_file", "_raise_if_batch_stopped", "_BatchInterrupted",
+           "_emit_djvu_thumbnail", "_DJVU_RENAMES", "_LOT_RENAMES",
            "_BatchCancelled", "_batch_shutdown", "_batch_local", "_batch_threads",
            "_batch_thread_parents", "log_line", "log_title", "_failure_text", "_rename_misnamed",
            "count_ignored_files",
@@ -359,6 +360,7 @@ def batch(tmp_path, monkeypatch):
         show_batch_cbr_summary=summary, show_batch_cb7_summary=summary,
         show_batch_cbt_summary=summary, show_batch_img_summary=summary,
         show_batch_recompress_summary=summary, show_batch_pdf_summary=summary,
+        show_batch_djvu_summary=summary,
         _update_open_comics_compression=lambda parent, paths, level:
             holder["batch"].open_comics_updates.append((list(paths), level)),
         WrittenFileCheckError=utils.WrittenFileCheckError,
@@ -615,6 +617,65 @@ def test_cbt_pages_of_two_chapters_keep_reading_order_and_homonyms(batch):
     pages = cbz_pages(batch.folder / "Aaaa.cbz")
     assert [data for _name, data in pages] == [RED, GREEN, BLUE]
     assert len({name for name, _data in pages}) == 3
+
+
+# ---------------------------------------------------------------------------
+# DjVu → CBZ (vrai document de synthèse, tests/djvu_builder.py)
+# ---------------------------------------------------------------------------
+
+def make_djvu(path, *pages):
+    import djvu_builder as db
+    return db.write(path, list(pages) or [db.page(db.info(40, 60), db.background((200, 30, 30), 40, 60)),
+                                          db.page(db.info(32, 48), db.black_and_white(32, 48))])
+
+
+def test_djvu_converted_to_png_pages_then_sent_to_the_trash(batch):
+    """Pages dans l'ordre du document, en PNG : couleur (RGB), noir et blanc
+    pur (1 bit)."""
+    src = make_djvu(batch.folder / "Aaaa.djvu")
+    summary = run_archive_loop(batch, "_run_djvu_conversion", [src])
+    pages = cbz_pages(batch.folder / "Aaaa.cbz")
+    assert [name for name, _data in pages] == ["0001.png", "0002.png"]
+    assert [Image.open(io.BytesIO(data)).mode for _name, data in pages] == ["RGB", "1"]
+    assert batch.trashed == ["Aaaa.djvu"]
+    assert summary["converted_count"] == 1 and summary["errors_count"] == 0
+    assert no_temp_left(batch.folder)
+
+
+def test_djvu_with_an_unreadable_page_is_kept(batch):
+    import djvu_builder as db
+    src = make_djvu(batch.folder / "Aaaa.djv",
+                    db.page(db.info(16, 16)),
+                    db.page(db.info(16, 16), db.chunk(b"BGjp", b"\xff\xd8 pas un JPEG")))
+    before = open(src, "rb").read()
+    summary = run_archive_loop(batch, "_run_djvu_conversion", [src])
+    assert content(batch.folder) == ["Aaaa.djv"]
+    assert open(src, "rb").read() == before
+    assert batch.trashed == []
+    assert summary["converted_count"] == 0 and summary["errors_count"] == 1
+    assert no_temp_left(batch.folder)
+
+
+def test_zip_named_djvu_is_only_renamed(batch):
+    src = make_zip(batch.folder / "Aaaa.djvu", [("p01.png", RED)])
+    before = open(src, "rb").read()
+    summary = run_archive_loop(batch, "_run_djvu_conversion", [src])
+    assert content(batch.folder) == ["Aaaa.cbz"]
+    assert (batch.folder / "Aaaa.cbz").read_bytes() == before
+    assert batch.trashed == []
+    assert summary["renamed_cbz"] == 1 and summary["converted_count"] == 0
+    assert "('kind', 'DJVU→CBZ')" in batch.log(summary)
+
+
+def test_djvu_named_cbr_is_renamed_to_djvu(batch):
+    src = make_djvu(batch.folder / "Aaaa.cbr")
+    before = open(src, "rb").read()
+    summary = run_archive_loop(batch, "_run_cbr_conversion", [src])
+    assert content(batch.folder) == ["Aaaa.djvu"]
+    assert (batch.folder / "Aaaa.djvu").read_bytes() == before
+    assert batch.trashed == []
+    assert summary["renamed_djvu"] == 1
+    assert summary["converted_count"] == 0 and summary["errors_count"] == 0
 
 
 # ---------------------------------------------------------------------------

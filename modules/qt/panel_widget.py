@@ -76,6 +76,7 @@ from modules.qt.batch_dialogs_qt import (
     batch_convert_cbr_to_cbz as _qt_batch_cbr,
     batch_convert_cb7_to_cbz as _qt_batch_cb7,
     batch_convert_cbt_to_cbz as _qt_batch_cbt,
+    batch_convert_djvu_to_cbz as _qt_batch_djvu,
     batch_convert_pdf_to_cbz as _qt_batch_pdf,
     batch_convert_img_to_cbz as _qt_batch_img,
     batch_check_extensions as _qt_batch_extensions,
@@ -1005,6 +1006,9 @@ class PanelWidget(QWidget):
     def _batch_convert_cbt_to_cbz(self):
         _qt_batch_cbt(self, self._get_batch_callbacks())
 
+    def _batch_convert_djvu_to_cbz(self):
+        _qt_batch_djvu(self, self._get_batch_callbacks())
+
     def _batch_convert_pdf_to_cbz(self):
         _qt_batch_pdf(self, self._get_batch_callbacks())
 
@@ -1131,6 +1135,9 @@ class PanelWidget(QWidget):
 
     def _show_full_miniz_license(self):
         self._main_window._show_full_miniz_license()
+
+    def _show_full_djvu_rs_license(self):
+        self._main_window._show_full_djvu_rs_license()
 
     def _show_full_piqad_license(self):
         self._main_window._show_full_piqad_license()

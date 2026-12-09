@@ -51,6 +51,15 @@ def show_full_miniz_license_window_qt(parent):
     _show_dialog(_FullLicenseDialog(parent, path, "miniz — MIT License"))
 
 
+def show_full_djvu_rs_license_window_qt(parent):
+    """Ouvre la licence de djvu-rs (décodeur des documents DjVu,
+    modules/qt/djvu_book.py) en lecture seule : sa licence MIT suivie des avis
+    de licence des bibliothèques Rust compilées avec lui (THIRD_PARTY_NOTICES
+    du paquet), réunis dans licenses/djvu-rs/LICENSE.txt."""
+    path = resource_path(os.path.join("licenses", "djvu-rs", "LICENSE.txt"))
+    _show_dialog(_FullLicenseDialog(parent, path, "djvu-rs — MIT License"))
+
+
 def show_full_piqad_license_window_qt(parent):
     """Ouvre fonts/pIqaD-qolqoS-LICENSE.txt en lecture seule."""
     import os

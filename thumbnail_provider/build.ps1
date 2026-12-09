@@ -1,5 +1,6 @@
 # Compile MosaicViewThumbnails.dll (64 bits) et la copie dans bin\.
-# Demande les Build Tools de Visual Studio avec « Developpement Desktop en C++ ».
+# Demande les Build Tools de Visual Studio avec « Developpement Desktop en C++ »,
+# et Rust (rustup) pour les documents DjVu.
 # Lancement : powershell -ExecutionPolicy Bypass -File thumbnail_provider\build.ps1
 
 $ErrorActionPreference = 'Stop'
@@ -13,6 +14,18 @@ if (Test-Path $vswhere) {
 if (-not $vs) {
     Write-Error 'Compilateur C++ introuvable : installer les Build Tools de Visual Studio.'
 }
+# Bibliotheque Rust des documents DjVu (djvu_cover\), liee a la DLL par
+# CMake. Bibliotheque C de Microsoft integree comme celle de la DLL
+# (crt-static), et memes protections (control-flow-guard). --locked : les
+# versions de Cargo.lock, jamais d'autres
+$cargo = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'
+if (-not (Test-Path $cargo)) {
+    Write-Error 'Rust introuvable : installer rustup (https://rustup.rs).'
+}
+$env:RUSTFLAGS = '-C target-feature=+crt-static -C control-flow-guard'
+& $cargo build --release --locked --manifest-path djvu_cover\Cargo.toml --target-dir build\djvu_cover
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
 # CMake fourni avec les Build Tools ; le generateur Visual Studio trouve
 # lui-meme le compilateur
 $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'

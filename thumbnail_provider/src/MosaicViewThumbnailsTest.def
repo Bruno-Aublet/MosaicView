@@ -4,3 +4,4 @@ EXPORTS
     DllCanUnloadNow PRIVATE
     MosaicViewTestCover
     MosaicViewTestPdf
+    MosaicViewTestDjvu

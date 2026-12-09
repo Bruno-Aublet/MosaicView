@@ -57,6 +57,8 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
         batch_convert_cbr_to_cbz_confirm,
         batch_convert_cb7_to_cbz_confirm,
         batch_convert_cbt_to_cbz_confirm,
+        batch_convert_djvu_to_cbz_confirm,
+        djvu_files_of,
         batch_convert_pdf_to_cbz_confirm,
         batch_convert_img_to_cbz_confirm,
         batch_convert_imgs_to_single_cbz,
@@ -114,6 +116,16 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
             return
         batch_convert_cbt_to_cbz_confirm(parent, files, dirs[0], batch_callbacks, directories=dirs,
                                          ignored_count=count_ignored_files(dirs, files))
+
+    def _make_batch_djvu():
+        files = djvu_files_of(dirs, _natural_sort_key)
+        if not files:
+            ErrorDialog(parent,
+                "dialogs.batch_djvu.no_djvu_title",
+                lambda d=dirs: _("dialogs.batch_djvu.no_djvu_message").format(directory=", ".join(d))).show_nonmodal()
+            return
+        batch_convert_djvu_to_cbz_confirm(parent, files, dirs[0], batch_callbacks, directories=dirs,
+                                          ignored_count=count_ignored_files(dirs, files))
 
     def _make_batch_pdf():
         if not PDF_AVAILABLE:
@@ -228,6 +240,7 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
         'cbr':        _make_batch_cbr,
         'cb7':        _make_batch_cb7,
         'cbt':        _make_batch_cbt,
+        'djvu':       _make_batch_djvu,
         'pdf':        _make_batch_pdf,
         'img':        _make_batch_img,
         'extensions': _make_batch_extensions,

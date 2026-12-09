@@ -29,6 +29,7 @@ PRESERVE_RE = re.compile(
     r'|cbz|cbr|cb7|cbt|pdf|gif|epub|EPUB'             # idem minuscules (+ EPUB majuscule, extension isolée)
     r'|\.azw\.res|\bMOBI\b|\bAZW3\b|\bAZW\b|\bPRC\b|\bDRM\b'  # livres MOBI/AZW3 : fichier annexe, formats, protection
     r'|\bmobi\b|\bazw3\b|\bazw\b|\bprc\b'             # idem extensions en minuscules
+    r'|\bdjvu-rs\b|\bDjVu\b|\bDJVU\b|\bDJV\b|\bdjvu\b|\bdjv\b'  # documents DjVu : décodeur (avant le format, qu'il contient), format, sigles, extensions
     r'|ZIP|RARlab|RAR|7Z|7z|XLSX|\bTAR\b|\bTGZ\b|\bGZ\b|\bzip\b'  # acronymes archives/fichiers (RARlab avant RAR, qui l'emporterait)
     r'|comicvine\.gamespot\.com|comicvine\.com'        # domaines ComicVine (sans schéma)
     r'|\bclipboard_'                                    # fichiers du presse-papiers (clipboard_XXXXX)

@@ -1,4 +1,8 @@
-# Dépendances de développement uniquement (tests).
+# Dépendances de développement uniquement (tests et compilation de l'exe).
 # Ne PAS ajouter à requirements.txt ni aux hiddenimports PyInstaller :
 # pytest est déjà dans excludes= des .spec (MosaicView_ONE_DIR.spec / MosaicView_ONE_FILE.spec).
+# psutil : tests/test_process_owner.py (propriétaire d'un process d'un autre compte).
+# pyinstaller : compilation de l'exe à partir de MosaicView_ONE_DIR.spec et MosaicView_ONE_FILE.spec.
 pytest>=8.0
+psutil>=5.9
+pyinstaller>=6.21

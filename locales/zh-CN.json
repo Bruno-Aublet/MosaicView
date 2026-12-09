@@ -70,6 +70,7 @@
     "rename_to_ext": "重命名为 {ext}",
     "batch_cb7_to_cbz": "批量将 CB7\n 文件转换为 CBZ",
     "batch_cbt_to_cbz": "批量将 CBT\n 文件转换为 CBZ",
+    "batch_djvu_to_cbz": "批量将 DjVu\n 文件转换为 CBZ",
     "batch_metadata": "批量导入元数据",
     "batch_library": "从文件夹创建书库",
     "batch_recompress": "以默认级别重新压缩 CBZ 文件",
@@ -695,6 +696,9 @@
       "mobi_invalid": {
         "message": "文件“{file}”不是有效的 MOBI 或 AZW3 电子书或已损坏。"
       },
+      "djvu_invalid": {
+        "message": "文件“{file}”不是有效的 DjVu 文档或已损坏。"
+      },
       "disk_full": {
         "message": "目标驱动器磁盘空间不足。\n需要:{needed}\n可用:{free}"
       },
@@ -1051,6 +1055,7 @@
     "view_full_7zip_license": "查看 7-Zip 许可证",
     "license_7zip_full": "7-Zip 许可证",
     "license_miniz_full": "miniz 许可证",
+    "license_djvu_rs_full": "djvu-rs 许可证",
     "icon_toolbar_show_thumb_slider": "显示缩略图大小滑块",
     "icon_toolbar_show_lang_combo": "显示语言选择器",
     "adjusting": "请稍候，正在调整...\n{current} / {total}",
@@ -1187,7 +1192,8 @@
       "renamed_cb7_count": "已将 {count} 个文件重命名为 CB7",
       "renamed_cbt_count": "已将 {count} 个文件重命名为 CBT",
       "renamed_epub_count": "已将 {count} 个文件重命名为 EPUB",
-      "renamed_mobi_count": "已将 {count} 个文件重命名为 MOBI 或 AZW3"
+      "renamed_mobi_count": "已将 {count} 个文件重命名为 MOBI 或 AZW3",
+      "renamed_djvu_count": "已将 {count} 个文件重命名为 DJVU"
     },
     "close_warning": {
       "title": "注意！",
@@ -1449,6 +1455,7 @@
       "title_cbr": "批量将 CBR 转换为 CBZ 的日志",
       "title_cb7": "批量将 CB7 转换为 CBZ 的日志",
       "title_cbt": "批量将 CBT 转换为 CBZ 的日志",
+      "title_djvu": "批量将 DjVu 转换为 CBZ 的日志",
       "title_pdf": "批量将 PDF 转换为 CBZ 的日志",
       "title_img": "批量将图像转换为 CBZ 的日志",
       "title_img_single": "将图像转换为单个 CBZ 的日志",
@@ -1523,7 +1530,8 @@
       "renamed_cbr_count": "已将 {count} 个文件重命名为 CBR",
       "renamed_cbt_count": "已将 {count} 个文件重命名为 CBT",
       "renamed_epub_count": "已将 {count} 个文件重命名为 EPUB",
-      "renamed_mobi_count": "已将 {count} 个文件重命名为 MOBI 或 AZW3"
+      "renamed_mobi_count": "已将 {count} 个文件重命名为 MOBI 或 AZW3",
+      "renamed_djvu_count": "已将 {count} 个文件重命名为 DJVU"
     },
     "batch_cbt": {
       "select_directory_title": "选择包含 CBT 文件的目录",
@@ -1543,6 +1551,29 @@
       "renamed_cbz_count": "已将 {count} 个文件重命名为 CBZ",
       "renamed_cbr_count": "已将 {count} 个文件重命名为 CBR",
       "renamed_cb7_count": "已将 {count} 个文件重命名为 CB7",
+      "renamed_epub_count": "已将 {count} 个文件重命名为 EPUB",
+      "renamed_mobi_count": "已将 {count} 个文件重命名为 MOBI 或 AZW3",
+      "renamed_djvu_count": "已将 {count} 个文件重命名为 DJVU"
+    },
+    "batch_djvu": {
+      "select_directory_title": "选择包含 DjVu 文件的目录",
+      "no_djvu_title": "没有 DjVu 文件",
+      "no_djvu_message": "在目录中未找到 DjVu 文件:\n{directory}",
+      "confirm_title": "批量将 DjVu 转换为 CBZ",
+      "confirm_message": "将在 {directory} 中转换 {count} 个 DjVu 文件（包含子目录）。",
+      "checkbox_permanent_delete": "永久删除原始 DjVu 文件而不移至回收站\n（无法恢复）",
+      "start_button": "开始",
+      "converting_title": "转换中...",
+      "converting_progress": "正在转换第 {current} / {total} 个文件",
+      "page_progress": "第 {current} / {total} 页",
+      "complete_title": "转换完成",
+      "complete_message": "目录中已转换 {count} 个 DjVu 文件:",
+      "complete_message_errors": "目录中已转换 {total} 个中的 {count} 个 DjVu 文件:",
+      "errors_count": "遇到 {count} 个错误。",
+      "renamed_cbz_count": "已将 {count} 个文件重命名为 CBZ",
+      "renamed_cbr_count": "已将 {count} 个文件重命名为 CBR",
+      "renamed_cb7_count": "已将 {count} 个文件重命名为 CB7",
+      "renamed_cbt_count": "已将 {count} 个文件重命名为 CBT",
       "renamed_epub_count": "已将 {count} 个文件重命名为 EPUB",
       "renamed_mobi_count": "已将 {count} 个文件重命名为 MOBI 或 AZW3"
     },
@@ -1613,7 +1644,7 @@
     "batch_extensions": {
       "select_directory_title": "选择要检查扩展名的目录",
       "no_files_title": "没有要检查的文件",
-      "no_files_message": "在目录中未找到 CBZ、CBR、CB7、CBT、EPUB、PDF、MOBI、AZW、AZW3、PRC、ZIP、RAR、7Z 或 TAR 文件:\n{directory}",
+      "no_files_message": "在目录中未找到 CBZ、CBR、CB7、CBT、EPUB、PDF、MOBI、AZW、AZW3、PRC、DJVU、DJV、ZIP、RAR、7Z 或 TAR 文件:\n{directory}",
       "checking_title": "正在检查扩展名...",
       "checking_progress": "正在检查第 {current} / {total} 个文件",
       "question_message": "有 {count} 个文件的扩展名与其实际格式不符。\n\n是否重命名这些文件？",
@@ -1807,7 +1838,7 @@
     "batch_pdf_to_cbz": "将目录及其子目录中的所有PDF文件转换为CBZ。图像按原样提取并归档，不进行任何重新压缩。",
     "batch_pdf_permanent_delete": "警告:如果选中此选项，原始PDF文件将在转换后被永久删除，无法恢复。请确保您有备份（如有必要）。",
     "batch_all_permanent_delete": "警告:如果勾选此选项，已转换的原始文件将在转换后被永久删除，无法恢复。如有必要，请确保您已备份。",
-    "batch_all_to_cbz": "将文件夹及其子文件夹中的 CBR、CB7、CBT、PDF 和图像文件转换为 CBZ，修正错误的扩展名，然后以默认级别重新压缩已有的 CBZ 文件。",
+    "batch_all_to_cbz": "将文件夹及其子文件夹中的 CBR、CB7、CBT、DjVu、PDF 和图像文件转换为 CBZ，修正错误的扩展名，然后以默认级别重新压缩已有的 CBZ 文件。",
     "batch_cbr_to_cbz": "将目录及其子目录中的所有CBR文件转换为CBZ。",
     "batch_cbr_permanent_delete": "警告:如果勾选此选项，原始CBR文件将在转换后被永久删除，无法恢复。如有必要，请确保您已备份。",
     "renumber_btn_1": "自动检测多页模式\n右键单击切换模式",
@@ -1830,6 +1861,7 @@
     "batch_cb7_permanent_delete": "警告:如果勾选此选项，原始 CB7 文件将在转换后被永久删除，无法恢复。请确保已有备份。",
     "batch_cbt_to_cbz": "将目录及其子目录中的所有CBT 文件转换为 CBZ。",
     "batch_cbt_permanent_delete": "警告:如果勾选此选项，原始 CBT 文件将在转换后被永久删除，无法恢复。请确保已有备份。",
+    "batch_djvu_permanent_delete": "警告:如果勾选此选项，原始 DjVu 文件将在转换后被永久删除，无法恢复。请确保已有备份。",
     "batch_metadata": "批量导入元数据",
     "renumber_btn_0": "模式已禁用（重新编号已关闭）\n右键单击以更改模式",
     "renumber_indicator_0": "页面重新编号已禁用\n点击以更改模式",
@@ -1870,7 +1902,7 @@
     "title": "MosaicView - 使用说明",
     "intro": "MosaicView 允许您操作和编辑漫画（数字漫画书），而无需将其从压缩包中提取。本应用程序仅兼容64位系统。",
     "open_files": "打开文件",
-    "open_files_content": "• 单击'打开文件'按钮，或将文件直接拖放到窗口中\n• 支持的格式:CBZ、CBR、CB7、CBT、PDF、图像（JPG、PNG、WEBP、AVIF、BMP、TIFF、GIF、ICO）。也可以打开 EPUB、MOBI 和 AZW3 书籍（.mobi、.azw、.azw3、.prc）:只保留其图像，按阅读顺序排列，受 DRM 保护的书籍除外。注意:以红色显示的扩展名（WEBP、TIFF、GIF、ICO…）表示可能与旧版 CBZ/CBR 阅读器不兼容的格式。不过，MosaicView 仍可正常处理这些文件。\n• 已加密的PDF（打开时需要密码）:文件无法导入，将显示错误信息。\n• 受保护禁止修改的PDF（owner password）:页面正常导入。MosaicView建议在同一文件夹中保存一份解锁的副本。\n• 提取 PDF 的原始图像:在选择分辨率的窗口中，“提取 PDF 中的原始图像”复选框会按存储的原样导入 PDF 中的每张图像，保持其原始尺寸和格式；每张图像成为一页，不包括 PDF 页面在其周围或上方放置的内容。勾选第一个复选框后可用的“拼接被分割在两页之间的图像”复选框，会再将在一页底部被截断、在下一页顶部继续的图像重新拼接，仅在分割确定时进行；如有疑问，各部分保持分开，可以用“合并页面”将其合并。将 PDF 导入已打开的漫画时也可使用这两个选项。\n• 重复页面检测:打开压缩包时，内容完全相同的页面（扫描或合并错误导致）会在缩略图上自动标记橙色徽章。\"管理重复页面\"命令（编辑菜单、在马赛克上右键单击或在缩略图上右键单击）会打开一个窗口，列出每组相同的页面，每个页面都有一个复选框，用于删除多余的副本。\n• 从网页导入: 将图片（或指向某个页面的链接）从浏览器拖放到马赛克上，或使用\"网页导入\"（文件菜单，或在马赛克上右键单击）输入地址。图片会按照您拖放的顺序添加到末尾。",
+    "open_files_content": "• 单击'打开文件'按钮，或将文件直接拖放到窗口中\n• 支持的格式:CBZ、CBR、CB7、CBT、PDF、图像（JPG、PNG、WEBP、AVIF、BMP、TIFF、GIF、ICO）。也可以打开 EPUB、MOBI 和 AZW3 书籍（.mobi、.azw、.azw3、.prc）:只保留其图像，按阅读顺序排列，受 DRM 保护的书籍除外。也可以打开 DjVu 文档（.djvu、.djv）:每一页都会变为无损的 PNG 图像，黑白页面为黑白图像。注意:以红色显示的扩展名（WEBP、TIFF、GIF、ICO…）表示可能与旧版 CBZ/CBR 阅读器不兼容的格式。不过，MosaicView 仍可正常处理这些文件。\n• 已加密的PDF（打开时需要密码）:文件无法导入，将显示错误信息。\n• 受保护禁止修改的PDF（owner password）:页面正常导入。MosaicView建议在同一文件夹中保存一份解锁的副本。\n• 提取 PDF 的原始图像:在选择分辨率的窗口中，“提取 PDF 中的原始图像”复选框会按存储的原样导入 PDF 中的每张图像，保持其原始尺寸和格式；每张图像成为一页，不包括 PDF 页面在其周围或上方放置的内容。勾选第一个复选框后可用的“拼接被分割在两页之间的图像”复选框，会再将在一页底部被截断、在下一页顶部继续的图像重新拼接，仅在分割确定时进行；如有疑问，各部分保持分开，可以用“合并页面”将其合并。将 PDF 导入已打开的漫画时也可使用这两个选项。\n• 重复页面检测:打开压缩包时，内容完全相同的页面（扫描或合并错误导致）会在缩略图上自动标记橙色徽章。\"管理重复页面\"命令（编辑菜单、在马赛克上右键单击或在缩略图上右键单击）会打开一个窗口，列出每组相同的页面，每个页面都有一个复选框，用于删除多余的副本。\n• 从网页导入: 将图片（或指向某个页面的链接）从浏览器拖放到马赛克上，或使用\"网页导入\"（文件菜单，或在马赛克上右键单击）输入地址。图片会按照您拖放的顺序添加到末尾。",
     "mosaic": "马赛克",
     "mosaic_content": "马赛克以缩略图形式显示您漫画的所有页面。您可以:\n• 通过拖放重新排列页面（页码将自动更新，并按照当前活动的重新编号模式进行）\n• 选择多个页面（Ctrl+点击或Shift+点击）\n• 使用滑块或 Ctrl+鼠标滚轮调整缩略图大小\n• 将鼠标悬停在缩略图上可显示提示:名称、文件大小、尺寸、分辨率、DPI、色彩深度，以及动画图像的帧数\n• 点击文件名手动重命名文件\n• 从Windows资源管理器直接拖放漫画文件（CBZ/CBR/CB7/CBT/PDF）到另一个打开的漫画中以合并其内容\n• 将所有显示的缩略图导出到您选择的文件夹（隐藏命令，仅可通过快捷键 Ctrl+Alt+T 访问）\n• 显示小地图:马赛克右侧的可选侧边面板，显示所有页面的缩略概览，并用矩形标记当前可见区域。点击或拖动即可直接跳转到漫画中的该位置。可从系统菜单或马赛克右键菜单启用。",
     "mosaic_frames_content": "缩略图周围的彩色边框:\n• 红色边框:页面损坏严重，无法显示。右键单击缩略图，可将其替换为其他图像或删除。视情况而定，它也可能导致漫画无法保存:保存时 MosaicView 会告诉您。\n• 橙色边框:页面可以显示，但可能已损坏:其内容与文件中记录的校验已不再一致。请在查看器中查看:如果满意就保留，否则替换或删除。一旦您编辑该页面，边框就会消失。在保存仍包含此类页面的漫画之前，MosaicView 会提醒您。\n将鼠标悬停在带边框的缩略图上可了解更多信息。",
@@ -1941,9 +1973,9 @@
     "create_icon": "创建图标",
     "create_icon_content": "MosaicView允许您从马赛克中的任何图像创建图标文件(.ico)。\n• 右键单击图像 → '创建图标'\n• 在查看器中框选所需区域（图标必须为正方形）\n• 如有需要，调整透明度\n• 确认:.ico文件直接添加到马赛克中\n• .ico文件自动包含所有标准分辨率（从16×16到256×256）\n• 只要马赛克中存在.ico文件，保存到CBZ压缩包就会被阻止，因为这些压缩包不支持ICO格式。单独导出.ico文件（Ctrl+C然后粘贴到Windows文件夹），然后在保存前从马赛克中删除它。",
     "batch_convert": "批量转换",
-    "batch_convert_content": "MosaicView提供八种批量转换功能，仅在马赛克为空时可用。每种功能的原则相同:选择目录、确认、实时跟踪进度、查看最终摘要。一个选项允许永久删除原始文件，而不是将其发送到回收站。\n• CBR → CBZ:转换目录及其子目录中的所有CBR（RAR）文件。如果CBR实际上是ZIP、7z或TAR，则无需转换直接用正确的扩展名（.cbz、.cb7或.cbt）重命名。重命名的文件和错误记录在日志中。\n• CB7 → CBZ:转换目录及其子目录中的所有CB7（7-Zip）文件。如果CB7实际上是ZIP、RAR或TAR，则无需转换直接用正确的扩展名（.cbz、.cbr或.cbt）重命名。重命名的文件和错误记录在日志中。\n• CBT → CBZ:转换目录及其子目录中的所有CBT（TAR）文件。如果CBT实际上是ZIP、RAR或7z，则无需转换直接用正确的扩展名（.cbz、.cbr或.cb7）重命名。重命名的文件和错误记录在日志中。\n• PDF → CBZ:转换目录及子目录中的所有PDF文件。图像无需重新压缩即可提取。\n• 独立图像 → CBZ:为目录及子目录中的每个图像文件创建单独的CBZ。无效、损坏、多页（TIFF）或动画（GIF）图像将被忽略并记录。\n• 元数据导入:自动从ComicVine获取目录及其子目录中所有兼容文件（CBZ、CBR、CB7、CBT、PDF）的元数据（标题、系列、作者…）。向导依次为每个文件打开。\n• 创建书库:将目录及子目录中的所有兼容文件索引到新的MosaicView书库（*.mvdb）中。详情请参阅书库部分。\n• 以默认级别重新压缩 CBZ 文件:扫描目录及其子目录中的所有 CBZ、CBR、CB7 和 CBT 文件。无论扩展名如何，都会检测每个文件的真实格式:命名错误的文件（例如实际上是 ZIP 的 .cbr 文件）会在处理前重命名为正确的扩展名。只有真正的 CBZ 文件才会被重新压缩，而且仅当它们尚未处于默认压缩级别时才会处理。最终摘要显示已分析、已重新压缩、已处于默认级别和已忽略（非 CBZ）的文件数量。",
-    "batch_extensions_content": "检查扩展名:除这八项功能外，MosaicView 还会根据实际格式检查目录及其子目录中所有 CBZ、CBR、CB7、CBT、EPUB、PDF、MOBI、AZW、AZW3、PRC、ZIP、RAR、7Z 和 TAR 文件（包括 TGZ、TAR.GZ…）的扩展名。名称错误的文件会显示在列表中，只有在您确认后才会被重命名:漫画保留漫画扩展名（实际为 ZIP 的 .cbr 变为 .cbz），压缩包保留压缩包扩展名（实际为 ZIP 的 .rar 变为 .zip）。名称错误的 MOBI 或 AZW3 书籍变为 .mobi 或 .azw3。在面板中打开的文件会在列表中标出；重命名后，它将以新名称保持打开。格式无法识别的文件和保持不变的文件会记录在日志中。包含已重命名文件的书库会保留其旧名称，直到下一次扫描。",
-    "batch_all_content": "漫画转换与压缩:位于批量转换菜单以及放入文件夹时打开的窗口的最上方（点击其箭头可展开它所包含的各项处理：勾选要运行的处理，只勾选一项时单独运行，勾选多项时依次运行；勾选状态保留到关闭应用程序为止）。对目录及其子目录，依次执行扩展名检查（名称错误的文件将直接重命名，不再询问），然后将CBR、CB7、CBT、PDF和独立图片转换为CBZ。最后，以默认级别重新压缩已有的CBZ（转换刚生成的CBZ已处于该级别）。首先询问图片的分组方式，然后只需确认一次，且只有一个永久删除选项。取消某一步骤将停止其余步骤。所有步骤汇总在一份摘要和一份日志中。其他任何问题都不会停止后续步骤，并会在最后报告。",
+    "batch_convert_content": "MosaicView提供九种批量转换功能，仅在马赛克为空时可用。每种功能的原则相同:选择目录、确认、实时跟踪进度、查看最终摘要。一个选项允许永久删除原始文件，而不是将其发送到回收站。\n• CBR → CBZ:转换目录及其子目录中的所有CBR（RAR）文件。如果CBR实际上是ZIP、7z、TAR或DjVu，则无需转换直接用正确的扩展名（.cbz、.cb7、.cbt或.djvu）重命名。重命名的文件和错误记录在日志中。\n• CB7 → CBZ:转换目录及其子目录中的所有CB7（7-Zip）文件。如果CB7实际上是ZIP、RAR、TAR或DjVu，则无需转换直接用正确的扩展名（.cbz、.cbr、.cbt或.djvu）重命名。重命名的文件和错误记录在日志中。\n• CBT → CBZ:转换目录及其子目录中的所有CBT（TAR）文件。如果CBT实际上是ZIP、RAR、7z或DjVu，则无需转换直接用正确的扩展名（.cbz、.cbr、.cb7或.djvu）重命名。重命名的文件和错误记录在日志中。\n• DJVU → CBZ:转换目录及其子目录中的所有DjVu文档（.djvu、.djv）。每一页都会变为无损的PNG图像。如果DjVu文档实际上是ZIP、RAR、7z、TAR、EPUB或MOBI书籍，则无需转换直接用正确的扩展名重命名。重命名的文件和错误记录在日志中。\n• PDF → CBZ:转换目录及子目录中的所有PDF文件。图像无需重新压缩即可提取。\n• 独立图像 → CBZ:为目录及子目录中的每个图像文件创建单独的CBZ。无效、损坏、多页（TIFF）或动画（GIF）图像将被忽略并记录。\n• 元数据导入:自动从ComicVine获取目录及其子目录中所有兼容文件（CBZ、CBR、CB7、CBT、PDF）的元数据（标题、系列、作者…）。向导依次为每个文件打开。\n• 创建书库:将目录及子目录中的所有兼容文件索引到新的MosaicView书库（*.mvdb）中。详情请参阅书库部分。\n• 以默认级别重新压缩 CBZ 文件:扫描目录及其子目录中的所有 CBZ、CBR、CB7 和 CBT 文件。无论扩展名如何，都会检测每个文件的真实格式:命名错误的文件（例如实际上是 ZIP 的 .cbr 文件）会在处理前重命名为正确的扩展名。只有真正的 CBZ 文件才会被重新压缩，而且仅当它们尚未处于默认压缩级别时才会处理。最终摘要显示已分析、已重新压缩、已处于默认级别和已忽略（非 CBZ）的文件数量。",
+    "batch_extensions_content": "检查扩展名:除这九项功能外，MosaicView 还会根据实际格式检查目录及其子目录中所有 CBZ、CBR、CB7、CBT、EPUB、PDF、MOBI、AZW、AZW3、PRC、DJVU、DJV、ZIP、RAR、7Z 和 TAR 文件（包括 TGZ、TAR.GZ…）的扩展名。名称错误的文件会显示在列表中，只有在您确认后才会被重命名:漫画保留漫画扩展名（实际为 ZIP 的 .cbr 变为 .cbz），压缩包保留压缩包扩展名（实际为 ZIP 的 .rar 变为 .zip）。名称错误的 MOBI 或 AZW3 书籍变为 .mobi 或 .azw3。名称错误的 DjVu 文档变为 .djvu。在面板中打开的文件会在列表中标出；重命名后，它将以新名称保持打开。格式无法识别的文件和保持不变的文件会记录在日志中。包含已重命名文件的书库会保留其旧名称，直到下一次扫描。",
+    "batch_all_content": "漫画转换与压缩:位于批量转换菜单以及放入文件夹时打开的窗口的最上方（点击其箭头可展开它所包含的各项处理:勾选要运行的处理，只勾选一项时单独运行，勾选多项时依次运行；勾选状态保留到关闭应用程序为止）。对目录及其子目录，依次执行扩展名检查（名称错误的文件将直接重命名，不再询问），然后将CBR、CB7、CBT、DjVu、PDF和独立图片转换为CBZ。最后，以默认级别重新压缩已有的CBZ（转换刚生成的CBZ已处于该级别）。首先询问图片的分组方式，然后只需确认一次，且只有一个永久删除选项。取消某一步骤将停止其余步骤。所有步骤汇总在一份摘要和一份日志中。其他任何问题都不会停止后续步骤，并会在最后报告。",
     "config_open_temp_folder": "打开临时文件夹",
     "config_open_config_folder": "打开配置文件夹",
     "icon_toolbar": "图标工具栏",
@@ -1952,7 +1984,7 @@
     "nfo_editor": "创建和编辑 NFO 文件",
     "nfo_editor_content": "NFO 文件是一种文本文件（扩展名为 .nfo），用于存储关于压缩包的信息:简介、制作人员、备注…\n\n要创建 NFO 文件，请使用工具栏中的专用图标、文件菜单或上下文菜单（在马赛克上右键单击）。只有当马赛克不为空时，该命令才可用。输入名称和内容:文件直接插入马赛克中，无需解压或中间保存。\n\n要编辑现有的 NFO 文件，请在马赛克中双击它。窗口打开时已预先填入当前名称和内容，两者均可编辑。在两种情况下，操作都会记录在撤销历史记录中。",
     "explorer_thumbnails": "资源管理器中的缩略图",
-    "explorer_thumbnails_content": "MosaicView 可以在 Windows 资源管理器中以缩略图形式显示漫画的封面，取代文件图标，支持 CBZ、CBR、CB7、CBT、EPUB、PDF、MOBI 和 AZW3 格式。封面是漫画的第一页，其选择方式与 MosaicView 的马赛克中相同。\n\n• 启用:“系统”菜单，“在资源管理器中启用缩略图”。安装需要管理员权限:Windows 会征求您的同意，或要求输入管理员账户的密码。之后，即使 MosaicView 已关闭，计算机上的所有账户都会显示缩略图。\n• 更新:当缩略图显示有可用更新时，MosaicView 会在启动时向您提示一次。您也可以随时从“系统”菜单中的“更新资源管理器中的缩略图”进行安装。\n• 禁用:“系统”菜单，“在资源管理器中禁用缩略图”。如果显示缩略图的模块仍被资源管理器打开，它将在计算机下次重新启动时被删除。已经显示的缩略图可能会继续显示一段时间，直到 Windows 将其遗忘。\n\n为了显示缩略图，Windows 会使用 MosaicView 在启用时安装的一个模块。该模块由 MosaicViewThumbnails.dll 和 7z.dll 两个文件组成，被复制到 C:\\Program Files\\MosaicView\\Thumbnails 文件夹，而不是 MosaicView 的文件夹。因此，删除 MosaicView 后它仍会保留:请在删除 MosaicView 之前禁用缩略图。\n\n某些 PDF 没有缩略图:受 AES-256 加密保护的 PDF，以及损坏过于严重的 PDF。Windows 读取它们来生成缩略图，但无法打开它们。受 DRM 保护的 MOBI 或 AZW3 书籍同样没有缩略图。",
+    "explorer_thumbnails_content": "MosaicView 可以在 Windows 资源管理器中以缩略图形式显示漫画的封面，取代文件图标，支持 CBZ、CBR、CB7、CBT、EPUB、PDF、MOBI、AZW3 和 DjVu 格式。封面是漫画的第一页，其选择方式与 MosaicView 的马赛克中相同。\n\n• 启用:“系统”菜单，“在资源管理器中启用缩略图”。安装需要管理员权限:Windows 会征求您的同意，或要求输入管理员账户的密码。之后，即使 MosaicView 已关闭，计算机上的所有账户都会显示缩略图。\n• 更新:当缩略图显示有可用更新时，MosaicView 会在启动时向您提示一次。您也可以随时从“系统”菜单中的“更新资源管理器中的缩略图”进行安装。\n• 禁用:“系统”菜单，“在资源管理器中禁用缩略图”。如果显示缩略图的模块仍被资源管理器打开，它将在计算机下次重新启动时被删除。已经显示的缩略图可能会继续显示一段时间，直到 Windows 将其遗忘。\n\n为了显示缩略图，Windows 会使用 MosaicView 在启用时安装的一个模块。该模块由 MosaicViewThumbnails.dll 和 7z.dll 两个文件组成，被复制到 C:\\Program Files\\MosaicView\\Thumbnails 文件夹，而不是 MosaicView 的文件夹。因此，删除 MosaicView 后它仍会保留:请在删除 MosaicView 之前禁用缩略图。\n\n某些 PDF 没有缩略图:受 AES-256 加密保护的 PDF，以及损坏过于严重的 PDF。Windows 读取它们来生成缩略图，但无法打开它们。受 DRM 保护的 MOBI 或 AZW3 书籍同样没有缩略图。",
     "metadata": "ComicVine 元数据",
     "metadata_content": "MosaicView 支持从 ComicVine 数据库（由社区维护的协作网站）自动获取漫画元数据（标题、系列、期号、作者、简介...）。\n\n单本模式:打开一本漫画，然后使用工具栏按钮或元数据菜单。向导分两步打开:先选择系列，再选择对应的期次。元数据将写入压缩包内的 ComicInfo.xml 文件。\n\n批量模式:将一个或多个文件夹拖放到马赛克并选择“批量导入元数据”，或使用工具栏上的专用按钮或元数据菜单。向导依次为找到的每个文件（CBZ、CBR、CB7、CBT、PDF）打开。非 CBZ 文件在写入元数据后会自动转换为 CBZ。\n\nAPI 密钥:需要免费的 ComicVine API 密钥。应用程序将引导您获取。在 comicvine.gamespot.com 上创建账户后即可获得。密钥永远不会以明文存储:它由 Windows DPAPI 加密，只有您的 Windows 账户才能读取。\n\nAPI 限制:以下限制由 ComicVine 施加，无法绕过。\n• 每小时每个资源最多 200 次请求。达到此限制后，搜索将暂时失败直到小时结束。\n• 每次请求最多返回 100 条结果，对于期数较多的系列需将搜索拆分为多次调用。\n• 网站每秒仅允许 1 次请求。为安全起见，MosaicView 在每次请求之间等待 2 秒，因为更快的请求极有可能导致临时封锁。\n\nComicVine地址格式:ComicVine页面地址可能有两种格式之一，取决于其新旧程度。MosaicView可以识别这两种格式，没有区别。\n• 当前格式:单期为comicvine.gamespot.com/.../4000-XXXXX，系列为comicvine.gamespot.com/.../4050-XXXXX。\n• 旧格式:单期为comicvine.com/.../37-XXXXX（连字符后的数字是相同的标识符；只有域名和前缀发生了变化）。\n\n该功能完全基于开源项目 {scraper}。",
     "page_types": "页面类型",
@@ -2174,6 +2206,7 @@
     "check_for_updates": "检查更新",
     "batch_cb7_to_cbz": "CB7 → CBZ",
     "batch_cbt_to_cbz": "CBT → CBZ",
+    "batch_djvu_to_cbz": "DjVu → CBZ",
     "show_changelog": "更新日志",
     "webpage": "网页",
     "zip_recompress_default": "以默认级别重新压缩",

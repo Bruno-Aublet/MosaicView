@@ -22,7 +22,8 @@ from modules.qt.font_manager_qt import get_current_font as _get_current_font
 # Traitements du groupe « Conversions et compression des BD », dans l'ordre
 # affiché : type → clé de son libellé (buttons.*)
 STEPS = (("cbr", "batch_cbr_to_cbz"), ("cb7", "batch_cb7_to_cbz"),
-         ("cbt", "batch_cbt_to_cbz"), ("pdf", "batch_pdf_to_cbz"),
+         ("cbt", "batch_cbt_to_cbz"), ("djvu", "batch_djvu_to_cbz"),
+         ("pdf", "batch_pdf_to_cbz"),
          ("img", "batch_img_to_cbz"), ("extensions", "batch_check_extensions"),
          ("recompress", "batch_recompress"))
 STEP_KINDS = tuple(kind for kind, _key in STEPS)

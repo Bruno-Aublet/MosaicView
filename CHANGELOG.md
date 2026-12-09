@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.11.3] - 2026-12-09 - DjVu documents
+
+- DjVu documents now open like comics (each page becomes a lossless PNG image), show their cover in the Library and in Windows Explorer, and can be converted to CBZ, one by one or in batches.
+
 ## [1.11.2] - 2026-12-08 - MOBI and AZW3 books
 
 - MOBI and AZW3 books now open like comics (their pictures become the pages), with their cover in the Library and in Windows Explorer; DRM-protected books are refused.

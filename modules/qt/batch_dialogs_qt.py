@@ -1011,7 +1011,9 @@ class _CbrSummaryDialog(AppWindowMixin, QDialog):
         self._renamed_cbt_lbl = None
         self._renamed_epub_lbl = None
         self._renamed_mobi_lbl = None
-        for key in ("renamed_cbz", "renamed_cb7", "renamed_cbt", "renamed_epub", "renamed_mobi"):
+        self._renamed_djvu_lbl = None
+        for key in ("renamed_cbz", "renamed_cb7", "renamed_cbt", "renamed_epub", "renamed_mobi",
+                    "renamed_djvu"):
             if data.get(key, 0) > 0:
                 lbl = QLabel()
                 lbl.setTextFormat(Qt.PlainText)
@@ -1071,7 +1073,7 @@ class _CbrSummaryDialog(AppWindowMixin, QDialog):
         data = self._data
         has_renamed = any(data.get(k, 0) > 0
                           for k in ("renamed_cbz", "renamed_cb7", "renamed_cbt", "renamed_epub",
-                                    "renamed_mobi"))
+                                    "renamed_mobi", "renamed_djvu"))
         if data.get("has_errors") or has_renamed:
             self._msg_lbl.setText(_("dialogs.batch_cbr.complete_message_errors").format(
                 count=data["converted_count"], total=data["total"]))
@@ -1086,6 +1088,7 @@ class _CbrSummaryDialog(AppWindowMixin, QDialog):
             ("renamed_cbt", "dialogs.batch_cbr.renamed_cbt_count"),
             ("renamed_epub", "dialogs.batch_cbr.renamed_epub_count"),
             ("renamed_mobi", "dialogs.batch_cbr.renamed_mobi_count"),
+            ("renamed_djvu", "dialogs.batch_cbr.renamed_djvu_count"),
         ):
             lbl = getattr(self, f"_{key}_lbl")
             if lbl is not None:
@@ -1413,6 +1416,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
     renamed_cbt      = [0]
     renamed_epub     = [0]
     renamed_mobi     = [0]
+    renamed_djvu     = [0]
     handled          = [0]    # fichiers réellement faits (_handled_counter)
 
     signals.update_filename.connect(prog.set_filename)
@@ -1438,13 +1442,15 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
             # Détection du format réel par magic bytes
             real_type = detect_archive_type(cbr_path)
 
-            # Fichier mal nommé : ZIP, 7z, TAR, EPUB ou livre MOBI → simple
-            # renommage (un livre MOBI : .azw3 ou .mobi selon son contenu)
-            if real_type in ("CBZ", "CB7", "CBT", "EPUB", "MOBI"):
+            # Fichier mal nommé : ZIP, 7z, TAR, EPUB, livre MOBI ou document
+            # DjVu → simple renommage (un livre MOBI : .azw3 ou .mobi selon
+            # son contenu)
+            if real_type in ("CBZ", "CB7", "CBT", "EPUB", "MOBI", "DJVU"):
                 label_map   = {"CBZ": "CBR → CBZ", "CB7": "CBR → CB7", "CBT": "CBR → CBT",
-                               "EPUB": "CBR → EPUB", "MOBI": "CBR → MOBI/AZW3"}
+                               "EPUB": "CBR → EPUB", "MOBI": "CBR → MOBI/AZW3",
+                               "DJVU": "CBR → DJVU"}
                 counter_map = {"CBZ": renamed_cbz, "CB7": renamed_cb7, "CBT": renamed_cbt,
-                               "EPUB": renamed_epub, "MOBI": renamed_mobi}
+                               "EPUB": renamed_epub, "MOBI": renamed_mobi, "DJVU": renamed_djvu}
                 new_path = _rename_misnamed(cbr_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -1558,7 +1564,8 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
                     # seulement pour les renommages qui ont eu lieu
                     for kind, count in (("CBR→CBZ", renamed_cbz[0]), ("CBR→CB7", renamed_cb7[0]),
                                         ("CBR→CBT", renamed_cbt[0]), ("CBR→EPUB", renamed_epub[0]),
-                                        ("CBR→MOBI/AZW3", renamed_mobi[0])):
+                                        ("CBR→MOBI/AZW3", renamed_mobi[0]),
+                                        ("CBR→DJVU", renamed_djvu[0])):
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
@@ -1588,6 +1595,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
             "renamed_cbt":     renamed_cbt[0],
             "renamed_epub":    renamed_epub[0],
             "renamed_mobi":    renamed_mobi[0],
+            "renamed_djvu":    renamed_djvu[0],
             "errors_count":    len(conversion_errors),
             "has_errors":      bool(conversion_errors),
             "disk_full":       disk_full[0] if disk_full else None,
@@ -1642,7 +1650,9 @@ class _Cb7SummaryDialog(AppWindowMixin, QDialog):
         self._renamed_cbt_lbl = None
         self._renamed_epub_lbl = None
         self._renamed_mobi_lbl = None
-        for key in ("renamed_cbz", "renamed_cbr", "renamed_cbt", "renamed_epub", "renamed_mobi"):
+        self._renamed_djvu_lbl = None
+        for key in ("renamed_cbz", "renamed_cbr", "renamed_cbt", "renamed_epub", "renamed_mobi",
+                    "renamed_djvu"):
             if data.get(key, 0) > 0:
                 lbl = QLabel()
                 lbl.setTextFormat(Qt.PlainText)
@@ -1694,7 +1704,7 @@ class _Cb7SummaryDialog(AppWindowMixin, QDialog):
         data = self._data
         has_renamed = any(data.get(k, 0) > 0
                           for k in ("renamed_cbz", "renamed_cbr", "renamed_cbt", "renamed_epub",
-                                    "renamed_mobi"))
+                                    "renamed_mobi", "renamed_djvu"))
         if data.get("has_errors") or has_renamed:
             self._msg_lbl.setText(_("dialogs.batch_cb7.complete_message_errors").format(
                 count=data["converted_count"], total=data["total"]))
@@ -1709,6 +1719,7 @@ class _Cb7SummaryDialog(AppWindowMixin, QDialog):
             ("renamed_cbt", "dialogs.batch_cb7.renamed_cbt_count"),
             ("renamed_epub", "dialogs.batch_cb7.renamed_epub_count"),
             ("renamed_mobi", "dialogs.batch_cb7.renamed_mobi_count"),
+            ("renamed_djvu", "dialogs.batch_cb7.renamed_djvu_count"),
         ):
             lbl = getattr(self, f"_{key}_lbl")
             if lbl is not None:
@@ -1817,6 +1828,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
     renamed_cbt       = [0]
     renamed_epub      = [0]
     renamed_mobi      = [0]
+    renamed_djvu      = [0]
     handled           = [0]    # fichiers réellement faits (voir le lot CBR)
 
     signals.update_filename.connect(prog.set_filename)
@@ -1842,13 +1854,15 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
             # Détection du format réel par magic bytes
             real_type = detect_archive_type(cb7_path)
 
-            # Fichier mal nommé : ZIP, RAR, TAR, EPUB ou livre MOBI → simple
-            # renommage (un livre MOBI : .azw3 ou .mobi selon son contenu)
-            if real_type in ("CBZ", "CBR", "CBT", "EPUB", "MOBI"):
+            # Fichier mal nommé : ZIP, RAR, TAR, EPUB, livre MOBI ou document
+            # DjVu → simple renommage (un livre MOBI : .azw3 ou .mobi selon
+            # son contenu)
+            if real_type in ("CBZ", "CBR", "CBT", "EPUB", "MOBI", "DJVU"):
                 label_map   = {"CBZ": "CB7 → CBZ", "CBR": "CB7 → CBR", "CBT": "CB7 → CBT",
-                               "EPUB": "CB7 → EPUB", "MOBI": "CB7 → MOBI/AZW3"}
+                               "EPUB": "CB7 → EPUB", "MOBI": "CB7 → MOBI/AZW3",
+                               "DJVU": "CB7 → DJVU"}
                 counter_map = {"CBZ": renamed_cbz, "CBR": renamed_cbr, "CBT": renamed_cbt,
-                               "EPUB": renamed_epub, "MOBI": renamed_mobi}
+                               "EPUB": renamed_epub, "MOBI": renamed_mobi, "DJVU": renamed_djvu}
                 new_path = _rename_misnamed(cb7_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -1956,7 +1970,8 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
                     # seulement pour les renommages qui ont eu lieu
                     for kind, count in (("CB7→CBZ", renamed_cbz[0]), ("CB7→CBR", renamed_cbr[0]),
                                         ("CB7→CBT", renamed_cbt[0]), ("CB7→EPUB", renamed_epub[0]),
-                                        ("CB7→MOBI/AZW3", renamed_mobi[0])):
+                                        ("CB7→MOBI/AZW3", renamed_mobi[0]),
+                                        ("CB7→DJVU", renamed_djvu[0])):
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
@@ -1986,6 +2001,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
             "renamed_cbt":     renamed_cbt[0],
             "renamed_epub":    renamed_epub[0],
             "renamed_mobi":    renamed_mobi[0],
+            "renamed_djvu":    renamed_djvu[0],
             "errors_count":    len(conversion_errors),
             "has_errors":      bool(conversion_errors),
             "disk_full":       disk_full[0] if disk_full else None,
@@ -2040,7 +2056,9 @@ class _CbtSummaryDialog(AppWindowMixin, QDialog):
         self._renamed_cb7_lbl = None
         self._renamed_epub_lbl = None
         self._renamed_mobi_lbl = None
-        for key in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_epub", "renamed_mobi"):
+        self._renamed_djvu_lbl = None
+        for key in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_epub", "renamed_mobi",
+                    "renamed_djvu"):
             if data.get(key, 0) > 0:
                 lbl = QLabel()
                 lbl.setTextFormat(Qt.PlainText)
@@ -2092,7 +2110,7 @@ class _CbtSummaryDialog(AppWindowMixin, QDialog):
         data = self._data
         has_renamed = any(data.get(k, 0) > 0
                           for k in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_epub",
-                                    "renamed_mobi"))
+                                    "renamed_mobi", "renamed_djvu"))
         if data.get("has_errors") or has_renamed:
             self._msg_lbl.setText(_("dialogs.batch_cbt.complete_message_errors").format(
                 count=data["converted_count"], total=data["total"]))
@@ -2107,6 +2125,7 @@ class _CbtSummaryDialog(AppWindowMixin, QDialog):
             ("renamed_cb7", "dialogs.batch_cbt.renamed_cb7_count"),
             ("renamed_epub", "dialogs.batch_cbt.renamed_epub_count"),
             ("renamed_mobi", "dialogs.batch_cbt.renamed_mobi_count"),
+            ("renamed_djvu", "dialogs.batch_cbt.renamed_djvu_count"),
         ):
             lbl = getattr(self, f"_{key}_lbl")
             if lbl is not None:
@@ -2215,6 +2234,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
     renamed_cb7       = [0]
     renamed_epub      = [0]
     renamed_mobi      = [0]
+    renamed_djvu      = [0]
     handled           = [0]    # fichiers réellement faits (voir le lot CBR)
 
     signals.update_filename.connect(prog.set_filename)
@@ -2240,13 +2260,15 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
             # Détection du format réel par magic bytes
             real_type = detect_archive_type(cbt_path)
 
-            # Fichier mal nommé : ZIP, RAR, 7z, EPUB ou livre MOBI → simple
-            # renommage (un livre MOBI : .azw3 ou .mobi selon son contenu)
-            if real_type in ("CBZ", "CBR", "CB7", "EPUB", "MOBI"):
+            # Fichier mal nommé : ZIP, RAR, 7z, EPUB, livre MOBI ou document
+            # DjVu → simple renommage (un livre MOBI : .azw3 ou .mobi selon
+            # son contenu)
+            if real_type in ("CBZ", "CBR", "CB7", "EPUB", "MOBI", "DJVU"):
                 label_map   = {"CBZ": "CBT → CBZ", "CBR": "CBT → CBR", "CB7": "CBT → CB7",
-                               "EPUB": "CBT → EPUB", "MOBI": "CBT → MOBI/AZW3"}
+                               "EPUB": "CBT → EPUB", "MOBI": "CBT → MOBI/AZW3",
+                               "DJVU": "CBT → DJVU"}
                 counter_map = {"CBZ": renamed_cbz, "CBR": renamed_cbr, "CB7": renamed_cb7,
-                               "EPUB": renamed_epub, "MOBI": renamed_mobi}
+                               "EPUB": renamed_epub, "MOBI": renamed_mobi, "DJVU": renamed_djvu}
                 new_path = _rename_misnamed(cbt_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -2359,7 +2381,8 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
                     # seulement pour les renommages qui ont eu lieu
                     for kind, count in (("CBT→CBZ", renamed_cbz[0]), ("CBT→CBR", renamed_cbr[0]),
                                         ("CBT→CB7", renamed_cb7[0]), ("CBT→EPUB", renamed_epub[0]),
-                                        ("CBT→MOBI/AZW3", renamed_mobi[0])):
+                                        ("CBT→MOBI/AZW3", renamed_mobi[0]),
+                                        ("CBT→DJVU", renamed_djvu[0])):
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
@@ -2389,6 +2412,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
             "renamed_cb7":     renamed_cb7[0],
             "renamed_epub":    renamed_epub[0],
             "renamed_mobi":    renamed_mobi[0],
+            "renamed_djvu":    renamed_djvu[0],
             "errors_count":    len(conversion_errors),
             "has_errors":      bool(conversion_errors),
             "disk_full":       disk_full[0] if disk_full else None,
@@ -2408,6 +2432,412 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
 
 def show_batch_cbt_summary(parent, data, callbacks):
     dlg = _CbtSummaryDialog(parent, data)
+    dlg.show_nonmodal()
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Classe résumé DjVu→CBZ
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# Extensions d'un document DjVu (lot DjVu→CBZ, conversion complète)
+DJVU_EXTENSIONS = ('.djvu', '.djv')
+# Renommages d'un fichier .djvu mal nommé : compteur du résumé → clé de sa ligne
+_DJVU_RENAMES = ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_cbt", "renamed_epub",
+                 "renamed_mobi")
+
+
+class _DjvuSummaryDialog(AppWindowMixin, QDialog):
+    def __init__(self, parent, data):
+        super().__init__(parent)
+        self._setup_window()
+        self.set_window_title("dialogs.batch_djvu.complete_title")
+        self._data = data
+        self.setFixedWidth(480)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(8)
+
+        top = QVBoxLayout()
+        top.setSpacing(0)
+        top.setContentsMargins(0, 0, 0, 0)
+        self._msg_lbl = QLabel()
+        self._msg_lbl.setTextFormat(Qt.PlainText)
+        self._msg_lbl.setWordWrap(True)
+        self._msg_lbl.setAlignment(Qt.AlignCenter)
+        top.addWidget(self._msg_lbl)
+        _add_dir_links(top, data)
+        layout.addLayout(top)
+
+        self._renamed_lbls = {}
+        for key in _DJVU_RENAMES:
+            if data.get(key, 0) > 0:
+                lbl = QLabel()
+                lbl.setTextFormat(Qt.PlainText)
+                lbl.setWordWrap(True)
+                lbl.setAlignment(Qt.AlignCenter)
+                layout.addWidget(lbl)
+                self._renamed_lbls[key] = lbl
+
+        # Lien log (erreurs ou renommages)
+        self._error_lbl = None
+        log_path = data.get("log_path")
+        if data.get("has_errors") or log_path or data.get("log_error"):
+            self._error_lbl = QLabel()
+            # Lien vers le journal (_log_label_text, qui échappe ce qu'il insère)
+            self._error_lbl.setTextFormat(Qt.RichText)
+            self._error_lbl.setWordWrap(True)
+            self._error_lbl.setAlignment(Qt.AlignCenter)
+            self._error_lbl.setStyleSheet("color: #4A9EFF;")
+            self._error_lbl.setCursor(QCursor(Qt.PointingHandCursor))
+            self._error_lbl.setTextInteractionFlags(Qt.TextBrowserInteraction)
+            if log_path:
+                self._error_lbl.linkActivated.connect(lambda _, p=log_path: _open_path(p))
+                from modules.qt.utils import setup_path_label_context_menu
+                setup_path_label_context_menu(self._error_lbl, lambda p=log_path: p, lambda p=log_path: _open_path(p))
+            layout.addWidget(self._error_lbl)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self._ok_btn = QPushButton()
+        self._ok_btn.setFixedWidth(100)
+        self._ok_btn.setDefault(True)
+        self._ok_btn.clicked.connect(self.accept)
+        btn_row.addWidget(self._ok_btn)
+        btn_row.addStretch()
+        layout.addLayout(btn_row)
+
+        self._connect_language()
+        self._ok_btn.setFocus()
+
+    def _retranslate(self):
+        theme = get_current_theme()
+        self.setStyleSheet(f"QDialog {{ background: {theme['bg']}; color: {theme['text']}; }}")
+        font = _get_current_font(10)
+        btn_style = (
+            f"QPushButton {{ background: {theme['toolbar_bg']}; color: {theme['text']}; "
+            f"border: 1px solid #aaaaaa; padding: 4px 8px; }} "
+            f"QPushButton:hover {{ background: {theme['separator']}; }}"
+        )
+        data = self._data
+        if data.get("has_errors") or self._renamed_lbls:
+            self._msg_lbl.setText(_("dialogs.batch_djvu.complete_message_errors").format(
+                count=data["converted_count"], total=data["total"]))
+        else:
+            self._msg_lbl.setText(_("dialogs.batch_djvu.complete_message").format(
+                count=data["converted_count"]))
+        self._msg_lbl.setFont(font)
+
+        for key, lbl in self._renamed_lbls.items():
+            lbl.setText(_(f"dialogs.batch_djvu.{key}_count").format(count=data[key]))
+            lbl.setFont(font)
+
+        if self._error_lbl is not None:
+            see_log = _("dialogs.see_log")
+            if data.get("has_errors"):
+                error_text = _("dialogs.batch_djvu.errors_count").format(count=data["errors_count"])
+                self._error_lbl.setText(_log_label_text(data, f"{error_text} — {see_log}", error_text))
+            else:
+                self._error_lbl.setText(_log_label_text(data, see_log))
+            self._error_lbl.setFont(font)
+
+        self._ok_btn.setText(_("buttons.ok"))
+        self._ok_btn.setFont(font)
+        self._ok_btn.setStyleSheet(btn_style)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Fonctions publiques — DjVu→CBZ
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def djvu_files_of(directories, natural_sort_key):
+    """Documents DjVu (DJVU_EXTENSIONS) des dossiers `directories`,
+    sous-dossiers compris (liens et jonctions jamais suivis), triés par nom."""
+    found = []
+    for directory in directories:
+        for root, _subdirs, files in walk_without_links(directory):
+            found.extend(os.path.join(root, fname) for fname in files
+                         if fname.lower().endswith(DJVU_EXTENSIONS))
+    found.sort(key=lambda f: natural_sort_key(os.path.basename(f).lower()))
+    return found
+
+
+def batch_convert_djvu_to_cbz(parent, callbacks, directory=None):
+    """Lance la conversion batch DjVu→CBZ."""
+    if directory is None:
+        _ask_batch_directory(parent, "dialogs.batch_djvu.select_directory_title",
+                             lambda d: batch_convert_djvu_to_cbz(parent, callbacks, d))
+        return
+
+    djvu_files = djvu_files_of([directory], callbacks['natural_sort_key'])
+    if not djvu_files:
+        InfoDialog(parent, "dialogs.batch_djvu.no_djvu_title",
+                   lambda d=directory: _("dialogs.batch_djvu.no_djvu_message").format(directory=d)).show_nonmodal()
+        return
+
+    batch_convert_djvu_to_cbz_confirm(parent, djvu_files, directory, callbacks,
+                                      ignored_count=count_ignored_files([directory], djvu_files))
+
+
+def batch_convert_djvu_to_cbz_confirm(parent, djvu_files, directory, callbacks, directories=None,
+                                      on_finished=None, ignored_count=None):
+    """Fenêtre de confirmation + progression + résumé DjVu→CBZ.
+    on_finished : voir _finish_batch."""
+    djvu_files = [os.path.normpath(f) for f in djvu_files]
+    if _refuse_if_batch_running(parent, djvu_files):
+        return _refused_batch(on_finished)
+    directory = os.path.normpath(directory) if directory else directory
+    if directories:
+        directories = [os.path.normpath(d) for d in directories]
+
+    total_size = sum(os.path.getsize(f) for f in djvu_files if os.path.isfile(f))
+
+    dlg = _ConfirmDialog(
+        parent,
+        title_key    = "dialogs.batch_djvu.confirm_title",
+        msg_key      = "dialogs.batch_djvu.confirm_message",
+        count        = len(djvu_files),
+        directory    = directory,
+        total_size   = total_size,
+        checkbox_key = "dialogs.batch_djvu.checkbox_permanent_delete",
+        tooltip_key  = "tooltip.batch_djvu_permanent_delete",
+        start_key    = "dialogs.batch_djvu.start_button",
+        callbacks    = callbacks,
+        files        = djvu_files,
+    )
+    def _on_confirm_done_djvu():
+        if not dlg.confirmed:
+            return _finish_batch(on_finished, None)
+        is_permanent = dlg.permanent_delete
+        _run_djvu_conversion(parent, djvu_files, directory, directories, callbacks, is_permanent,
+                             on_finished, ignored_count=ignored_count)
+
+    dlg.finished.connect(lambda _: _on_confirm_done_djvu())
+    dlg.show_nonmodal()
+
+
+def _emit_djvu_thumbnail(path, signals, callbacks):
+    """Vignette de la fenêtre de progression du lot DjVu : la première page,
+    rendue directement à la taille de la vignette (DjvuBook.cover). Rendue
+    en entier puis encodée en PNG (first_page), elle prendrait plusieurs
+    secondes pour une page en couleur. Vignette vide si le document ne se lit
+    pas (la conversion, elle, signale l'erreur)."""
+    try:
+        from modules.qt.djvu_book import DjvuBook
+        with DjvuBook(path) as book:
+            img = book.cover(300, 420)
+        signals.update_thumb.emit(_pil_to_qimage(img, 150, 210, callbacks) if img else None)
+    except Exception:
+        signals.update_thumb.emit(None)
+
+
+def _run_djvu_conversion(parent, djvu_files, directory, directories, callbacks, is_permanent,
+                         on_finished=None, ignored_count=None, own_log=True):
+    """Chaque page du document est rendue en PNG (1 bit pour une page en
+    noir et blanc pur, couleur sinon : djvu_book.DjvuBook) et écrite dans le
+    CBZ par la boucle commune des archives (_copy_pages_to_cbz).
+    own_log : voir _run_cbr_conversion."""
+    claims = _start_batch_claims(parent, djvu_files)
+    if claims is None:
+        return _refused_batch(on_finished)
+    new_files = []    # CBZ créés et fichiers renommés, rendus par on_finished
+    renamed_paths = []    # fichiers seulement renommés (_chained_lot_data)
+    prog = _ProgressDialog(parent, "dialogs.batch_djvu.converting_title", has_page_bar=True)
+    prog.show_nonmodal()
+    QApplication.processEvents()
+
+    signals           = _ThreadSignals()
+    _register_batch(prog, signals)
+    conversion_errors = []
+    disk_full         = []    # lot arrêté faute de place (_stop_for_disk_full)
+    last_done         = [None]    # dernier fichier fini sans erreur
+    renamed_entries   = []
+    converted_count   = [0]
+    renamed           = {key: [0] for key in _DJVU_RENAMES}
+    handled           = [0]    # fichiers réellement faits (voir le lot CBR)
+
+    signals.update_filename.connect(prog.set_filename)
+    signals.update_progress.connect(prog.set_progress)
+    signals.update_page_bar.connect(lambda v, t: prog.set_page_progress(v, t))
+    signals.update_thumb.connect(prog.set_thumbnail)
+
+    def do_conversion():
+        total = len(djvu_files)
+        for idx, djvu_path in enumerate(djvu_files):
+            handled[0] = idx
+            basename = os.path.basename(djvu_path)
+            signals.update_filename.emit(basename)
+            signals.update_progress.emit(
+                lambda c=idx + 1, t=total: _("dialogs.batch_djvu.converting_progress").format(current=c, total=t))
+            signals.update_page_bar.emit(0.0, "")
+
+            # Fichier et noms à créer réservés pour ce fichier seulement
+            claims.release_all()
+            if not _claim_file(claims, djvu_path, conversion_errors):
+                continue
+
+            # Détection du format réel par magic bytes
+            real_type = detect_archive_type(djvu_path)
+
+            # Fichier mal nommé : ZIP, RAR, 7z, TAR, EPUB ou livre MOBI →
+            # simple renommage (un livre MOBI : .azw3 ou .mobi selon son contenu)
+            if real_type in ("CBZ", "CBR", "CB7", "CBT", "EPUB", "MOBI"):
+                label_map   = {"CBZ": "DJVU → CBZ", "CBR": "DJVU → CBR", "CB7": "DJVU → CB7",
+                               "CBT": "DJVU → CBT", "EPUB": "DJVU → EPUB",
+                               "MOBI": "DJVU → MOBI/AZW3"}
+                new_path = _rename_misnamed(djvu_path, real_type, claims, conversion_errors)
+                if new_path:
+                    signals.update_page_bar.emit(100.0, label_map[real_type])
+                    renamed["renamed_" + real_type.lower()][0] += 1
+                    last_done[0] = basename
+                    renamed_entries.append(f"{basename} → {os.path.basename(new_path)}")
+                    new_files.append(new_path)
+                    renamed_paths.append(new_path)
+                continue
+
+            # Format inconnu
+            if real_type != "DJVU":
+                conversion_errors.append(f"{basename}: " + _("messages.errors.batch_unknown_format"))
+                continue
+
+            # Vignette : première page, rendue à la taille de la vignette
+            _emit_djvu_thumbnail(djvu_path, signals, callbacks)
+
+            try:
+                # djvu-rs lit le fichier entier à l'ouverture ; son état est
+                # relevé avant, pour ne pas supprimer une version réécrite
+                # entre-temps (voir le lot CBR, check_source_unchanged)
+                from modules.qt.utils import file_signature
+                source_signature = file_signature(djvu_path)
+                # Lecteur commun : pages dans l'ordre du document, chacune
+                # rendue en PNG à sa lecture (djvu_book.DjvuBook)
+                with open_archive(djvu_path, "DJVU") as archive:
+                    all_members = archive.files()
+                    total_pages = len(all_members)
+                    if total_pages == 0:
+                        conversion_errors.append(f"{basename}: " + _("messages.errors.batch_empty_archive"))
+                        continue
+
+                    base_path, _ext = os.path.splitext(djvu_path)
+                    cbz_path = claims.reserve(free_name_candidates(base_path, ".cbz"))
+
+                    from modules.qt.utils import zip_compression_kwargs
+                    from modules.qt.config_manager import get_config_manager as _gcm
+                    from modules.qt.converted_cbz import check_source_unchanged, delete_source
+                    def _on_page(current, total):
+                        signals.update_page_bar.emit(
+                            current / total * 100,
+                            lambda c=current, t=total: _("dialogs.batch_djvu.page_progress").format(
+                                current=c, total=t))
+
+                    # Taille des pages inconnue avant leur rendu : place
+                    # vérifiée d'après la taille du document
+                    # (estimate_archive_copy_size), un disque rempli pendant
+                    # l'écriture arrête le lot (_is_disk_full)
+                    with _interruptible_zip_writer(
+                            cbz_path, needed=estimate_archive_copy_size(all_members, djvu_path),
+                            **zip_compression_kwargs(_gcm().get_zip_compression_level())) as cbz:
+                        failed_pages = _copy_pages_to_cbz(
+                            cbz, all_members, archive.read, lambda m: m.name, _on_page)
+                        if failed_pages:
+                            raise _IncompleteCbz(failed_pages)
+                        check_source_unchanged(djvu_path, source_signature)
+                        cbz.expected_count = total_pages
+
+                gc.collect()
+                try:
+                    delete_source(cbz, djvu_path, permanent=is_permanent,
+                                  source_signature=source_signature)
+                except Exception as del_err:
+                    conversion_errors.append(
+                        f"{basename}: " + _("messages.errors.batch_source_delete_failed", error=_failure_text(del_err)))
+                converted_count[0] += 1
+                last_done[0] = basename
+                new_files.append(cbz_path)
+
+            except _IncompleteCbz as inc:
+                _log_incomplete_cbz(basename, inc.failures, conversion_errors)
+            except Exception as e:
+                if _is_disk_full(e):
+                    _stop_for_disk_full(e, basename, total - idx, conversion_errors, disk_full, last_done[0])
+                    break
+                conversion_errors.append(f"{basename}: {_failure_text(e)}")
+        else:
+            handled[0] = total    # boucle allée au bout (ni disque plein, ni annulation)
+
+        signals.conversion_done.emit()
+
+    def on_done():
+        prog.mark_done()
+        prog.close()
+        _unregister_batch(prog)
+
+        log_path = None
+        log_error = None
+        if (conversion_errors or renamed_entries) and own_log:
+            try:
+                from datetime import datetime
+                now = datetime.now()
+                mosaicview_temp = callbacks['get_mosaicview_temp_dir']()
+                log_path = unique_log_path(mosaicview_temp, "djvutocbz", now)
+                with open(log_path, 'w', encoding='utf-8') as lf:
+                    lf.write(log_title("title_djvu"))
+                    lf.write(log_line("date", date=now.strftime('%Y-%m-%d %H:%M')))
+                    lf.write(log_line("directory", path=directory))
+                    # Documents pris par le lot ; autres fichiers du dossier,
+                    # s'il a été parcouru (menu, dépôt d'un dossier)
+                    lf.write(log_line("files_handled", count=handled[0]))
+                    if ignored_count is not None:
+                        lf.write(log_line("files_ignored", count=ignored_count))
+                    lf.write(log_line("converted", count=converted_count[0]))
+                    # Ancienne extension → nouvelle (celle du format réel),
+                    # seulement pour les renommages qui ont eu lieu
+                    for key, extension in _LOT_RENAMES:
+                        count = renamed[key][0] if key in renamed else 0
+                        if count:
+                            lf.write(log_line("renamed_kind", kind=f"DJVU→{extension}", count=count))
+                    lf.write(log_line("errors", count=len(conversion_errors)))
+                    if renamed_entries:
+                        lf.write(f"\n{'='*60}\n")
+                        lf.write(log_line("renamed_files"))
+                        lf.write(f"{'='*60}\n\n")
+                        for entry in renamed_entries:
+                            lf.write(f"  - {log_text(entry)}\n")
+                    if conversion_errors:
+                        lf.write(f"\n{'='*60}\n")
+                        lf.write(log_line("error_details"))
+                        lf.write(f"{'='*60}\n\n")
+                        for err in conversion_errors:
+                            lf.write(f"  - {log_text(err)}\n")
+            except Exception as e:
+                # Journal impossible à écrire (dossier temporaire plein ou
+                # protégé) : la raison est affichée dans le résumé.
+                log_path = None
+                log_error = exception_text(e)
+
+        summary_data = {
+            "converted_count": converted_count[0],
+            "total":           len(djvu_files),
+            **{key: counter[0] for key, counter in renamed.items()},
+            "errors_count":    len(conversion_errors),
+            "has_errors":      bool(conversion_errors),
+            "disk_full":       disk_full[0] if disk_full else None,
+            "directory":       directory,
+            "directories":     directories,
+            "log_path":        log_path,
+            "log_error":       log_error,
+            **_chained_lot_data(prog, handled, conversion_errors, renamed_entries,
+                                renamed_paths),
+        }
+        _end_batch(parent, "djvu", show_batch_djvu_summary, summary_data, callbacks,
+                   on_finished, new_files)
+
+    signals.conversion_done.connect(on_done)
+    _start_batch_thread(do_conversion, parent, claims, prog, signals)
+
+
+def show_batch_djvu_summary(parent, data, callbacks):
+    dlg = _DjvuSummaryDialog(parent, data)
     dlg.show_nonmodal()
 
 
@@ -2986,7 +3416,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
     son résumé habituel (nombre de fichiers convertis, dossiers, renommages,
     détail par extension des images, erreurs et lien vers son journal), et
     les mêmes textes. summaries : [(type, données du résumé)], type parmi
-    cbr, cb7, cbt, pdf, img, et extensions et recompress (conversion
+    cbr, cb7, cbt, djvu, pdf, img, et extensions et recompress (conversion
     complète en CBZ).
 
     overall : ce qui concerne toute la chaîne, None si rien à en dire.
@@ -3140,9 +3570,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
             return _("dialogs.batch_all.section_extensions", count=data["checked"])
         if kind == "recompress":
             return _("dialogs.batch_all.section_recompress", count=data["total"])
-        renamed = any(data.get(k, 0) > 0
-                      for k in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_cbt",
-                                "renamed_epub", "renamed_mobi"))
+        renamed = any(data.get(k, 0) > 0 for k, _extension in _LOT_RENAMES)
         suffix = "_errors" if data.get("has_errors") or renamed else ""
         if kind == "img":
             return _(f"dialogs.batch_all.section_images{suffix}",
@@ -3182,8 +3610,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
                         ext=ext.lstrip('.').upper(), count=by_ext[ext])
                     for ext in sorted(by_ext)]
         return [_(f"dialogs.batch_{kind}.{key}_count").format(count=data[key])
-                for key in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_cbt",
-                            "renamed_epub", "renamed_mobi")
+                for key, _extension in _LOT_RENAMES
                 if data.get(key, 0) > 0]
 
     def _retranslate(self):
@@ -4798,19 +5225,24 @@ class _ExtensionsSummaryDialog(AppWindowMixin, QDialog):
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Conversion complète en CBZ (« Conversions et compression des BD ») :
-# vérification des extensions, puis lots CBR, CB7, CBT, PDF et images
+# vérification des extensions, puis lots CBR, CB7, CBT, DjVu, PDF et images
 # isolées → CBZ, puis recompression des CBZ, enchaînés
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # Extension → lot de la conversion complète (images : IMAGE_EXTS)
-_CONVERT_ALL_EXTENSIONS = {".cbr": "cbr", ".cb7": "cb7", ".cbt": "cbt", ".pdf": "pdf"}
-CONVERT_ALL_KINDS = ("cbr", "cb7", "cbt", "pdf", "img")
+_CONVERT_ALL_EXTENSIONS = {".cbr": "cbr", ".cb7": "cb7", ".cbt": "cbt", ".djvu": "djvu",
+                           ".djv": "djvu", ".pdf": "pdf"}
+CONVERT_ALL_KINDS = ("cbr", "cb7", "cbt", "djvu", "pdf", "img")
+# Lots d'un document entier (tous sauf les images), dans l'ordre des étapes
+_CONVERT_ALL_DOCUMENT_KINDS = ("cbr", "cb7", "cbt", "djvu", "pdf")
 # Conversions dans le journal : libellé fixé par le code, comme les renommages
-_CONVERT_ALL_LABELS = {"cbr": "CBR→CBZ", "cb7": "CB7→CBZ", "cbt": "CBT→CBZ", "pdf": "PDF→CBZ"}
+_CONVERT_ALL_LABELS = {"cbr": "CBR→CBZ", "cb7": "CB7→CBZ", "cbt": "CBT→CBZ", "djvu": "DJVU→CBZ",
+                       "pdf": "PDF→CBZ"}
 # Renommages faits par un lot de conversion (fichier mal nommé) : clé du
 # compteur de son résumé → extension donnée
 _LOT_RENAMES = (("renamed_cbz", "CBZ"), ("renamed_cbr", "CBR"), ("renamed_cb7", "CB7"),
-                ("renamed_cbt", "CBT"), ("renamed_epub", "EPUB"), ("renamed_mobi", "MOBI/AZW3"))
+                ("renamed_cbt", "CBT"), ("renamed_epub", "EPUB"), ("renamed_mobi", "MOBI/AZW3"),
+                ("renamed_djvu", "DJVU"))
 
 
 def convert_all_files(directories, natural_sort_key):
@@ -4921,7 +5353,7 @@ def _convert_all_details(check_count, counts, img_mode, cbz_count=0, level=None)
     lines = []
     if check_count:
         lines.append(_("dialogs.batch_all.detail_extensions", count=check_count))
-    for kind in ("cbr", "cb7", "cbt", "pdf"):
+    for kind in _CONVERT_ALL_DOCUMENT_KINDS:
         if counts[kind]:
             lines.append(_("dialogs.batch_all.detail_kind", kind=kind.upper(), count=counts[kind]))
     if counts["img"]:
@@ -4985,7 +5417,7 @@ def _convert_all_steps(dirs, img_mode, chosen=None):
     précédentes ont renommés en .cbz.
     chosen : traitements cochés (types de STEP_KINDS, images : « img »),
     None pour tous ; les autres étapes sont retirées."""
-    steps = [("extensions", None)] + [(kind, None) for kind in ("cbr", "cb7", "cbt", "pdf")]
+    steps = [("extensions", None)] + [(kind, None) for kind in _CONVERT_ALL_DOCUMENT_KINDS]
     if img_mode == _ImgModeDialog.MODE_ALL_IN_ONE:
         steps += [("img_single", folder) for folder in dirs]
     else:
@@ -5038,6 +5470,9 @@ def _start_convert_all_step(parent, kind, folder, files, dirs, directories, call
     elif kind == "cbt":
         _run_cbt_conversion(parent, files, directory, directories, callbacks, is_permanent,
                             on_finished, own_log=False)
+    elif kind == "djvu":
+        _run_djvu_conversion(parent, files, directory, directories, callbacks, is_permanent,
+                             on_finished, own_log=False)
     elif kind == "pdf":
         if not PDF_AVAILABLE:
             unavailable.extend(f"{os.path.basename(f)}: "
@@ -5217,7 +5652,7 @@ def _write_convert_all_log(callbacks, dirs, results, problems, stopped, ignored_
         if counts["unknown"]:
             lf.write(log_line("unknown_format", count=counts["unknown"]))
         # Conversions des lots qui ont eu lieu, dans l'ordre des étapes
-        for kind in ("cbr", "cb7", "cbt", "pdf"):
+        for kind in _CONVERT_ALL_DOCUMENT_KINDS:
             label = _CONVERT_ALL_LABELS[kind]
             if label in counts["converted"]:
                 lf.write(log_line("converted_kind", kind=label, count=counts["converted"][label]))

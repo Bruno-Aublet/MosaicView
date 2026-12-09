@@ -32,6 +32,7 @@ PRESERVE_RE = re.compile(
     r'|cbz|cbr|cb7|cbt|pdf|gif|epub|EPUB'               # idem minuscules
     r'|\.azw\.res|\bMOBI\b|\bAZW3\b|\bAZW\b|\bPRC\b|\bDRM\b'  # livres MOBI/AZW3 : fichier annexe, formats, protection
     r'|\bmobi\b|\bazw3\b|\bazw\b|\bprc\b'               # idem extensions en minuscules
+    r'|\bdjvu-rs\b|\bDjVu\b|\bDJVU\b|\bDJV\b|\bdjvu\b|\bdjv\b'  # documents DjVu : décodeur (avant le format, qu'il contient), format, sigles, extensions
     r'|ZIP|Zip|zip|RAR|7Z|7z|XLSX|\bTGZ\b|\bGZ\b'        # acronymes archives/fichiers
     r'|TrueType'                                         # format de police
     r'|7-Zip|7-zip|RARlab|UnRAR|\bminiz\b'              # noms applications et bibliothèques de compression

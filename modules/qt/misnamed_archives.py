@@ -16,7 +16,7 @@ from typing import NamedTuple
 # Extension donnée à une archive renommée selon son format réel ; un livre
 # MOBI KF8 seul prend « .azw3 » (real_extension)
 EXTENSION_OF_KIND = {"CBZ": ".cbz", "EPUB": ".epub", "CBR": ".cbr", "CB7": ".cb7", "CBT": ".cbt",
-                     "MOBI": ".mobi"}
+                     "MOBI": ".mobi", "DJVU": ".djvu"}
 
 # Essais de noms libres au plus (« X.cbz », « X (1).cbz »…) : borne une
 # boucle que des noms tous refusés ne termineraient jamais
@@ -30,16 +30,16 @@ _MAX_NAME_TRIES = 10_000
 # distingue pas.
 COMIC_EXTENSIONS = {".cbz": "CBZ", ".cbr": "CBR", ".cb7": "CB7", ".cbt": "CBT",
                     ".epub": "EPUB", ".pdf": "PDF", ".mobi": "MOBI", ".azw": "MOBI",
-                    ".azw3": "MOBI", ".prc": "MOBI"}
+                    ".azw3": "MOBI", ".prc": "MOBI", ".djvu": "DJVU", ".djv": "DJVU"}
 ARCHIVE_EXTENSIONS = {".zip": "CBZ", ".rar": "CBR", ".7z": "CB7", ".tar": "CBT",
                       ".tgz": "CBT", ".tar.gz": "CBT", ".tbz": "CBT", ".tbz2": "CBT",
                       ".tar.bz2": "CBT", ".txz": "CBT", ".tar.xz": "CBT"}
-# Extension donnée selon le format réel, pour chaque famille. EPUB, PDF et
-# MOBI ont la même dans les deux (MOBI : real_extension choisit .mobi ou .azw3).
+# Extension donnée selon le format réel, pour chaque famille. EPUB, PDF, MOBI
+# et DjVu ont la même dans les deux (MOBI : real_extension choisit .mobi ou .azw3).
 _COMIC_EXTENSION_OF_KIND = {"CBZ": ".cbz", "CBR": ".cbr", "CB7": ".cb7", "CBT": ".cbt",
-                            "EPUB": ".epub", "PDF": ".pdf", "MOBI": ".mobi"}
+                            "EPUB": ".epub", "PDF": ".pdf", "MOBI": ".mobi", "DJVU": ".djvu"}
 _ARCHIVE_EXTENSION_OF_KIND = {"CBZ": ".zip", "CBR": ".rar", "CB7": ".7z", "CBT": ".tar",
-                              "EPUB": ".epub", "PDF": ".pdf", "MOBI": ".mobi"}
+                              "EPUB": ".epub", "PDF": ".pdf", "MOBI": ".mobi", "DJVU": ".djvu"}
 # Extensions vérifiées, les plus longues d'abord : « x.tar.gz » est un
 # « .tar.gz », pas un « .gz »
 _CHECKED_EXTENSIONS = sorted({**COMIC_EXTENSIONS, **ARCHIVE_EXTENSIONS}, key=len, reverse=True)
@@ -118,7 +118,7 @@ def checked_extension(path):
 def real_file_kind(path):
     """Format réel de `path`, lu dans son contenu : celui d'une archive
     (archive_type_detector.detect_archive_type : « CBZ », « EPUB », « CBR »,
-    « CB7 », « CBT », « MOBI »), sinon « PDF » si son en-tête est dans le premier Ko,
+    « CB7 », « CBT », « MOBI », « DJVU »), sinon « PDF » si son en-tête est dans le premier Ko,
     sinon None (format non reconnu, fichier illisible ou absent). Les
     archives sont reconnues d'abord : un TAR ou un ZIP qui contient un PDF
     non compressé porte « %PDF- » dans son premier Ko.

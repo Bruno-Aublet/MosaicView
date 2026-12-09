@@ -4,7 +4,7 @@
 
 🌐 [https://bruno-aublet.github.io/MosaicView/](https://bruno-aublet.github.io/MosaicView/)
 
-**MosaicView** is a Windows desktop application for preparing, organizing, and processing image collections, with a particular focus on digital comics (CBZ, CBR, CB7, CBT, PDF, EPUB, MOBI, AZW3).
+**MosaicView** is a Windows desktop application for preparing, organizing, and processing image collections, with a particular focus on digital comics (CBZ, CBR, CB7, CBT, PDF, EPUB, MOBI, AZW3, DjVu).
 
 Its visual mosaic workspace lets you work directly with the pages contained in comic archives and other image-based documents: organize them, edit them, convert them, extract or assemble pages, manage metadata, and process multiple files at once. No manual extraction required.
 
@@ -95,8 +95,9 @@ The icon panel on the left is entirely optional. It can be hidden if you prefer 
 | PDF | ✅ | — |
 | EPUB | ✅ (images only) | — |
 | MOBI / AZW3 (.mobi, .azw, .azw3, .prc) | ✅ (images only, not DRM-protected) | — |
+| DjVu (.djvu, .djv) | ✅ (pages converted to lossless PNG: 1-bit for black-and-white pages) | — |
 
-CBR, CB7, CBT, PDF, MOBI and AZW3 files are always exported as CBZ after editing. This is a deliberate choice: the ZIP engine is free and open, while RAR is proprietary, and 7-Zip and TAR are rarely used in practice for comics.
+CBR, CB7, CBT, PDF, MOBI, AZW3 and DjVu files are always exported as CBZ after editing. This is a deliberate choice: the ZIP engine is free and open, while RAR is proprietary, and 7-Zip and TAR are rarely used in practice for comics.
 
 MosaicView also detects misnamed archives (e.g. a CBZ file saved with a CBR extension) and offers to rename them automatically.
 
@@ -266,7 +267,7 @@ Pre-built executables for Windows are available on the [Releases page](https://g
 - Dependencies (install with `pip install -r requirements.txt`):
 
 ```
-PySide6, Pillow, numpy, opencv-python, rarfile, PyMuPDF, packaging, openpyxl, pywin32, send2trash, defusedxml, lxml, tifffile
+PySide6, Pillow, numpy, opencv-python, rarfile, PyMuPDF, packaging, openpyxl, pywin32, send2trash, defusedxml, lxml, requests, tifffile, djvu-rs
 ```
 
 - **UnRAR** (for CBR support): place `UnRAR.exe` in the `unrar/` folder
@@ -275,7 +276,7 @@ PySide6, Pillow, numpy, opencv-python, rarfile, PyMuPDF, packaging, openpyxl, py
 - **7-Zip** (for CB7 support): place `7z.exe` and `7z.dll` in the `7zip/` folder
   → Download from [7-zip.org](https://www.7-zip.org/)
 
-- Development-only dependency (install with `pip install -r requirements-dev.txt`): `pytest`, used to run the test suite (see [Tests](#tests) below). Not required to run the application itself, and never bundled into the compiled executables.
+- Development-only dependencies (install with `pip install -r requirements-dev.txt`): `pytest` and `psutil`, used to run the test suite (see [Tests](#tests) below), and `pyinstaller`, used to build the executables from `MosaicView_ONE_DIR.spec` and `MosaicView_ONE_FILE.spec`. Not required to run the application itself, and never bundled into the compiled executables.
 
 ### Build and run
 
@@ -288,7 +289,7 @@ python MosaicView.py
 
 Two PyInstaller spec files are included for building a standalone executable (see the ONE DIR / ONE FILE difference above): build with `pyinstaller MosaicView_ONE_DIR.spec` or `pyinstaller MosaicView_ONE_FILE.spec`.
 
-The Explorer thumbnail DLL (`thumbnail_provider/bin/MosaicViewThumbnails.dll`) is included prebuilt; rebuilding it needs the Visual Studio Build Tools (`thumbnail_provider/build.ps1`).
+The Explorer thumbnail DLL (`thumbnail_provider/bin/MosaicViewThumbnails.dll`) is included prebuilt; rebuilding it needs the Visual Studio Build Tools and Rust ([rustup](https://rustup.rs), for the DjVu reader) (`thumbnail_provider/build.ps1`).
 
 ---
 
@@ -333,8 +334,9 @@ See [LICENSE](LICENSE) for details.
 | [UnRAR](https://www.rarlab.com/rar_add.htm) (RARlab) | CBR/RAR extraction | Freeware, non-commercial use |
 | [7-Zip](https://www.7-zip.org/) (Igor Pavlov) | CB7 extraction, Explorer thumbnails (CBR, CB7, CBT) | GNU LGPL |
 | [miniz](https://github.com/richgel999/miniz) | ZIP reading for Explorer thumbnails | MIT |
+| [djvu-rs](https://github.com/matyushkin/djvu-rs) (Lev Matyushkin) | DjVu decoding | MIT (Rust libraries it includes: see its license file) |
 
-License files are included in the `unrar/`, `7zip/` and `thumbnail_provider/third_party/miniz/` folders. All third-party licenses are also available directly within the application.
+License files are included in the `unrar/`, `7zip/`, `thumbnail_provider/third_party/miniz/` and `licenses/djvu-rs/` folders. All third-party licenses are also available directly within the application.
 
 ---
 

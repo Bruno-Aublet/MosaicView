@@ -49,6 +49,7 @@ Qt pIqaD Tengwar tengwar CSUR WIA DPI ms RGB RGBA CMYK OK Unicode mvdb GitHub Ok
 Bruno Aublet Claude Anthropic AI Distillat Gemini Flash Wilhelm Wikipedia WAV Excel XLSX ISO GTIN Manga Webtoon
 qolqoS Alcarin Sindarin Quenya Vibe Coding CDisplayEx YACReader MB Mo Ko KB GB TB px fps MP bit bits rarfile fitz pip install
 MOBI AZW3 AZW PRC DRM azw res mobi azw3 prc
+DjVu DJVU DJV djvu djv rs
 ico cbz cbr cb7 cbt pdf nfo xml json txt mvdb pywin32 win32print PIL gamma Alpha Plus Minus D L LA P V C X Y Z A I T B G M MA PG R
 O Q S W F1 ch
 Assets Releases v

@@ -1,6 +1,6 @@
 """Fichiers abîmés ou piégés passés par les vrais lecteurs : images
-(entries.create_entry), CBZ/EPUB, CBT et livres MOBI (lecteurs
-d'archive_members et create_page_entry d'archive_loader).
+(entries.create_entry), CBZ/EPUB, CBT, livres MOBI et documents DjVu
+(lecteurs d'archive_members et create_page_entry d'archive_loader).
 
 Régressions :
 - detect_archive_type lit le membre « mimetype » d'un ZIP sans jamais le
@@ -547,6 +547,72 @@ def test_damaged_mobi_books_are_read_like_the_loader(tmp_path, logged):
                         member.name, lambda m=member: archive.read(m))
                     if entry["bytes"] is not None:
                         assert len(entry["bytes"]) <= member.size, msg
+        except Exception as e:  # noqa: BLE001
+            assert error_log.is_expected_error(e), f"{msg} : {e!r}"
+        assert not logged, f"{msg} : {logged!r}"
+
+
+def _djvu_seed(rng):
+    """Document DjVu de synthèse (tests/djvu_builder) d'une à trois pages
+    (blanches, en couleur, en noir et blanc pur), dont un champ d'un bloc
+    INFO ou DIRM, ou la taille d'un bloc, est forcé : valeur limite ou petite
+    valeur."""
+    import djvu_builder as db
+    pages = []
+    for _i in range(rng.choice((1, 2, 3))):
+        width, height = rng.randint(8, 48), rng.randint(8, 48)
+        chunks = [db.info(width, height)]
+        kind = rng.randrange(3)
+        if kind == 1:
+            chunks.append(db.background((rng.randrange(256), 40, 40), width, height))
+        elif kind == 2:
+            chunks.append(db.black_and_white(width, height))
+        pages.append(db.page(*chunks))
+    b = bytearray(db.document(pages))
+    fields = []
+    for marker, offsets in ((b"INFO", (4, 8, 10)), (b"DIRM", (4, 9, 11)), (b"BGjp", (4,))):
+        pos = b.find(marker, 4)
+        while pos >= 0:
+            fields += [pos + off for off in offsets]
+            pos = b.find(marker, pos + 1)
+    for _i in range(rng.randint(0, 2)):
+        pos = rng.choice(fields)
+        value = rng.randrange(len(b)) if rng.random() < 0.5 else rng.choice(_LIMITS)
+        b[pos:pos + 2] = (value & 0xFFFF).to_bytes(2, "big")
+    return bytes(b)
+
+
+def test_damaged_djvu_documents_are_read_like_the_loader(tmp_path, logged, monkeypatch):
+    """Document DjVu abîmé (cible djvu de fuzz/fuzz_files.py, version
+    courte) : toujours détecté « DJVU » (en-tête gardé), la couverture de la
+    Bibliothèque, la liste et chaque page passent par le lecteur commun et
+    create_page_entry sans erreur inattendue ; jamais une page au-delà de
+    MAX_MEMBER_SIZE. Limite de pixels abaissée le temps du test : une page
+    aux dimensions forcées est refusée avant d'être rendue, la suite ne
+    réserve jamais de grosse mémoire."""
+    from modules.qt.djvu_book import DjvuBook
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 2_000_000)
+    ns = _readers()
+    rng = random.Random(SEED + 6)
+    path = tmp_path / "a.djvu"
+    for i in range(200):
+        data = _djvu_seed(rng)
+        path.write_bytes(_mutate(rng, data, keep=16) if rng.random() < 0.6 else data)
+        msg = f"graine {SEED}, entrée {i}"
+        assert detect_archive_type(str(path)) == "DJVU", msg
+        try:
+            with DjvuBook(str(path)) as book:
+                cover = book.cover(30, 40)
+            assert cover is None or (cover.width <= 30 and cover.height <= 40), msg
+        except Exception as e:  # noqa: BLE001
+            assert error_log.is_expected_error(e), f"{msg} : {e!r}"
+        try:
+            with open_archive(str(path), "DJVU") as archive:
+                for member in archive.files():
+                    entry, _message = ns["create_page_entry"](
+                        member.name, lambda m=member: archive.read(m))
+                    if entry["bytes"] is not None:
+                        assert len(entry["bytes"]) <= archive_names.MAX_MEMBER_SIZE, msg
         except Exception as e:  # noqa: BLE001
             assert error_log.is_expected_error(e), f"{msg} : {e!r}"
         assert not logged, f"{msg} : {logged!r}"

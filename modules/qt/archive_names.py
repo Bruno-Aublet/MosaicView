@@ -425,7 +425,8 @@ def open_tar(path):
 IMAGE_EXTS = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp',
               '.tiff', '.tif', '.ico', '.jfif', '.pjpeg', '.pjp', '.avif')
 
-COMIC_EXTS = ('.cbz', '.cbr', '.cb7', '.cbt', '.epub', '.mobi', '.azw', '.azw3', '.prc')
+COMIC_EXTS = ('.cbz', '.cbr', '.cb7', '.cbt', '.epub', '.mobi', '.azw', '.azw3', '.prc',
+              '.djvu', '.djv')
 ANNEX_EXTS = ('.nfo', '.txt', '.xml')
 # Types acceptés à l'arrivée dans un document (PanelWidget._load_files). Tout
 # autre fichier, présent dans une archive, reste affiché, mais ne se coupe pas :

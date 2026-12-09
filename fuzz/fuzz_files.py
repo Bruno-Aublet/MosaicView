@@ -1,9 +1,9 @@
 """Campagne de fuzzing des fichiers abîmés ou piégés : images, archives
-CBZ/EPUB, CBT, CB7, CBR, livres MOBI/AZW3, ComicInfo.xml et PDF passés par
-les vrais lecteurs de MosaicView.
+CBZ/EPUB, CBT, CB7, CBR, livres MOBI/AZW3, documents DjVu, ComicInfo.xml et
+PDF passés par les vrais lecteurs de MosaicView.
 
 Lancement, depuis la racine du projet :
-    python fuzz/fuzz_files.py [--secondes N] [--graine G] [--cibles images,zip,tar,7z,rar,mobi,xml,pdf,chaine]
+    python fuzz/fuzz_files.py [--secondes N] [--graine G] [--cibles images,zip,tar,7z,rar,mobi,djvu,xml,pdf,chaine]
 
 Sans --graine, la graine est tirée au hasard : chaque lancement essaie des
 fichiers différents. Elle est affichée au départ ; --graine la rejoue (même
@@ -40,7 +40,10 @@ Contrôles, entrée par entrée, comme le fait le chargeur (LoadWorker) :
   page lue n'a jamais plus d'octets que sa taille annoncée, ni plus que
   MAX_MEMBER_SIZE ; aucun 7z.exe ni UnRAR.exe ne reste en vie après la
   lecture ; un livre MOBI/AZW3 (tests/mobi_builder, enregistrement 0 et
-  table des enregistrements visés) : mobi_extension ne lève jamais ;
+  table des enregistrements visés) : mobi_extension ne lève jamais ; un
+  document DjVu (tests/djvu_builder, blocs INFO, DIRM et tailles visés) : la
+  couverture de la Bibliothèque (DjvuBook.cover) ne lève qu'une erreur
+  attendue et tient dans la taille demandée ;
 - archives mal nommées (cible chaine, une entrée sur trois) : archive abîmée
   sous une extension d'archive tirée au hasard ; détection
   (misnamed_real_kind, d'accord avec detect_archive_type), Bibliothèque
@@ -80,7 +83,7 @@ MEMORY_ALERT_MB = 600
 HANG_SECONDS = 20
 PDF_HANG_SECONDS = 50     # une entrée PDF attend jusqu'à 15 s le moteur, puis PdfProbe
 PDF_SILENCE_SECONDS = 15
-TARGETS = ("images", "zip", "tar", "7z", "rar", "mobi", "xml", "pdf", "chaine")
+TARGETS = ("images", "zip", "tar", "7z", "rar", "mobi", "djvu", "xml", "pdf", "chaine")
 
 
 # --- process de travail : limite de mémoire ------------------------------------
@@ -710,6 +713,87 @@ def check_mobi(app, rng, seeds, work):
     return _read_like_the_loader(app, data, path, kind)
 
 
+def djvu_seed(rng, seeds):
+    """Document DjVu d'une page (FORM:DJVU) ou de plusieurs (FORM:DJVM), de
+    dimensions et de résolution tirées au hasard ; pages blanches, en couleur,
+    en noir et blanc pur, ou dont le fond JPEG est une image des graines (pas
+    toujours un JPEG), fabriqué par tests/djvu_builder."""
+    import djvu_builder as db
+    pages = []
+    for _i in range(rng.choice((1, 1, 2, 3))):
+        width, height = rng.randint(8, 96), rng.randint(8, 96)
+        chunks = [db.info(width, height, dpi=rng.choice((72, 150, 300, 600)))]
+        kind = rng.randrange(4)
+        if kind == 1:
+            color = (rng.randrange(256), rng.randrange(256), rng.randrange(256))
+            chunks.append(db.background(color, width, height))
+        elif kind == 2:
+            chunks.append(db.black_and_white(width, height))
+        elif kind == 3:
+            chunks.append(db.chunk(b"BGjp", _page(rng, seeds)))
+        pages.append(db.page(*chunks))
+    return db.document(pages)
+
+
+# Champs visés (décalage depuis le nom du bloc, largeur) : dimensions et
+# résolution d'INFO, nombre de pages et positions de DIRM, taille des blocs
+_DJVU_FIELDS = {b"INFO": [(4, 4), (8, 2), (10, 2), (14, 2)],
+                b"DIRM": [(4, 4), (9, 2), (11, 4), (15, 4)],
+                b"BGjp": [(4, 4)],
+                b"FORM": [(4, 4)]}
+
+
+def mutate_djvu(rng, data):
+    """Champs des blocs INFO, DIRM, BGjp et FORM (valeurs limites, ou petites
+    valeurs), puis mutations aveugles. L'en-tête « AT&TFORM » et le type du
+    document (octets 12 à 15) sont gardés, sauf la taille du bloc principal."""
+    b = bytearray(data)
+    fields = []
+    for marker, offsets in _DJVU_FIELDS.items():
+        pos = b.find(marker, 4)
+        while pos >= 0:
+            fields += [(pos + off, width) for off, width in offsets]
+            pos = b.find(marker, pos + 1)
+    for _i in range(rng.randint(0, 3)):
+        if not fields:
+            break
+        pos, width = rng.choice(fields)
+        if pos + width > len(b):
+            continue
+        value = rng.randrange(len(b) + 8) if rng.random() < 0.5 else rng.choice(INTERESTING)
+        b[pos:pos + width] = (value & ((1 << (8 * width)) - 1)).to_bytes(width, "big")
+    data = bytes(b)
+    return mutate(rng, data, keep=16) if rng.random() < 0.6 else data
+
+
+def check_djvu(app, rng, seeds, work):
+    """Document DjVu abîmé, sous l'une de ses deux extensions : en plus de la
+    lecture commune (pages rendues en PNG), la couverture de la Bibliothèque
+    (DjvuBook.cover) ne lève qu'une erreur attendue et tient dans la taille
+    demandée."""
+    from modules.qt.djvu_book import DjvuBook
+    data = mutate_djvu(rng, djvu_seed(rng, seeds))
+    path = _write(work, rng.choice((".djvu", ".djv")), data)
+    kind = _detect(app, path)
+    if kind != "DJVU":
+        return data, f"type {kind}"
+    try:
+        with DjvuBook(path) as book:
+            cover = book.cover(120, 160)
+    except Exception as e:  # noqa: BLE001
+        # Aperçu de la Bibliothèque : pas de couverture, journal des erreurs
+        # si inattendue
+        if not _expected(e):
+            app.unexpected.append(e)
+        cover = None
+    except BaseException as e:  # noqa: BLE001
+        raise Finding(f"DjvuBook lève {type(e).__name__}: {e}") from e
+    if cover is not None and (cover.width > 120 or cover.height > 160):
+        raise Finding(f"couverture de {cover.width}x{cover.height} pour 120x160 demandés")
+    _check_first_page(app, path)
+    return _read_like_the_loader(app, data, path, kind)
+
+
 def _expected(exc):
     from modules.qt import error_log
     return error_log.is_expected_error(exc)
@@ -814,7 +898,7 @@ _ARCHIVE_EXTS = (".cbz", ".cbr", ".cb7", ".cbt", ".zip")
 
 
 def check_misnamed(app, rng, seeds, work):
-    """Archive abîmée (ZIP, TAR nu ou compressé, livre MOBI, RAR) sous une extension
+    """Archive abîmée (ZIP, TAR nu ou compressé, livre MOBI, document DjVu, RAR) sous une extension
     d'archive tirée au hasard, passée par la détection, la Bibliothèque et le
     renommage :
     - misnamed_archives.misnamed_real_kind ne lève jamais et rend le format de
@@ -838,8 +922,10 @@ def check_misnamed(app, rng, seeds, work):
         data = mutate_tar(rng, tar_seed(rng, seeds))
         if rng.random() < 0.5:
             data = gzip.compress(data)
-    elif choice < 0.85:
+    elif choice < 0.78:
         data = mutate_mobi(rng, mobi_seed(rng, seeds, work))
+    elif choice < 0.85:
+        data = mutate_djvu(rng, djvu_seed(rng, seeds))
     else:
         data = mutate(rng, rar_seed(rng, seeds), keep=7 if rng.random() < 0.85 else 0)
     ext = rng.choice(_ARCHIVE_EXTS)
@@ -1323,6 +1409,8 @@ def worker(target, seed, start, seconds, outdir):
                 _data, outcome = check_tar(app, rng, seeds, work)
             elif target == "mobi":
                 _data, outcome = check_mobi(app, rng, seeds, work)
+            elif target == "djvu":
+                _data, outcome = check_djvu(app, rng, seeds, work)
             elif target == "7z":
                 _data, outcome = check_7z(app, rng, seeds, work, job, cache)
             elif target == "rar":
