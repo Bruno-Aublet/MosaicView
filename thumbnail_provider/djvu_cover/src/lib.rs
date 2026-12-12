@@ -330,11 +330,14 @@ fn cover(file: &mut SparseFile, max_side: u32, limits: &MvDjvuLimits) -> Option<
     if raw + raw / 100 + 65_536 > limits.max_member_size {
         return None;
     }
-    // Rendu direct à la taille de la miniature, comme DjvuBook._render_cover
+    // Rendu direct à la taille de la miniature, comme DjvuBook._render_cover,
+    // dans l'orientation d'affichage (largeur et hauteur échangées pour une
+    // page tournée d'un quart de tour) : options_for_size l'attend ainsi
+    let (shown_w, shown_h) = (page.display_width(), page.display_height());
     let side = f64::from(max_side.max(1));
-    let scale = 1.0_f64.min(side / f64::from(width)).min(side / f64::from(height));
-    let out_w = ((f64::from(width) * scale).round_ties_even() as u32).max(1);
-    let out_h = ((f64::from(height) * scale).round_ties_even() as u32).max(1);
+    let scale = 1.0_f64.min(side / f64::from(shown_w)).min(side / f64::from(shown_h));
+    let out_w = ((f64::from(shown_w) * scale).round_ties_even() as u32).max(1);
+    let out_h = ((f64::from(shown_h) * scale).round_ties_even() as u32).max(1);
     let request = djvu_rs::djvu_render::RenderRequest::new(page.options_for_size(out_w, out_h))
         .quality(djvu_rs::djvu_render::Quality::Full);
     let pixmap = page.render_request(&request).ok()?;

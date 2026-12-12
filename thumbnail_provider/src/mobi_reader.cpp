@@ -878,7 +878,7 @@ private:
         return documents;
     }
 
-    // Adresses des images de text[begin:end] (motif d'_IMAGE_TAG_RE)
+    // Adresses des images de text[begin:end] (recherche _IMAGE_TAGS de mobi_book)
     std::vector<std::u32string> tag_sources(const Bytes& text, std::uint64_t begin, std::uint64_t end) {
         spend(end - begin);
         std::vector<std::u32string> found;

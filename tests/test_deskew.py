@@ -1,4 +1,4 @@
-"""Redressement d'une page : automatique (deskew.detect_skew_angle,
+"""Redressage d'une page : automatique (deskew.detect_skew_angle,
 deskew_entry_data) et manuel (straighten_geometry.line_to_correction, angle
 tiré du trait tracé dans la visionneuse).
 
@@ -7,7 +7,7 @@ Vérifié :
   signe, et ressort droite (son angle redétecté est nul) ;
 - page déjà droite, page blanche, entrée qui n'est pas une image : rien ne
   change ;
-- après redressement : même format, même mode, profil de couleur gardé ;
+- après redressage : même format, même mode, profil de couleur gardé ;
   GIF animé : toutes ses images gardées ;
 - page à palette : coins blancs quelle que soit sa palette, traits lissés,
   transparence et métadonnées gardées ; page 1 bit : coins blancs, 1 bit ;
@@ -18,6 +18,7 @@ Vérifié :
   sens du tracé sans effet, même convention que la détection automatique.
 """
 import io
+import math
 import threading
 import types
 
@@ -26,7 +27,10 @@ import pytest
 from PIL import Image, ImageCms, ImageDraw
 
 from modules.qt.archive_names import IMAGE_EXTS
-from modules.qt.deskew import deskew_entry_data, detect_skew_angle
+from modules.qt.deskew import (
+    deskew_entry_data, deskew_entry, detect_skew_angle, is_already_straight,
+    apply_skew_angle, STRAIGHTENED, ALREADY_STRAIGHT, NOT_MEASURABLE,
+)
 from modules.qt.entries import create_entry, rotate_page_image
 from modules.qt.straighten_geometry import line_to_correction
 
@@ -128,7 +132,7 @@ def decoded(entry):
 
 
 # ---------------------------------------------------------------------------
-# Redressement automatique
+# Redressage automatique
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("tilt", [3.0, -2.0])
@@ -142,6 +146,56 @@ def test_skew_of_a_16bit_gray_page_is_detected():
     gray = np.asarray(lined_page(3.0).convert("L"), dtype=np.uint16) * 257
     angle = detect_skew_angle(entry_of(Image.fromarray(gray)))
     assert angle == pytest.approx(-3.0, abs=0.5)
+
+
+def stroked_page(seed=1, size=(900, 1300), strokes=400):
+    """Page couverte de traits en tous sens (dessin sans direction dominante),
+    toujours les mêmes pour une même graine."""
+    rng = np.random.default_rng(seed)
+    img = Image.new("RGB", size, "white")
+    draw = ImageDraw.Draw(img)
+    for _i in range(strokes):
+        x, y = rng.integers(0, size[0]), rng.integers(0, size[1])
+        a, length = rng.uniform(0, math.pi), rng.uniform(40, 300)
+        draw.line([x, y, x + length * math.cos(a), y + length * math.sin(a)], fill="black", width=3)
+    return img
+
+
+def framed_page(tilt, size=(900, 1300), strokes=400):
+    """Page de traits en tous sens dans un cadre noir épais (bords d'une
+    grande case), tournée de `tilt` degrés."""
+    img = stroked_page(size=size, strokes=strokes)
+    ImageDraw.Draw(img).rectangle([40, 40, size[0] - 40, size[1] - 40], outline="black", width=8)
+    return img.rotate(tilt, resample=Image.BICUBIC, expand=True, fillcolor="white") if tilt else img
+
+
+@pytest.mark.parametrize("tilt", [0.0, 2.5, -4.1])
+def test_frame_wins_over_many_drawing_strokes(tilt):
+    # Les traits du dessin, plus nombreux, ne décident pas de l'angle : la
+    # longueur des bords du cadre l'emporte
+    angle = detect_skew_angle(entry_of(framed_page(tilt)))
+    assert angle is not None
+    assert angle == pytest.approx(-tilt, abs=0.3)
+
+
+def test_long_tilted_border_of_a_large_page_is_found():
+    # Grande page à peu de cases : sur toute sa longueur, un bord incliné hors
+    # du pas de 1° de la détection se coupe en morceaux
+    angle = detect_skew_angle(entry_of(framed_page(4.09, size=(2900, 4300), strokes=60)))
+    assert angle == pytest.approx(-4.09, abs=0.3)
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_strokes_without_a_main_direction_are_not_measurable(seed):
+    assert detect_skew_angle(entry_of(stroked_page(seed))) is None
+
+
+def test_diagonal_hatching_is_not_measurable():
+    img = Image.new("RGB", (900, 1300), "white")
+    draw = ImageDraw.Draw(img)
+    for k in range(-1300, 900, 12):
+        draw.line([k, 0, k + 1300, 1300], fill="black", width=2)
+    assert detect_skew_angle(entry_of(img)) is None
 
 
 def test_failed_write_leaves_no_unsaved_image_in_the_page(monkeypatch):
@@ -159,7 +213,8 @@ def test_failed_write_leaves_no_unsaved_image_in_the_page(monkeypatch):
 
 WorkerBase = ast_loader.load_methods(
     "deskew_qt.py", "_DeskewWorker", {"_run"},
-    deskew_entry_data=lambda entry, state: entry["result"]() if callable(entry["result"]) else entry["result"],
+    deskew_entry=lambda entry, state: entry["result"]() if callable(entry["result"]) else entry["result"],
+    STRAIGHTENED=STRAIGHTENED, ALREADY_STRAIGHT=ALREADY_STRAIGHT, NOT_MEASURABLE=NOT_MEASURABLE,
     log_if_unexpected=lambda error: logged.append(error),
     exception_text=str,
 )
@@ -170,23 +225,25 @@ class Worker(WorkerBase):
     def __init__(self, entries):
         self._entries = entries
         self._cancelled = threading.Event()
-        self.failed_names, self.errors, self.straightened = [], [], []
+        self.straight_names, self.unmeasured_names, self.errors, self.straightened = [], [], [], []
         self.success_count = 0
         self.done = self.progress = self.cancelled = types.SimpleNamespace(emit=lambda *a: None)
 
 
-def test_worker_separates_a_real_error_from_a_page_without_skew():
+def test_worker_separates_straight_unmeasurable_and_broken_pages():
     def fail():
         raise OSError("disque plein")
 
-    ok = {"orig_name": "a.png", "result": True}
-    straight = {"orig_name": "b.png", "result": False}
+    ok = {"orig_name": "a.png", "result": STRAIGHTENED}
+    straight = {"orig_name": "b.png", "result": ALREADY_STRAIGHT}
+    unmeasured = {"orig_name": "d.png", "result": NOT_MEASURABLE}
     broken = {"orig_name": "c.png", "result": fail}
     logged.clear()
-    worker = Worker([ok, straight, broken])
+    worker = Worker([ok, straight, unmeasured, broken])
     worker._run()
     assert worker.success_count == 1 and worker.straightened == [ok]
-    assert worker.failed_names == ["b.png"]
+    assert worker.straight_names == ["b.png"]
+    assert worker.unmeasured_names == ["d.png"]
     assert worker.errors == ["c.png: disque plein"]
     assert len(logged) == 1
 
@@ -212,6 +269,32 @@ def test_blank_page_and_non_image_are_left_unchanged():
     assert deskew_entry_data(blank) is False and blank["bytes"] is before
     text = create_entry("info.nfo", b"texte", IMAGE_EXTS)
     assert detect_skew_angle(text) is None
+
+
+def test_outcome_tells_a_measured_straight_page_from_an_unmeasurable_one():
+    # Une page sans angle fiable peut être penchée : jamais « déjà droite »
+    straight = entry_of(lined_page(0.0))
+    assert is_already_straight(detect_skew_angle(straight))
+    assert deskew_entry(straight) == ALREADY_STRAIGHT
+    blank = entry_of(Image.new("RGB", (400, 300), "white"))
+    assert not is_already_straight(detect_skew_angle(blank))
+    assert deskew_entry(blank) == NOT_MEASURABLE
+    assert deskew_entry(entry_of(lined_page(3.0))) == STRAIGHTENED
+
+
+def test_measured_angle_is_applied_without_measuring_again(monkeypatch):
+    # Visionneuse : l'angle mesuré une fois est appliqué tel quel
+    entry = entry_of(lined_page(3.0))
+    angle = detect_skew_angle(entry)
+
+    def measured_twice(page):
+        raise AssertionError("angle mesuré une seconde fois")
+
+    monkeypatch.setattr("modules.qt.deskew.detect_skew_angle", measured_twice)
+    assert apply_skew_angle(entry, angle) == STRAIGHTENED
+    monkeypatch.undo()
+    again = detect_skew_angle(create_entry("p01.png", entry["bytes"], IMAGE_EXTS))
+    assert again is None or abs(again) < 0.5
 
 
 def test_straightened_page_keeps_its_format_mode_and_profile():
@@ -241,7 +324,7 @@ def test_straightened_animated_gif_keeps_every_frame():
 
 
 # ---------------------------------------------------------------------------
-# Redressement manuel : angle tiré du trait tracé
+# Redressage manuel : angle tiré du trait tracé
 # ---------------------------------------------------------------------------
 
 def test_empty_line_gives_no_correction():

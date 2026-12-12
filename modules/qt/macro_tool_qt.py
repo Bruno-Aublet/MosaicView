@@ -8,7 +8,7 @@ sans geste souris ni overlay canvas (comme rotation_tool_qt.py). Chaque
 perform_xxx capturable appelle self._macro_record_step(...) en fin de commit
 — no-op si aucun enregistrement n'est en cours. Chaque étape est capturée en
 pixels/valeurs absolues fixes, jamais recalculées à l'échelle de la page
-cible à la lecture (sauf le redressement automatique, dont l'angle dépend du
+cible à la lecture (sauf le redressage automatique, dont l'angle dépend du
 contenu de chaque page — voir straighten_tool_qt.py::perform_auto_straighten).
 """
 

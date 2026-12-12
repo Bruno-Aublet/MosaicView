@@ -389,7 +389,7 @@ def _corner_fill(img, fillcolor):
 
 def rotate_page_image(img, angle, fillcolor=None):
     """img tournée de `angle` degrés avec interpolation bicubique, agrandie
-    pour contenir toute la page (redressement manuel et automatique) ;
+    pour contenir toute la page (redressage manuel et automatique) ;
     `fillcolor` remplit les coins découverts ("white", voir _corner_fill, ou
     None : noir).
 

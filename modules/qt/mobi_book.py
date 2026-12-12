@@ -53,6 +53,7 @@ import re
 import struct
 
 from modules.qt.archive_names import ArchiveListRefusedError, ArchiveRefusedError
+from modules.qt.tag_search import IMAGE_SOURCE_ATTRIBUTE, TagSearch
 
 MOBI_TYPE = b"BOOKMOBI"
 _TYPE_OFFSET = 60
@@ -63,6 +64,13 @@ MAX_BOOK_TEXT = 64 * 1024 * 1024
 # Enregistrement de structure (texte compressé, index, tables) : au-delà, il
 # est jugé abîmé. Les vrais font au plus quelques dizaines de Ko.
 MAX_STRUCTURE_RECORD = 1024 * 1024
+# Octets déplacés pour insérer les fragments KF8 dans leurs squelettes : au-delà,
+# les index sont jugés abîmés (ordre du texte brut). Un vrai livre en déplace
+# quelques Mo ; des milliers de fragments insérés en tête d'un long squelette en
+# déplaceraient des dizaines de Go. Jamais en dessous de kMaxMobiWork
+# (thumbnail_provider/src/mv_limits.h) : la DLL des vignettes compte au moins
+# autant d'étapes pour la même insertion, et ne fait alors aucune vignette.
+_MAX_ASSEMBLY_MOVES = 1024 * 1024 * 1024
 # Profondeur des renvois entre entrées du dictionnaire HUFF/CDIC
 _MAX_HUFF_DEPTH = 32
 # Octets d'un nombre de longueur variable des index (35 bits)
@@ -81,12 +89,15 @@ _IMAGE_MAGIC = (
 )
 _MAGIC_LEN = 8
 
-# Balise qui affiche une image : même motif qu'archive_names.epub_reading_order
-_IMAGE_TAG_RE = re.compile(
-    rb'<(?:\w+:)?(?:img|image)\b[^>]*?\b(?:src|xlink:href|href)\s*=\s*["\']([^"\']+)["\']')
+# Balise qui affiche une image : même recherche qu'archive_names.epub_reading_order,
+# c'est-à-dire re.findall(rb'<(?:\w+:)?(?:img|image)\b[^>]*?\b(?:src|xlink:href|href)
+# \s*=\s*["\']([^"\']+)["\']'), en temps linéaire (tag_search : avec re, un
+# texte fait de débuts de balise jamais refermés bloquait l'ouverture des heures)
+_IMAGE_TAGS = TagSearch("img|image", IMAGE_SOURCE_ATTRIBUTE, binary=True)
 _EMBED_RE = re.compile(rb'kindle:embed:([0-9A-V]{4})')
 _FLOW_RE = re.compile(rb'kindle:flow:([0-9A-V]{4})')
-_RECINDEX_RE = re.compile(rb'<img\b[^>]*?\brecindex\s*=\s*["\']?(\d+)')
+# re.findall(rb'<img\b[^>]*?\brecindex\s*=\s*["\']?(\d+)'), en temps linéaire
+_RECINDEX_TAGS = TagSearch("img", r'\brecindex\s*=\s*["\']?(\d+)', prefix=False, binary=True)
 
 
 class ProtectedBookError(ArchiveListRefusedError):
@@ -323,7 +334,7 @@ class MobiBook:
             if is_kf8:
                 refs = self._kf8_references(part, rec, text, image_base)
             else:
-                refs = [image_base + int(n) - 1 for n in _RECINDEX_RE.findall(text)]
+                refs = [image_base + int(n) - 1 for n in _RECINDEX_TAGS.findall(text)]
         self.pages = self._pages(refs, image_base, resource_end, cover, thumb)
 
     # ── Texte ────────────────────────────────────────────────────────────────
@@ -379,40 +390,55 @@ class MobiBook:
         except (_BrokenStructure, struct.error, IndexError, ValueError, KeyError):
             documents = [flow0]
         refs = []
+        flows_read = set()
         for doc in documents:
-            for url in _IMAGE_TAG_RE.findall(doc):
-                refs.extend(self._url_references(url, text, flows, image_base, True))
+            for url in _IMAGE_TAGS.findall(doc):
+                refs.extend(self._url_references(url, text, flows, image_base, flows_read))
         return refs
 
-    def _url_references(self, url, text, flows, image_base, follow_flow):
+    def _url_references(self, url, text, flows, image_base, flows_read=None):
+        """Enregistrements des images appelées par `url`. Un flux à part
+        (kindle:flow) n'est suivi que si `flows_read` est donné, et une seule
+        fois : ses images sont déjà dans l'ordre depuis son premier appel
+        (_pages ne garde que la première apparition d'une image), alors que le
+        relire à chaque appel occupait MosaicView des secondes sur un livre
+        piégé qui appelle des milliers de fois un long flux."""
         embed = _EMBED_RE.match(url)
         if embed:
             return [image_base + int(embed.group(1), 32) - 1]
         flow = _FLOW_RE.match(url)
-        if flow and follow_flow:
+        if flow and flows_read is not None:
             number = int(flow.group(1), 32)
+            if number in flows_read:
+                return []
             if 0 < number < len(flows):
+                flows_read.add(number)
                 start, end = flows[number]
                 refs = []
-                for inner in _IMAGE_TAG_RE.findall(text[start:end]):
-                    refs.extend(self._url_references(inner, text, flows, image_base, False))
+                for inner in _IMAGE_TAGS.findall(text[start:end]):
+                    refs.extend(self._url_references(inner, text, flows, image_base))
                 return refs
         return []
 
     def _assemble(self, part, rec, flow0):
         """Documents du livre KF8, dans l'ordre des squelettes : chaque
-        squelette avec ses fragments insérés à leur place."""
+        squelette avec ses fragments insérés à leur place.
+
+        Le document est complété en place (bytearray) : reconstruit à chaque
+        fragment, il était recopié en entier autant de fois qu'il a de
+        fragments. Un fragment vide ne change rien et n'est pas inséré."""
         skeletons = self._index(part, self._u32(rec, 0xFC))
         fragments = self._index(part, self._u32(rec, 0xF8))
         documents = []
         next_fragment = 0
         used = 0
+        moved = 0
         for key, tags in skeletons:
             frag_count = tags[1][0]
             start, length = tags[6][0], tags[6][1]
             if start + length > len(flow0):
                 raise _BrokenStructure("skeleton")
-            doc = flow0[start:start + length]
+            doc = bytearray(flow0[start:start + length])
             used += length
             base = start + length
             for i in range(frag_count):
@@ -424,13 +450,17 @@ class MobiBook:
                 flen = ftags[6][1]
                 if not 0 <= insert <= len(doc) or base + flen > len(flow0):
                     raise _BrokenStructure("fragment")
-                doc = doc[:insert] + flow0[base:base + flen] + doc[insert:]
+                if flen:
+                    moved += len(doc) - insert + flen
+                    if moved > _MAX_ASSEMBLY_MOVES:
+                        raise _BrokenStructure("fragments too costly to insert")
+                    doc[insert:insert] = flow0[base:base + flen]
                 base += flen
                 used += flen
             # Squelettes et fragments se partagent le texte : jamais plus
             if used > len(flow0):
                 raise _BrokenStructure("assembled text larger than the text")
-            documents.append(doc)
+            documents.append(bytes(doc))
         return documents
 
     def _index(self, part, first):

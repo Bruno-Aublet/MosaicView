@@ -165,6 +165,19 @@ def test_macro_straightening_is_not_refused(tool_modules):
     assert viewer.calls == []
 
 
+@pytest.mark.parametrize("angle, succeeds", [(None, False), (0.0, True)])
+def test_macro_fails_only_on_an_unmeasurable_page(tool_modules, monkeypatch, angle, succeeds):
+    # Page non mesurable : peut-être penchée, l'étape échoue et la page
+    # figure dans le rapport ; page mesurée droite : réussite sans effet
+    import modules.qt.deskew as deskew
+    monkeypatch.setattr(deskew, "detect_skew_angle", lambda entry: angle)
+    viewer = Straightener()
+    page = {"is_image": True, "bytes": b"page"}
+    viewer.callbacks["state"].images_data = [page]
+    assert viewer.perform_auto_straighten(skip_history=True, no_skew_ok=True) is succeeds
+    assert page["bytes"] == b"page" and Dialog.shown == []
+
+
 def test_rotation_and_mirror_apply_without_pending_work(tool_modules):
     viewer = Viewer()
     assert viewer.perform_rotate(90) is True

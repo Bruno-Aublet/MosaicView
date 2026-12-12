@@ -36,11 +36,12 @@ def chunk(kind, data):
     return block + b"\x00" * (len(data) % 2)
 
 
-def info(width, height, dpi=300):
+def info(width, height, dpi=300, flags=1):
     """Bloc INFO : largeur et hauteur (gros-boutistes), version 24, résolution
-    (petit-boutiste), gamma 2,2, orientation normale."""
+    (petit-boutiste), gamma 2,2, drapeaux `flags` : orientation normale (1),
+    tournée d'un demi-tour (2) ou d'un quart de tour (5, 6)."""
     return chunk(b"INFO", struct.pack(">HH", width, height) + bytes([24, 0])
-                 + struct.pack("<H", dpi) + bytes([22, 1]))
+                 + struct.pack("<H", dpi) + bytes([22, flags]))
 
 
 def _jpeg(image):

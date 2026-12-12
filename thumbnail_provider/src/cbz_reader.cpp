@@ -128,6 +128,14 @@ MemberRead read_packed_member(StreamSource* source, const mz_zip_archive_file_st
     if (member.m_comp_size > 2 * kMaxMemberSize) {
         return MemberRead::Unsupported;
     }
+    // Données annoncées au-delà de la fin du fichier : zipfile refuse un
+    // membre qui déborde sur la suite de l'archive (« Overlapped entries »).
+    // Refusé avant de réserver la taille annoncée, que miniz ne contrôle pas
+    // pour un membre ZIP64 et qu'un fichier piégé de quelques Ko porte
+    // jusqu'à 1 Go
+    if (data_offset > source->size || member.m_comp_size > source->size - data_offset) {
+        return MemberRead::Failed;
+    }
     std::vector<std::uint8_t> packed(static_cast<std::size_t>(member.m_comp_size));
     packed.resize(read_at(source, data_offset, packed.data(), packed.size()));
 

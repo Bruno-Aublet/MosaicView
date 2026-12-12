@@ -410,8 +410,9 @@ def apply_step_to_entry(viewer, step: dict) -> bool:
     if tool == "straighten":
         return viewer.perform_straighten(skip_history=True, override_angle=p["angle"])
     if tool == "straighten_auto":
-        # Page déjà droite : rien à redresser, l'étape réussit sans effet et
-        # les étapes suivantes s'appliquent quand même.
+        # Page mesurée droite : rien à redresser, l'étape réussit sans effet
+        # et les étapes suivantes s'appliquent. Page non mesurable : l'étape
+        # échoue, la page (peut-être penchée) figure dans le rapport.
         return viewer.perform_auto_straighten(skip_history=True, no_skew_ok=True)
     if tool == "clone":
         return viewer.perform_clone_step(p)

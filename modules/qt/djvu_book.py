@@ -24,6 +24,11 @@ partagé) n'est pas un document.
 Pages nommées par leur rang (« 0001.png »…), dans l'ordre du document, que
 l'ordre des noms reproduit (archive_names.natural_key).
 
+Très grandes pages : djvu-rs ne rend pas plus de 8192 × 8192 pixels en une
+fois. Au-delà, la page est rendue par bandes horizontales, dans son
+orientation d'affichage (largeur et hauteur échangées pour une page tournée
+d'un quart de tour, lue dans son bloc INFO), puis assemblée.
+
 Blocs plus grands que leur page : un fond ou un premier plan (JPEG « BGjp »,
 « FGjp », IW44 « BG44 », « FG44 ») et un masque « Smmr » annoncent leurs
 propres dimensions, et djvu-rs les décode à cette taille, quelle que soit
@@ -49,6 +54,18 @@ HEADER_SIZE = 16
 
 # Couleurs d'une page en noir et blanc pur, écrite en PNG 1 bit
 _BLACK_AND_WHITE = ((0, 0, 0), (255, 255, 255))
+
+# Plus grande image que djvu-rs rend en une fois (RGBA de 256 Mo) : au-delà,
+# il s'arrête (« range end index … out of range »), et la page est rendue par
+# bandes horizontales (render(region=…)), aux pixels identiques
+_MAX_RENDER_PIXELS = 8192 * 8192
+
+# Taille d'un fichier DjVu : djvu-rs le lit en entier en mémoire. Les tailles
+# d'un DjVu tiennent sur 4 octets : aucun vrai document ne dépasse 4 Go, et un
+# fichier plus gros (octets en trop au bout, fichier fabriqué) est refusé avant
+# d'être chargé. Même limite que la DLL des vignettes (kMaxDjvuFile,
+# thumbnail_provider/src/mv_limits.h).
+MAX_DOCUMENT_SIZE = 4 * 1024 * 1024 * 1024
 
 
 def is_djvu(head):
@@ -145,25 +162,33 @@ def _declared_size(f, kind, start, size):
 
 
 def _oversized_page(f, start, end, counter):
-    """(largeur, hauteur) du premier bloc de la page FORM:DJVU (données entre
-    `start` et `end`) plus grand que la page, None sinon."""
+    """((largeur, hauteur) du premier bloc de la page FORM:DJVU (données entre
+    `start` et `end`) plus grand que la page, None sinon ; (largeur, hauteur,
+    drapeaux) du premier bloc INFO, celui que lit djvu-rs, None s'il n'y en a
+    pas avant le bloc trop grand)."""
     width = height = None
+    first_info = None
     for kind, data_start, size in _chunks(f, start, end, counter):
         if kind == b"INFO":
             f.seek(data_start)
-            info = f.read(4)
-            if len(info) == 4:
+            info = f.read(min(size, 10))
+            if len(info) >= 4:
                 width, height = int.from_bytes(info[:2], "big"), int.from_bytes(info[2:4], "big")
+                if first_info is None:
+                    # Drapeaux absents (bloc court) : orientation normale
+                    first_info = (width, height, info[9] if len(info) >= 10 else 0)
         elif kind in _JPEG_CHUNKS or kind in _IW44_CHUNKS or kind == _MMR_CHUNK:
             declared = _declared_size(f, kind, data_start, size)
             if declared and (width is None or declared[0] > width or declared[1] > height):
-                return declared
-    return None
+                return declared, first_info
+    return None, first_info
 
 
 def _oversized_pages(path, page_count):
-    """{indice de page : (largeur, hauteur) annoncées} des pages dont un bloc
-    est plus grand que la page. Pages d'un document de plusieurs pages
+    """({indice de page : (largeur, hauteur) annoncées} des pages dont un bloc
+    est plus grand que la page ; liste, par page, de (largeur, hauteur,
+    drapeaux) de son premier bloc INFO, ou None si les pages trouvées ne
+    sont pas celles du document). Pages d'un document de plusieurs pages
     (FORM:DJVM) prises dans l'ordre du fichier ; si leur nombre n'est pas
     celui des pages du document, ou au-delà de _MAX_CHUNKS blocs, toutes
     les pages sont refusées dès qu'un bloc l'est."""
@@ -186,13 +211,30 @@ def _oversized_pages(path, page_count):
                             found.append(_oversized_page(f, data_start + 4, data_start + size,
                                                          counter))
     except _TooManyChunks:
-        return {i: (0, 0) for i in range(page_count)}
-    bad = [d for d in found if d]
+        return {i: (0, 0) for i in range(page_count)}, None
+    infos = [info for _declared, info in found] if len(found) == page_count else None
+    bad = [d for d, _info in found if d]
     if not bad:
-        return {}
+        return {}, infos
     if len(found) != page_count:
-        return {i: bad[0] for i in range(page_count)}
-    return {i: d for i, d in enumerate(found) if d}
+        return {i: bad[0] for i in range(page_count)}, infos
+    return {i: d for i, (d, _info) in enumerate(found) if d}, infos
+
+
+def _probe_shape(djvu_page):
+    """Orientation de la page telle que djvu-rs la rend, lue sur un rendu
+    d'environ 512 pixels de côté : 1 en largeur, -1 en hauteur, 0 si elle
+    paraît carrée ou que sa résolution est inconnue."""
+    dpi = djvu_page.dpi
+    if not dpi or dpi <= 0:
+        return 0
+    probe_dpi = dpi * 512 // max(djvu_page.width, djvu_page.height)
+    if probe_dpi < 1:
+        # Résolution trop basse pour un rendu réduit (il serait à la taille
+        # de la page)
+        return 0
+    width, height = djvu_page.render(dpi=probe_dpi).to_pil().size
+    return (width > height) - (width < height)
 
 
 def _refused(error):
@@ -231,11 +273,20 @@ class DjvuBook:
     aucun fichier ne reste ouvert, Windows peut le renommer ou le supprimer.
 
     Lève ArchiveRefusedError si le fichier n'est pas un document lisible,
-    ArchiveListRefusedError s'il annonce plus de MAX_ARCHIVE_MEMBERS pages."""
+    ArchiveListRefusedError s'il annonce plus de MAX_ARCHIVE_MEMBERS pages ou
+    dépasse MAX_DOCUMENT_SIZE (raison « taille > limite » en octets, traduite à
+    l'affichage par read_errors.read_error_text)."""
 
     def __init__(self, path):
         import djvu_rs
         self.path = path
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            size = 0    # fichier introuvable : l'ouverture ci-dessous le refuse
+        if size > MAX_DOCUMENT_SIZE:
+            from modules.qt.archive_names import ArchiveListRefusedError
+            raise ArchiveListRefusedError(f"{size} > {MAX_DOCUMENT_SIZE}")
         try:
             self._doc = djvu_rs.Document.open(os.fspath(path))
             count = self._doc.page_count()
@@ -250,7 +301,7 @@ class DjvuBook:
         from modules.qt.archive_members import _check_member_count
         _check_member_count(count)
         try:
-            self._oversized = _oversized_pages(path, count)
+            self._oversized, self._infos = _oversized_pages(path, count)
         except OSError as e:
             raise _refused(e) from e
         width = max(4, len(str(count)))
@@ -326,10 +377,63 @@ class DjvuBook:
 
     def _render_cover(self, max_width, max_height):
         djvu_page = self._checked_page(self.pages[0].index)
-        width, height = djvu_page.width, djvu_page.height
+        # Taille demandée dans l'orientation d'affichage, comme la page lue :
+        # calculée sur les dimensions non tournées, une page tournée d'un
+        # quart de tour serait écrasée dans un cadre à l'autre orientation
+        size = self._info_display_size(self.pages[0].index, djvu_page)
+        if size is None:
+            width, height = djvu_page.width, djvu_page.height
+            if _probe_shape(djvu_page) * (width - height) < 0:
+                width, height = height, width
+        else:
+            width, height = size
         scale = min(1.0, max(1, max_width) / width, max(1, max_height) / height)
         size = (max(1, round(width * scale)), max(1, round(height * scale)))
         return djvu_page.render(size=size).to_pil().convert("RGB")
+
+    def _info_display_size(self, index, djvu_page):
+        """(largeur, hauteur) de la page `index` telle que djvu-rs la rend :
+        échangées pour une page tournée d'un quart de tour (drapeaux 5 ou 6
+        de son premier bloc INFO, comme djvu-rs, qui ne donne pas cette
+        orientation en Python). None si le bloc INFO lu ne correspond pas à la
+        page de djvu-rs (pages du fichier dans un autre ordre que celui du
+        document)."""
+        info = self._infos[index] if self._infos is not None else None
+        width, height = djvu_page.width, djvu_page.height
+        if info is None or info[:2] != (width, height):
+            return None
+        return (height, width) if info[2] & 0x07 in (5, 6) else (width, height)
+
+    def _displayed_size(self, index, djvu_page):
+        """Dimensions de _info_display_size, None aussi si un rendu réduit de
+        la page contredit leur orientation."""
+        size = self._info_display_size(index, djvu_page)
+        if size is None or _probe_shape(djvu_page) * (size[0] - size[1]) < 0:
+            return None
+        return size
+
+    def _render_rgb(self, page, djvu_page):
+        """Image PIL (RGB) de la page à sa résolution d'origine. Au-delà de
+        _MAX_RENDER_PIXELS, rendue par bandes horizontales collées l'une sous
+        l'autre (pixels identiques à un rendu entier)."""
+        from PIL import Image
+        from modules.qt.archive_names import ArchiveRefusedError
+
+        # Rendu RGBA ; un DjVu n'a pas de transparence, le canal alpha est
+        # toujours opaque
+        width, height = djvu_page.width, djvu_page.height
+        if width * height <= _MAX_RENDER_PIXELS:
+            return djvu_page.render().to_pil().convert("RGB")
+        size = self._displayed_size(page.index, djvu_page)
+        if size is None:
+            raise ArchiveRefusedError(f"Dimensions invalides: {width}x{height}")
+        width, height = size
+        image = Image.new("RGB", size)
+        rows = max(1, _MAX_RENDER_PIXELS // width)
+        for top in range(0, height, rows):
+            band = djvu_page.render(region=(0, top, width, min(rows, height - top)))
+            image.paste(band.to_pil().convert("RGB"), (0, top))
+        return image
 
     def _render(self, page):
         from PIL import Image
@@ -337,10 +441,7 @@ class DjvuBook:
         from modules.qt.entries import encode_page
 
         djvu_page = self._checked_page(page.index)
-
-        # Rendu RGBA à la résolution d'origine ; un DjVu n'a pas de
-        # transparence, le canal alpha est toujours opaque
-        image = djvu_page.render().to_pil().convert("RGB")
+        image = self._render_rgb(page, djvu_page)
         colors = image.getcolors(len(_BLACK_AND_WHITE))
         if colors is not None and all(color in _BLACK_AND_WHITE for _count, color in colors):
             image = image.convert("1", dither=Image.Dither.NONE)

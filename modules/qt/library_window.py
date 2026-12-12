@@ -601,7 +601,7 @@ class _PreviewWorker(QThread):
                     from modules.qt.comic_info import _safe_fromstring
                     # Noms réels (open_zip) : les chemins de l'OPF sont en
                     # UTF-8, un nom mal lu ne les retrouverait pas
-                    from modules.qt.archive_names import open_zip
+                    from modules.qt.archive_names import open_zip, read_zip_member
                     # Taille annoncée contrôlée avant chaque lecture : un
                     # container.xml ou un OPF piégé se décompresserait sinon
                     # en entier en mémoire
@@ -613,7 +613,7 @@ class _PreviewWorker(QThread):
                         container = names_lower.get('meta-inf/container.xml')
                         if container:
                             _check_member_size(zf.getinfo(container).file_size)
-                            tree = _safe_fromstring(zf.read(container))
+                            tree = _safe_fromstring(read_zip_member(zf, zf.getinfo(container)))
                             ns = {'c': 'urn:oasis:names:tc:opendocument:xmlns:container'}
                             rf = tree.find('.//c:rootfile', ns)
                             if rf is not None:
@@ -621,7 +621,8 @@ class _PreviewWorker(QThread):
                                 opf_lower = names_lower.get(opf_path.lower())
                                 if opf_lower:
                                     _check_member_size(zf.getinfo(opf_lower).file_size)
-                                    opf_tree = _safe_fromstring(zf.read(opf_lower))
+                                    opf_tree = _safe_fromstring(
+                                        read_zip_member(zf, zf.getinfo(opf_lower)))
                                     opf_ns = {'opf': 'http://www.idpf.org/2007/opf'}
                                     # Cherche item avec properties="cover-image" ou id lié à cover
                                     manifest = opf_tree.find('.//opf:manifest', opf_ns)
@@ -663,7 +664,7 @@ class _PreviewWorker(QThread):
                             info = next(i for i in zf.infolist() if i.filename == cover_path)
                             _check_member_size(info.file_size)
                             from modules.qt.entries import open_checked_image
-                            img = open_checked_image(zf.read(info))
+                            img = open_checked_image(read_zip_member(zf, info))
                             img.load()
                 except Exception:
                     pass  # repli : pas de couverture (image vide émise)
@@ -5059,7 +5060,7 @@ class LibraryWindow(AppWindowMixin, QWidget):
         def _write():
             # Noms réels des membres (open_zip) : réécrits ici avec le drapeau
             # UTF-8, un nom mal lu le resterait définitivement
-            from modules.qt.archive_names import open_zip
+            from modules.qt.archive_names import open_zip, read_zip_member
             with open_zip(abs_path) as zin:
                 needed = _needed(zin)
             # Contrôle de la structure du CBZ produit avant qu'il ne remplace
@@ -5085,7 +5086,7 @@ class LibraryWindow(AppWindowMixin, QWidget):
                         # Ancien ComicInfo.xml lisible seulement réparé :
                         # gardé intact sous un nom d'annexe libre
                         _check_member_size(item.file_size)
-                        old = zin.read(item)
+                        old = read_zip_member(zin, item)
                         if not comic_info_strictly_readable(old) and old != xml_bytes:
                             name = annex_comic_info_name(item.filename, taken)
                             taken.add(name.lower())
@@ -5098,7 +5099,7 @@ class LibraryWindow(AppWindowMixin, QWidget):
                         _check_member_size(item.file_size)
                         name = annex_comic_info_name(item.filename, taken)
                         taken.add(name.lower())
-                        zout.writestr(name, zin.read(item))
+                        zout.writestr(name, read_zip_member(zin, item))
                     else:
                         # Lecture par ZipInfo, jamais par nom : read(nom) rend
                         # le contenu du dernier homonyme pour chacun d'eux.
@@ -5106,7 +5107,7 @@ class LibraryWindow(AppWindowMixin, QWidget):
                         # géant serait sinon chargé entier en mémoire ;
                         # refusé, l'original reste intact (message d'erreur).
                         _check_member_size(item.file_size)
-                        zout.writestr(item, zin.read(item))
+                        zout.writestr(item, read_zip_member(zin, item))
                 if main is None:
                     # Aucun ComicInfo.xml dans l'archive : ajouté, jamais oublié
                     zout.writestr(xml_name, xml_bytes)

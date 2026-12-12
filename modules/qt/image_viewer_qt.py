@@ -1147,7 +1147,7 @@ def _floating_options_panel_style(theme, class_name: str) -> str:
 
 class _PageWorkStore:
     """Travail non validé de la visionneuse conservé par page (rectangle de
-    recadrage, trait de redressement, blocs de texte, formes, images collées,
+    recadrage, trait de redressage, blocs de texte, formes, images collées,
     image de travail de la transparence).
 
     Les outils y accèdent par position de page (`store[idx]`, get, pop, in),
@@ -3444,7 +3444,7 @@ def refresh_image_viewers_after_external_undo_redo(state):
     verticale, barre de menus, Ctrl+Z/Ctrl+Y du panneau), ou après une
     modification de pages faite ailleurs que dans la visionneuse : rotation
     ou miroir (image_transforms_qt), redimensionnement (resize_dialog_qt),
-    redressement automatique (deskew_qt) lancés depuis la mosaïque —
+    redressage automatique (deskew_qt) lancés depuis la mosaïque —
     les pages ont changé sans que la visionneuse le sache. Un seul historique
     partagé (state.history, undo/redo unifié), mais sans cet
     appel la visionneuse continue d'afficher l'ancienne image : son propre

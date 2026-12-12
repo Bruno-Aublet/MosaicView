@@ -7,7 +7,7 @@ description: Localiser ou modifier le recadrage (crop) d'une page (rectangle rou
 
 Recadrage interactif d'une image par rectangle de sélection ("rubber-band") tracé directement dans la **visionneuse principale de lecture** (`ImageViewer`, `modules/qt/image_viewer_qt.py`), comme tous les outils d'édition d'image de sa barre d'outils flottante (voir skill `viewers`) — pas une fenêtre dédiée. L'utilisateur trace, ajuste et valide un rectangle rouge par-dessus l'image affichée ; la validation recadre définitivement l'image aux pixels PIL.
 
-L'icône est **bi-mode** (clic droit pour basculer, même mécanisme que le redressement — voir section dédiée plus bas) : mode normal (décrit dans ce qui suit) et mode **masque de découpe**, qui permet de mémoriser un rectangle et de le rappeler tel quel sur d'autres pages, page par page.
+L'icône est **bi-mode** (clic droit pour basculer, même mécanisme que le redressage — voir section dédiée plus bas) : mode normal (décrit dans ce qui suit) et mode **masque de découpe**, qui permet de mémoriser un rectangle et de le rappeler tel quel sur d'autres pages, page par page.
 
 **Distinct du crop indépendant de `ico_creator_qt.py`** (traductions `dialogs.ico_creator.btn_validate_crop`/`btn_validate_no_crop`) — mécanisme séparé pour la création de fichiers `.ico`, hors périmètre de ce skill, aucun code partagé.
 
@@ -17,7 +17,7 @@ Le crop n'a pas son propre fichier ni sa propre classe `QDialog` : il est **int�
 
 - **`CropCanvasMixin`** (`crop_tool_qt.py`, hérité par `_ViewerCanvas` de `image_viewer_qt.py`) — état du rectangle (`_crop_start`/`_crop_end` en coordonnées **widget**, `crop_rel_x1`/`crop_rel_y1`/`crop_rel_x2`/`crop_rel_y2` en coordonnées **relatives 0-1**, persistantes entre les zooms), dessin du rectangle rouge (`paint_crop_rect`, appelée depuis `_ViewerCanvas.paintEvent`), détection des poignées de redimensionnement (`_get_resize_mode`), gestion souris complète (`crop_mouse_press`/`crop_mouse_move`/`crop_mouse_release`, délégation depuis les handlers réels de `_ViewerCanvas`).
 - **`CropViewerMixin`** (`crop_tool_qt.py`, hérité par `ImageViewer`) — `validate_crop()`/`perform_crop()` (validation et application réelle du recadrage en pixels PIL), `_save_crop_for_current_page()`/`_restore_crop_for_page()`.
-- **Ce qui reste dans `image_viewer_qt.py`** : le bouton "Valider" flottant (partagé avec le redressement, `_VALIDATE_KEYS`), `_ignore_crop_events`/`mouseDoubleClickEvent` (transversal avec le double-clic plein écran général), `_crop_by_page` (dict de persistance, défini dans `ImageViewer.__init__`) — voir skill `viewers` pour la liste complète des points de couplage transversaux qui ne peuvent pas appartenir à un seul module d'outil, et la règle CLAUDE.md imposant cette séparation en modules.
+- **Ce qui reste dans `image_viewer_qt.py`** : le bouton "Valider" flottant (partagé avec le redressage, `_VALIDATE_KEYS`), `_ignore_crop_events`/`mouseDoubleClickEvent` (transversal avec le double-clic plein écran général), `_crop_by_page` (dict de persistance, défini dans `ImageViewer.__init__`) — voir skill `viewers` pour la liste complète des points de couplage transversaux qui ne peuvent pas appartenir à un seul module d'outil, et la règle CLAUDE.md imposant cette séparation en modules.
 
 Voir skill `viewers` pour le tableau des 5 visionneuses plein-écran du projet et l'avertissement général (implémentations séparées, aucun code partagé entre elles).
 
@@ -74,7 +74,7 @@ L'icône crop de `_ViewerToolbar` pilote `state.crop_mode` (0=normal/1=masque de
 
 ## Application réelle — `perform_crop()` (`crop_tool_qt.py::CropViewerMixin`)
 
-**Refusé avec un autre travail non validé sur la page** (`_refuse_with_pending_page_work(ignore_crop=True)`, skill `viewers`, « Le cas de la rotation ») : texte, formes, images collées et trait de redressement sont en pixels de la page d'avant et tomberaient au mauvais endroit. Le rectangle lui-même ne compte pas, et une lecture de macro (`override_px`) n'est pas concernée. Testé par `tests/test_rotation_tool.py`.
+**Refusé avec un autre travail non validé sur la page** (`_refuse_with_pending_page_work(ignore_crop=True)`, skill `viewers`, « Le cas de la rotation ») : texte, formes, images collées et trait de redressage sont en pixels de la page d'avant et tomberaient au mauvais endroit. Le rectangle lui-même ne compte pas, et une lecture de macro (`override_px`) n'est pas concernée. Testé par `tests/test_rotation_tool.py`.
 
 1. Conversion des coordonnées widget du rectangle vers les coordonnées de l'image **source** (pas affichée) : soustrait l'offset d'affichage (`display_offset_x`/`display_offset_y`), clampe aux limites du canvas affiché, puis divise par `zoom_level` pour revenir à l'échelle réelle des pixels de l'image d'origine.
 2. Garde-fou `orig_x2 <= orig_x1 or orig_y2 <= orig_y1` → `MsgDialog` `crop_invalid`, annule sans modifier l'image.
@@ -126,7 +126,7 @@ Callbacks utilisés par `perform_crop` (`self.callbacks`, transmis à la constru
 
 ## Références croisées
 
-- `viewers` — `ImageViewer` est la visionneuse principale de lecture, l'une des visionneuses plein-écran du projet ; le crop y est une fonctionnalité intégrée plutôt qu'une visionneuse séparée, comme le redressement manuel. Voir en particulier sa section "Fusion progressive en une seule visionneuse — barre d'outils flottante" : le crop et le redressement sont deux des outils migrés dans `_ViewerToolbar`, qui pilote leur sélection/désélection, leur couleur, leur persistance entre pages, et un bouton "Valider" flottant partagé entre eux (résumé dans la section dédiée ci-dessus, détail complet dans `viewers`).
+- `viewers` — `ImageViewer` est la visionneuse principale de lecture, l'une des visionneuses plein-écran du projet ; le crop y est une fonctionnalité intégrée plutôt qu'une visionneuse séparée, comme le redressage manuel. Voir en particulier sa section "Fusion progressive en une seule visionneuse — barre d'outils flottante" : le crop et le redressage sont deux des outils migrés dans `_ViewerToolbar`, qui pilote leur sélection/désélection, leur couleur, leur persistance entre pages, et un bouton "Valider" flottant partagé entre eux (résumé dans la section dédiée ci-dessus, détail complet dans `viewers`).
 - `page-straighten` — modèle direct du mécanisme bi-mode répliqué pour le masque de découpe (`state.crop_mode`, bascule par clic droit sur l'icône, tooltip dynamique — voir en particulier sa section "Icône Redressage de la barre d'outils — bi-mode manuel/auto" pour le détail du pattern) ; suit aussi le même pattern que `perform_crop` pour `save_state` (deux appels sans `force=True`).
 - `apply-image-operation` — pattern général d'invalidation de cache ; `perform_crop` suit la variante (A) complète.
 - `page-resize` — même optimisation de précalcul explicite de la vignette Qt (`build_qimage_for_entry`) avant `refresh_thumbnail`.

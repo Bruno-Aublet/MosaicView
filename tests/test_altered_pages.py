@@ -53,6 +53,8 @@ L = ast_loader.load_from({"archive_members.py": _READER_NAMES,
                     zipfile=zipfile, rarfile=rarfile, create_entry=create_entry,
                     IMAGE_EXTS=archive_names.IMAGE_EXTS,
                     MAX_MEMBER_SIZE=archive_names.MAX_MEMBER_SIZE,
+                    open_zip_member=archive_names.open_zip_member,
+                    read_zip_member=archive_names.read_zip_member,
                     _get_7z_exe=lambda: str(SEVEN_ZIP), start_helper=start_helper)
 
 

@@ -11,13 +11,17 @@ se place ici.
 """
 
 
+import lzma
 import os
 import posixpath
 import re
+import struct
 import tarfile
 import unicodedata
 import zipfile
 from urllib.parse import unquote
+
+from modules.qt.tag_search import IMAGE_SOURCE_ATTRIBUTE, TagSearch
 
 
 # Drapeau « nom en UTF-8 » d'un membre ZIP (bit 11 des drapeaux généraux)
@@ -134,6 +138,105 @@ def open_zip(file):
         raise
 
 
+def check_zip_member_in_file(zf, info):
+    """Lève zipfile.BadZipFile si les données compressées annoncées par le
+    membre `info` du ZipFile `zf` dépassent la fin du fichier. À appeler avant
+    toute lecture entière d'un membre (zf.read).
+
+    zipfile réserve d'un coup la taille compressée annoncée avant de lire un
+    membre : un fichier de quelques Ko qui annonce 2 Go en ferait réserver
+    autant. Il refuse lui-même un membre qui déborde sur le suivant
+    (« Overlapped entries »), mais d'après la position des autres membres :
+    une seule position absurde ailleurs dans l'archive désactive ce contrôle.
+    Données au-delà de la fin du fichier : membre tronqué (raison
+    « truncated » de read_errors), refusé aussi par la DLL des vignettes
+    (miniz, read_packed_member). Taille du fichier inconnue (ZipFile ouvert
+    sur un objet sans descripteur) : pas de contrôle."""
+    try:
+        file_size = os.fstat(zf.fp.fileno()).st_size
+    except (AttributeError, OSError, ValueError):
+        return
+    # En-tête local : au moins sizeFileHeader (30) octets avant les données
+    if info.header_offset + zipfile.sizeFileHeader + info.compress_size > file_size:
+        raise zipfile.BadZipFile("Truncated member: compressed data beyond the end of the file")
+
+
+# Dictionnaire LZMA gardé tel quel jusqu'à cette taille : 7-Zip n'en annonce
+# pas plus par défaut, zipfile 8 Mo
+_LZMA_DICTIONARY_KEPT = 64 * 1024 * 1024
+
+
+class _BoundedLZMADecompressor(zipfile.LZMADecompressor):
+    """zipfile.LZMADecompressor dont le dictionnaire, au-delà de
+    _LZMA_DICTIONARY_KEPT, est ramené à la taille du membre (au moins
+    _LZMA_DICTIONARY_KEPT).
+
+    Les réglages LZMA d'un membre annoncent la taille du dictionnaire (jusqu'à
+    4 Go), que liblzma réserve en entier avant de décompresser : un CBZ piégé
+    de quelques Ko en faisait réserver autant. Une référence ne remonte jamais
+    avant le début du membre : un membre intact donne les mêmes octets avec un
+    dictionnaire de sa taille. Un membre abîmé, lui, peut se décoder au-delà
+    de sa taille, où zipfile ne garde rien mais où un dictionnaire réduit
+    refuserait une référence lointaine : la page deviendrait illisible au lieu
+    d'altérée. D'où le seuil, sous lequel la lecture est celle de zipfile, et
+    la sortie jamais arrêtée à la taille du membre. Copie de
+    zipfile.LZMADecompressor (Python 3.11) pour le reste."""
+
+    def __init__(self, size):
+        super().__init__()
+        self._size = size
+
+    def decompress(self, data):
+        try:
+            return self._decompress(data)
+        except lzma.LZMAError as e:
+            # Données ou réglages abîmés : même message, en erreur de
+            # zipfile, que le journal des erreurs reconnaît comme attendue
+            # (levée ici, et non plus dans zipfile, elle passerait pour un
+            # défaut du programme)
+            raise zipfile.BadZipFile(str(e)) from e
+
+    def _decompress(self, data):
+        if self._decomp is None:
+            self._unconsumed += data
+            if len(self._unconsumed) <= 4:
+                return b''
+            psize, = struct.unpack('<H', self._unconsumed[2:4])
+            if len(self._unconsumed) <= 4 + psize:
+                return b''
+            filters = lzma._decode_filter_properties(lzma.FILTER_LZMA1,
+                                                     self._unconsumed[4:4 + psize])
+            filters["dict_size"] = min(filters["dict_size"],
+                                       max(self._size, _LZMA_DICTIONARY_KEPT))
+            self._decomp = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[filters])
+            data = self._unconsumed[4 + psize:]
+            del self._unconsumed
+        result = self._decomp.decompress(data)
+        self.eof = self._decomp.eof
+        return result
+
+
+def open_zip_member(zf, info):
+    """zf.open(info) (ZipInfo, jamais un nom), avec, pour un membre compressé
+    en LZMA, un dictionnaire démesuré ramené à la taille du membre
+    (_BoundedLZMADecompressor). À utiliser pour toute lecture du contenu d'un
+    membre d'une archive de l'utilisateur. Le flux rendu ne doit pas revenir en
+    arrière (seek) : zipfile y recréerait son propre décompresseur."""
+    src = zf.open(info)
+    if info.compress_type == zipfile.ZIP_LZMA:
+        src._decompressor = _BoundedLZMADecompressor(info.file_size)
+    return src
+
+
+def read_zip_member(zf, info):
+    """Contenu entier du membre `info` (ZipInfo) : zf.read(info), après
+    check_zip_member_in_file, par open_zip_member. Exceptions de zipfile
+    inchangées (BadZipFile « Bad CRC-32 » une fois tout lu, etc.)."""
+    check_zip_member_in_file(zf, info)
+    with open_zip_member(zf, info) as src:
+        return src.read()
+
+
 def copy_zip_member_as_stored(archive_path, header_offset, dest_path):
     """Écrit dans `dest_path` les octets d'un membre du ZIP `archive_path`,
     désigné par la position de son en-tête (ZipInfo.header_offset : unique,
@@ -150,7 +253,7 @@ def copy_zip_member_as_stored(archive_path, header_offset, dest_path):
         info = next((i for i in zf.infolist() if i.header_offset == header_offset), None)
         if info is None:
             raise KeyError(header_offset)
-        with zf.open(info) as src, open(dest_path, "wb") as out:
+        with open_zip_member(zf, info) as src, open(dest_path, "wb") as out:
             # zipfile lève BadZipFile à la fin de la lecture si le CRC est
             # faux ; sans contrôle, les octets lus sont ceux de l'archive.
             src._expected_crc = None
@@ -173,6 +276,18 @@ def natural_key(name):
     parts = re.split(r'(\d+)', stem)
     # re.split avec un groupe : les morceaux de rang impair sont les nombres
     return ([int(p) if i % 2 else p.lower() for i, p in enumerate(parts)], ext.lower())
+
+
+# Recherches de l'ordre de lecture d'un EPUB, en temps linéaire (tag_search :
+# avec re.findall, un texte fait de débuts de balise jamais refermés bloquait
+# l'ouverture, 22 s pour un EPUB de 619 octets). Résultats identiques à
+# re.findall avec, dans l'ordre :
+#   <(?:\w+:)?item\b[^>]*>   (entrées du manifeste)
+#   <(?:\w+:)?itemref\b[^>]*\bidref\s*=\s*["\']([^"\']+)["\']   (sommaire)
+#   <(?:\w+:)?(?:img|image)\b[^>]*?\b(?:src|xlink:href|href)\s*=\s*["\']([^"\']+)["\']
+_EPUB_ITEMS = TagSearch("item")
+_EPUB_ITEMREFS = TagSearch("itemref", r'\bidref\s*=\s*["\']([^"\']+)["\']', last=True)
+_EPUB_IMAGE_TAGS = TagSearch("img|image", IMAGE_SOURCE_ATTRIBUTE)
 
 
 def epub_reading_order(zf, image_names):
@@ -203,7 +318,7 @@ def epub_reading_order(zf, image_names):
         # mémoire. Refusé, l'ordre des noms prend le relais.
         if info.file_size > MAX_MEMBER_SIZE:
             raise ArchiveRefusedError(info.filename)
-        return zf.read(info).decode("utf-8", errors="replace")
+        return read_zip_member(zf, info).decode("utf-8", errors="replace")
 
     def _resolve(base_dir, href):
         href = unquote(href.split("#", 1)[0].strip())
@@ -217,7 +332,7 @@ def epub_reading_order(zf, image_names):
         opf = _read(opf_path)
         opf_dir = posixpath.dirname(opf_path)
         manifest, cover = {}, None
-        for item in re.findall(r'<(?:\w+:)?item\b[^>]*>', opf):
+        for item in _EPUB_ITEMS.findall(opf):
             ident = re.search(r'\bid\s*=\s*["\']([^"\']+)["\']', item)
             href = re.search(r'\bhref\s*=\s*["\']([^"\']+)["\']', item)
             if ident and href:
@@ -226,7 +341,7 @@ def epub_reading_order(zf, image_names):
                     cover = manifest[ident.group(1)]
         images = set(image_names)
         order = []
-        for idref in re.findall(r'<(?:\w+:)?itemref\b[^>]*\bidref\s*=\s*["\']([^"\']+)["\']', opf):
+        for idref in _EPUB_ITEMREFS.findall(opf):
             doc_path = manifest.get(idref)
             if not doc_path:
                 continue
@@ -234,9 +349,8 @@ def epub_reading_order(zf, image_names):
                 found = [doc_path]
             else:
                 doc_dir = posixpath.dirname(doc_path)
-                found = [_resolve(doc_dir, src) for src in re.findall(
-                    r'<(?:\w+:)?(?:img|image)\b[^>]*?\b(?:src|xlink:href|href)\s*=\s*["\']([^"\']+)["\']',
-                    _read(doc_path))]
+                found = [_resolve(doc_dir, src)
+                         for src in _EPUB_IMAGE_TAGS.findall(_read(doc_path))]
             for path in found:
                 if path in images and path not in order:
                     order.append(path)

@@ -11,7 +11,7 @@ mixins et brancher l'icône de la barre d'outils — voir CLAUDE.md règle
 
 Restent dans image_viewer_qt.py (points de couplage transversaux, pas
 spécifiques au seul crop) :
-  - Le bouton "Valider" flottant du canvas, PARTAGÉ avec le redressement
+  - Le bouton "Valider" flottant du canvas, PARTAGÉ avec le redressage
     manuel (un seul widget, texte/action selon l'outil actif — voir
     _ViewerCanvas._show_validate_btn/_VALIDATE_KEYS).
   - _ignore_crop_events et mouseDoubleClickEvent, qui gèrent aussi le

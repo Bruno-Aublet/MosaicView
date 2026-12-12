@@ -21,7 +21,8 @@ import subprocess
 import tempfile
 import threading
 
-from modules.qt.archive_names import MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE, MAX_NAMES_SIZE
+from modules.qt.archive_names import (MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE, MAX_NAMES_SIZE,
+                                      open_zip_member, read_zip_member)
 from modules.qt.helper_processes import keep_rarfile_helpers_with_app, start_helper
 
 # 7z et UnRAR, lancés ici (start_helper) ou par rarfile, ne survivent jamais à
@@ -296,14 +297,14 @@ def _zip_info_read(archive, info):
     octets sont joints à AlteredMemberError."""
     _check_member_size(info.file_size)
     try:
-        return archive.read(info)
+        return read_zip_member(archive, info)
     except zipfile.BadZipFile as e:
         # zipfile : « Bad CRC-32 for file … », levée une fois tous les
         # octets décompressés
         if "CRC" not in str(e):
             raise
         try:
-            with archive.open(info) as src:
+            with open_zip_member(archive, info) as src:
                 src._expected_crc = None
                 data = src.read()
         except Exception:

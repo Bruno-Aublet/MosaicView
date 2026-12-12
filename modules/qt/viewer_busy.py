@@ -31,7 +31,7 @@ def pending_page_work_refused(parent, state, entries=None) -> bool:
     """True, avec un message, si la visionneuse ouverte sur `state` a du travail
     non validé sur l'une de ces pages (entries None : sur n'importe quelle page),
     ou enregistre une macro sur l'une d'elles. La visionneuse est non modale :
-    une rotation, un redressement, un redimensionnement ou un Annuler lancé
+    une rotation, un redressage, un redimensionnement ou un Annuler lancé
     depuis la mosaïque changerait une page sous un travail posé en pixels de la
     page d'avant, qui serait validé au mauvais endroit."""
     viewer = open_viewer_on(state)

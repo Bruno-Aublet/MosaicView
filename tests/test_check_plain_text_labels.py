@@ -19,7 +19,7 @@ section Sécurité, n° 3.
   chacun justifié : un préfixe (« • ») ne protège pas, Qt reconnaît une
   balise dans toute la première ligne du texte (Qt::mightBeRichText), pas
   seulement à son début.
-- Noms de pages affichés (visionneuse, résumé du redressement, pages hors
+- Noms de pages affichés (visionneuse, résumé du redressage, pages hors
   norme du redimensionnement) : Qt.PlainText posé sur le label avant son
   premier setText.
 """

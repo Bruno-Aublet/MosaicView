@@ -397,7 +397,7 @@ def close_file(parent, canvas, create_cbz_cb, apply_new_names_cb,
         state = _state_module.state
 
     # Une visionneuse de ce panneau avec du travail d'outil non validé
-    # (recadrage, redressement, texte, formes…) est traitée AVANT de fermer le
+    # (recadrage, redressage, texte, formes…) est traitée AVANT de fermer le
     # fichier, comme à la fermeture de l'application : sinon force_close_file
     # vide le document, la visionneuse refuse de se fermer, et elle reste
     # ouverte sur un document vidé — puis sur le suivant, auquel elle

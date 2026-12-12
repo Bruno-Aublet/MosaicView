@@ -1,6 +1,6 @@
 """Annuler/Refaire bloqués pendant une opération en arrière-plan sur le document.
 
-Sans ce blocage, un Annuler pendant une rotation, un redressement, un
+Sans ce blocage, un Annuler pendant une rotation, un redressage, un
 redimensionnement ou une conversion restaurerait un snapshot que le worker
 écraserait ensuite, et son save_state de fin effacerait la branche Refaire.
 """

@@ -50,7 +50,7 @@ if __name__ == "__main__":
 # - La détection des pages doubles/multiples dans une image, la fenêtre des doublons
 # - La renumérotation des pages et la sélection des pages
 # - Les pages abîmées, vides, minuscules ou au nom très long : jamais d'erreur, page illisible signalée
-# - Le redressement automatique et manuel, la découpe d'une page, la jointure, le redimensionnement
+# - Le redressage automatique et manuel, la découpe d'une page, la jointure, le redimensionnement
 # - Le recadrage (souris et zoom convertis en pixels) et la création d'une icône (carré, pipette, tailles)
 #
 # Visionneuse et ses outils
@@ -59,7 +59,7 @@ if __name__ == "__main__":
 # - Les outils de dessin, Formes, Texte, Transparence, Clonage, Tampon de flou, Coller une image : aperçu fidèle au résultat
 # - « Restaurer l'original » des outils Effets, Profondeur de couleur et Mode d'image
 # - La rotation, le mode de lecture, le zoom du webtoon, le rythme des images animées, les pages « Supprimée » sautées
-# - Les messages d'échec d'un recadrage, d'un redressement ou d'un outil de dessin
+# - Les messages d'échec d'un recadrage, d'un redressage ou d'un outil de dessin
 #
 # PDF
 # - Le mode « Pas de modification des images » : image intégrée reprise seulement si elle est toute la page,

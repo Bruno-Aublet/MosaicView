@@ -1,6 +1,6 @@
 """Commandes de la mosaïque tant qu'une visionneuse a du travail non validé.
 
-La visionneuse est non modale. Une rotation, un miroir, un redressement, un
+La visionneuse est non modale. Une rotation, un miroir, un redressage, un
 redimensionnement, une lecture de macro ou un Annuler lancé depuis la mosaïque
 changerait une page sous un travail posé en pixels de la page d'avant : ces
 commandes sont refusées, avec le message de la visionneuse, si l'une des pages
@@ -257,7 +257,7 @@ DESKEW = ast_loader.load(
     lambda callbacks: TRANSFORMS["rotate_selected_qt"](90, callbacks),
     lambda callbacks: TRANSFORMS["flip_selected_qt"]("horizontal", callbacks),
     lambda callbacks: DESKEW["deskew_selected_qt"](callbacks),
-], ids=["rotation", "miroir", "redressement"])
+], ids=["rotation", "miroir", "redressage"])
 def test_refused_command_changes_nothing(state, launch):
     calls = []
     launch(selection_callbacks(state, calls))

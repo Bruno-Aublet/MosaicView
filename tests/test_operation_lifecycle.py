@@ -237,7 +237,7 @@ def test_canvas_without_operation_closes_quietly():
 
 
 # ---------------------------------------------------------------------------
-# Redressement automatique (deskew_qt._run_deskew) : même déroulement que la
+# Redressage automatique (deskew_qt._run_deskew) : même déroulement que la
 # rotation, fin résumée dans une fenêtre
 # ---------------------------------------------------------------------------
 
@@ -247,8 +247,8 @@ class FakeDeskewWorker:
     def __init__(self, entries, state):
         self.progress, self.done, self.cancelled = _Signal(), _Signal(), _Signal()
         self._cancelled = threading.Event()
-        self.straightened, self.success_count, self.failed_names = [], 0, []
-        self.errors = []
+        self.straightened, self.success_count, self.straight_names = [], 0, []
+        self.unmeasured_names, self.errors = [], []
         self.started = False
         FakeDeskewWorker.created.append(self)
 
@@ -269,8 +269,8 @@ def run_deskew(monkeypatch):
     monkeypatch.setitem(sys.modules, "modules.qt.web_import_qt", web)
 
     class Summary:
-        def __init__(self, parent, success, failed, errors):
-            summaries.append((success, list(failed)))
+        def __init__(self, parent, success, straight, unmeasured, errors):
+            summaries.append((success, list(straight)))
             self.errors = errors
 
         def show_nonmodal(self):
@@ -297,7 +297,7 @@ def test_deskew_normal_end_records_the_change_and_shows_the_summary(run_deskew):
     doc = Document()
     worker = start_deskew(doc, run)
     worker.straightened = list(doc.state.images_data)
-    worker.success_count, worker.failed_names = 1, ["p02.png"]
+    worker.success_count, worker.straight_names = 1, ["p02.png"]
     worker.done.emit()
     assert doc.saved == 1 and doc.rollbacks == 0 and doc.state.modified is True
     assert summaries == [(1, ["p02.png"])]
@@ -308,7 +308,7 @@ def test_deskew_without_a_straightened_page_does_not_mark_the_document_modified(
     run, disposed, summaries = run_deskew
     doc = Document()
     worker = start_deskew(doc, run)
-    worker.failed_names = ["p01.png"]
+    worker.straight_names = ["p01.png"]
     worker.done.emit()
     assert doc.state.modified is False
     assert summaries == [(0, ["p01.png"])]

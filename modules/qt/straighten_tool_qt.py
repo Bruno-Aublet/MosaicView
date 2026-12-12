@@ -1,5 +1,5 @@
 """
-modules/qt/straighten_tool_qt.py — Outil de redressement manuel (trait de
+modules/qt/straighten_tool_qt.py — Outil de redressage manuel (trait de
 référence) de la barre d'outils flottante de la visionneuse principale
 (image_viewer_qt.py).
 
@@ -12,7 +12,7 @@ spinbox d'angle (_StraightenAnglePanel). image_viewer_qt.py ne fait qu'hériter
 de ces deux mixins et brancher l'icône de la barre d'outils — voir CLAUDE.md
 règle "ne jamais migrer le code d'un outil dans image_viewer_qt.py".
 
-Le redressement AUTOMATIQUE (deskew, icône bi-mode, clic droit pour basculer)
+Le redressage AUTOMATIQUE (deskew, icône bi-mode, clic droit pour basculer)
 vit aussi ici (StraightenViewerMixin.perform_auto_straighten) puisqu'il
 partage l'icône et le mode bi-mode avec le manuel — le traitement par lot
 (deskew_selected_qt, plusieurs pages à la fois) reste dans deskew_qt.py,
@@ -428,7 +428,7 @@ class StraightenCanvasMixin:
 
 class StraightenViewerMixin:
     """Hérité par ImageViewer (image_viewer_qt.py) en plus de QDialog : ajoute
-    la logique de redressement manuel + automatique au viewer, sans que son
+    la logique de redressage manuel + automatique au viewer, sans que son
     code vive dans image_viewer_qt.py. Suppose que l'hôte a déjà self._canvas
     (_ViewerCanvas, avec StraightenCanvasMixin), self.callbacks,
     self.current_idx, self._toolbar (avec _angle_panel), et
@@ -495,7 +495,7 @@ class StraightenViewerMixin:
             if save_state and not skip_history:
                 save_state()
 
-            # Coins découverts en blanc, comme le redressement automatique
+            # Coins découverts en blanc, comme le redressage automatique
             rotated = rotate_page_image(original_img, angle, fillcolor="white")
             entry["img"]   = rotated
             entry["bytes"] = save_image_to_bytes(entry)
@@ -548,7 +548,7 @@ class StraightenViewerMixin:
             return False
 
     def perform_auto_straighten(self, skip_history: bool = False, no_skew_ok: bool = False) -> bool:
-        """Redressement automatique (deskew) de la page actuellement affichée,
+        """Redressage automatique (deskew) de la page actuellement affichée,
         déclenché par un clic gauche sur l'icône Redressage de la barre
         d'outils quand state.straighten_mode == 1 (bascule par clic droit).
         Contrairement au traitement par lot de deskew_selected_qt (skill
@@ -558,7 +558,7 @@ class StraightenViewerMixin:
         Exception à la règle générale "pixels/valeurs absolues figées" des
         macros : l'angle dépend du contenu de la page, donc la macro capture
         l'action elle-même (recalculée à chaque page), pas un angle figé
-        comme pour le redressement manuel (perform_straighten).
+        comme pour le redressage manuel (perform_straighten).
 
         no_skew_ok=True (lecture de macro) : une page sans inclinaison
         détectée n'a rien à redresser — retourne True sans rien modifier,
@@ -581,25 +581,34 @@ class StraightenViewerMixin:
             if not entry.get("is_image") or entry.get("is_corrupted"):
                 return False
 
-            from modules.qt.deskew import detect_skew_angle, deskew_entry_data
+            from modules.qt.deskew import detect_skew_angle, apply_skew_angle, is_already_straight, STRAIGHTENED
 
             angle = detect_skew_angle(entry)
-            if angle is None or abs(angle) < 0.001:
+            if angle is None or is_already_straight(angle):
                 if not skip_history:
-                    dlg = MsgDialog(self._center_parent, "messages.warnings.no_skew_detected.title",
-                                    "messages.warnings.no_skew_detected.message")
+                    # Page mesurée droite, ou aucun angle fiable : jamais le
+                    # même message, une page non mesurable peut être penchée
+                    if angle is not None:
+                        dlg = MsgDialog(self._center_parent,
+                                        "messages.warnings.page_already_straight.title",
+                                        "messages.warnings.page_already_straight.message")
+                    else:
+                        dlg = MsgDialog(self._center_parent,
+                                        "messages.warnings.no_skew_detected.title",
+                                        "messages.warnings.no_skew_detected.message")
                     dlg.show_nonmodal()
-                return no_skew_ok
+                # Macro : une page non mesurable peut être penchée, l'étape
+                # échoue pour qu'elle figure dans le rapport ; une page
+                # mesurée droite n'a rien à redresser.
+                return no_skew_ok and angle is not None
 
             if save_state and not skip_history:
                 save_state()
 
-            ok = deskew_entry_data(entry, state)
-            if not ok:
-                # detect_skew_angle vient de réussir juste au-dessus : cette
-                # branche ne devrait pas se produire en pratique (aucun état
-                # à annuler puisque rien n'a encore été modifié), gardée par
-                # cohérence avec le contrat de deskew_entry_data.
+            # Angle déjà mesuré ci-dessus, appliqué sans refaire la détection
+            if apply_skew_angle(entry, angle, state) != STRAIGHTENED:
+                # Image devenue illisible entre la mesure et la rotation :
+                # rien n'a été modifié
                 return False
 
             state.modified = True
@@ -615,7 +624,7 @@ class StraightenViewerMixin:
                 render_mosaic()
             if update_btn:
                 update_btn()
-            # Le trait d'un redressement manuel ne correspond plus à l'image
+            # Le trait d'un redressage manuel ne correspond plus à l'image
             # tournée : effacé ici, display_image() gardant le pan
             # (keep_crop_rect=True, sans quoi l'image zoomée se recentrerait).
             self._canvas.clear_line()

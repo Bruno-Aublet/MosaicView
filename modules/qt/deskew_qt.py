@@ -1,9 +1,9 @@
 """
-modules/qt/deskew_qt.py — Redressement automatique (deskew) des images sélectionnées
+modules/qt/deskew_qt.py — Redressage automatique (deskew) des images sélectionnées
 
 Détecte et corrige l'inclinaison de chaque image sélectionnée via
 modules.qt.deskew (Hough), sans fenêtre de prévisualisation. Complémentaire du
-redressement manuel (straighten_viewer_qt.py) — aucun des deux ne remplace l'autre.
+redressage manuel (straighten_viewer_qt.py) — aucun des deux ne remplace l'autre.
 
 Point d'entrée public :
   deskew_selected_qt(callbacks)
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QThread, Signal
 
 from modules.qt import state as _state_module
-from modules.qt.deskew import deskew_entry_data
+from modules.qt.deskew import deskew_entry, STRAIGHTENED, ALREADY_STRAIGHT, NOT_MEASURABLE
 from modules.qt.error_log import log_if_unexpected
 from modules.qt.localization import _
 from modules.qt.temp_files import exception_text
@@ -35,16 +35,17 @@ from modules.qt.viewer_busy import pending_page_work_refused
 # ─────────────────────────────────────────────────────────────────────────────
 
 class _DeskewSummaryDialog(AppWindowMixin, QDialog):
-    """Résumé final : nombre de succès, images sans inclinaison détectée
-    (failed_names), images en erreur avec leur cause (error_lines)."""
+    """Résumé final : nombre de pages redressées, puis une section par cas de
+    page laissée telle quelle, chacune avec son libellé et la liste des
+    pages : mesurées déjà droites (straight_names), inclinaison non mesurable
+    (unmeasured_names), erreur avec sa cause (error_lines)."""
 
-    def __init__(self, parent, success_count, failed_names, error_lines=()):
+    def __init__(self, parent, success_count, straight_names, unmeasured_names=(),
+                 error_lines=()):
         super().__init__(parent)
         self._setup_window()
         self.set_window_title("dialogs.deskew_summary.title")
         self._success_count = success_count
-        self._failed_names  = failed_names
-        self._error_lines   = list(error_lines)
         self.setFixedWidth(480)
 
         layout = QVBoxLayout(self)
@@ -58,16 +59,19 @@ class _DeskewSummaryDialog(AppWindowMixin, QDialog):
         layout.addWidget(self._msg_lbl)
 
         self._list_labels  = []
-        self._errors_lbl = None
-        for names in (failed_names, self._error_lines):
+        # (libellé de section, clé de son texte, nombre de pages)
+        self._section_labels = []
+        for key, names in (("dialogs.deskew_summary.already_straight", list(straight_names)),
+                           ("dialogs.deskew_summary.not_measurable", list(unmeasured_names)),
+                           ("dialogs.deskew_summary.errors", list(error_lines))):
             if not names:
                 continue
-            if names is self._error_lines:
-                self._errors_lbl = QLabel()
-                self._errors_lbl.setTextFormat(Qt.PlainText)
-                self._errors_lbl.setWordWrap(True)
-                self._errors_lbl.setAlignment(Qt.AlignCenter)
-                layout.addWidget(self._errors_lbl)
+            section_lbl = QLabel()
+            section_lbl.setTextFormat(Qt.PlainText)
+            section_lbl.setWordWrap(True)
+            section_lbl.setAlignment(Qt.AlignCenter)
+            layout.addWidget(section_lbl)
+            self._section_labels.append((section_lbl, key, len(names)))
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QFrame.StyledPanel)
@@ -113,22 +117,17 @@ class _DeskewSummaryDialog(AppWindowMixin, QDialog):
             f"QPushButton:hover {{ background: {theme['separator']}; }}"
         )
 
-        if self._failed_names:
-            self._msg_lbl.setText(_("dialogs.deskew_summary.message_errors").format(
-                success=self._success_count, failed=len(self._failed_names)))
-        else:
-            self._msg_lbl.setText(_("dialogs.deskew_summary.message").format(
-                success=self._success_count))
+        self._msg_lbl.setText(_("dialogs.deskew_summary.message", success=self._success_count))
         self._msg_lbl.setFont(font)
         # setFixedWidth(480) + WordWrap : sizeHint sous-estime la hauteur réelle
         # sur plusieurs lignes (calcul comme une seule ligne large) — impose la
         # hauteur exacte plutôt que de compter sur adjustSize()/sizeHint seuls.
         self._msg_lbl.setMinimumHeight(self._msg_lbl.heightForWidth(480 - 40))
 
-        if self._errors_lbl is not None:
-            self._errors_lbl.setText(_("dialogs.deskew_summary.errors", count=len(self._error_lines)))
-            self._errors_lbl.setFont(font)
-            self._errors_lbl.setMinimumHeight(self._errors_lbl.heightForWidth(480 - 40))
+        for section_lbl, key, count in self._section_labels:
+            section_lbl.setText(_(key, count=count))
+            section_lbl.setFont(font)
+            section_lbl.setMinimumHeight(section_lbl.heightForWidth(480 - 40))
 
         for lbl in self._list_labels:
             lbl.setFont(font)
@@ -156,7 +155,8 @@ class _DeskewWorker(QThread):
         self._entries   = entries
         self._state     = state
         self._cancelled = threading.Event()
-        self.failed_names: list = []
+        self.straight_names: list = []     # mesurées déjà droites
+        self.unmeasured_names: list = []   # aucun angle fiable : peuvent être penchées
         self.errors: list = []   # « nom: cause » des pages en erreur
         self.success_count = 0
         self.straightened = []   # pages réellement modifiées, par identité
@@ -182,18 +182,20 @@ class _DeskewWorker(QThread):
             try:
                 # state=None : pas de mise à jour de ComicInfo.xml depuis ce
                 # thread, elle est faite à la fin (_run_deskew.on_finished)
-                ok = deskew_entry_data(entry, None)
+                outcome = deskew_entry(entry, None)
             except Exception as e:
                 # Vraie erreur, à ne pas présenter comme une page sans
                 # inclinaison détectée
                 log_if_unexpected(e)
-                ok = None
+                outcome = None
                 self.errors.append(f"{entry.get('orig_name', '?')}: {exception_text(e)}")
-            if ok:
+            if outcome == STRAIGHTENED:
                 self.success_count += 1
                 self.straightened.append(entry)
-            elif ok is False:
-                self.failed_names.append(entry.get("orig_name", "?"))
+            elif outcome == ALREADY_STRAIGHT:
+                self.straight_names.append(entry.get("orig_name", "?"))
+            elif outcome == NOT_MEASURABLE:
+                self.unmeasured_names.append(entry.get("orig_name", "?"))
             if self._cancelled.is_set():
                 self.cancelled.emit()
                 return
@@ -315,11 +317,11 @@ def _run_deskew(entries, callbacks):
             refresh_status_fn()
             save_state_fn()
             # Visionneuse ouverte sur ce panneau : elle afficherait encore
-            # l'image d'avant le redressement
+            # l'image d'avant le redressage
             from modules.qt.image_viewer_qt import refresh_image_viewers_after_external_undo_redo
             refresh_image_viewers_after_external_undo_redo(state)
-            _DeskewSummaryDialog(parent, worker.success_count, worker.failed_names,
-                                 worker.errors).show_nonmodal()
+            _DeskewSummaryDialog(parent, worker.success_count, worker.straight_names,
+                                 worker.unmeasured_names, worker.errors).show_nonmodal()
         finally:
             _release_worker()
 

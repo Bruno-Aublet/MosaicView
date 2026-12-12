@@ -315,7 +315,7 @@ class AppState:
         self.disk_signature = None
 
         # Opérations en arrière-plan qui modifient les pages de ce document
-        # (rotation, miroir, redressement automatique, redimensionnement,
+        # (rotation, miroir, redressage automatique, redimensionnement,
         # conversion de format). Tant qu'il en reste une, Annuler/Refaire est
         # sans effet : il restaurerait des pages que le worker continue de
         # modifier, et le save_state de fin d'opération effacerait la branche

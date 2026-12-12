@@ -1,4 +1,4 @@
-"""Échec d'un recadrage ou d'un redressement : la fenêtre dit ce qui s'est passé.
+"""Échec d'un recadrage ou d'un redressage : la fenêtre dit ce qui s'est passé.
 
 Vérifié :
 - page_operation_failed (dialogs_qt) : le message cite l'exception, ou le nom
@@ -79,7 +79,7 @@ def test_message_follows_a_language_change():
     assert message().startswith("en:message.key")
 
 
-# --- Recadrage et redressement ------------------------------------------------
+# --- Recadrage et redressage ------------------------------------------------
 
 @pytest.fixture
 def recorded(monkeypatch):

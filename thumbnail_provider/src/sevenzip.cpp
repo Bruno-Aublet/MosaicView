@@ -194,7 +194,14 @@ public:
         return answer(riid, object, {sz::IID_IProgress, sz::IID_IArchiveExtractCallback});
     }
     STDMETHOD(SetTotal)(sz::UInt64) override { return S_OK; }
-    STDMETHOD(SetCompleted)(const sz::UInt64*) override { return S_OK; }
+    // Avancement de l'extraction, membres sautés d'un bloc solide compris :
+    // arrêtée au-delà de kMaxDecompressedArchive
+    STDMETHOD(SetCompleted)(const sz::UInt64* complete) override {
+        if (complete != nullptr && *complete > kMaxDecompressedArchive) {
+            return E_ABORT;
+        }
+        return S_OK;
+    }
     STDMETHOD(GetStream)(sz::UInt32 index, sz::ISequentialOutStream** out_stream,
                          sz::Int32 ask_mode) override {
         if (out_stream == nullptr) {

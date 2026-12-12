@@ -511,8 +511,12 @@
         "message": "Teitho lîr thond minui."
       },
       "no_skew_detected": {
-        "title": "Ú-pend hirnen",
-        "message": "Ú-pend thand hirnen vi palt hen."
+        "title": "Pend ú-genediannen",
+        "message": "I bend na palt hen ú-genediannen (ú-far lîr taer glân) : ú-gwistannen. Echado taer na gam : Apho na forvo vi aerem Taerechad an gwistad i rhaed na gam, a teitho lîr thond."
+      },
+      "page_already_straight": {
+        "title": "Palt gwí taer",
+        "message": "Palt hen gwí taer : ú-gwistannen."
       },
       "no_text_block": {
         "title": "Ú-pith",
@@ -1710,7 +1714,8 @@
     "deskew_summary": {
       "title": "Taerechad na gaud",
       "message": "Taerechad carnen an {success} em.",
-      "message_errors": "Taerechad carnen an {success} em.\n{failed} dŷl (ú-pend thand hirnen) :",
+      "already_straight": "{count} em gwí taer, ú-gwistannen :",
+      "not_measurable": "{count} em ú-gwistannen, pend ú-genediannen (ú-far lîr taer glân) :",
       "errors": "Ú-garui taerechad an {count} em (dŷl) :"
     },
     "color_picker": {
@@ -1984,7 +1989,7 @@
     "nfo_editor": "Echad a gwistad perlais NFO",
     "nfo_editor_content": "Parlas NFO parlas pith (tâl .nfo) an haudhad golu i levn : narn thent, ceryn, serth…\n\nAn echad parlas NFO, maetho i aerem vi lîr carf, i narth Parlas, egor Apho na forvo vi sarnem. I garf sí ero ir i harnem ú-lost. Anno eneth ar narn : i barlas panna vi sarnem, pen tolthad egor haudhad.\n\nAn gwistad parlas NFO, Apho edaid vi hen vi sarnem. I henneth edra na i eneth ar i narn, ar ce gwistach hin. Vi pain, i garth haudhannen vi narth Dangaro.",
     "explorer_thumbnails": "Emig vi Explorer Windows",
-    "explorer_thumbnails_content": "MosaicView ce tana i gwael i pherf lín sui emig vi Explorer Windows, sennui i aerem i barlas, an perlais CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW3 ar DjVu. I gwael i balt minui i barf, sui vi sarnem MosaicView.\n\n• Edrad : narth Pan, « Edro i emig vi Explorer Windows ». Erui i hîr i gonodor edra hen : Windows mabed i nunnad lín, egor i beth dolen i hîr i gonodor. Ab hen, Windows tana i emig an pain vi gonodor, ir MosaicView hollen.\n• Cýrad : ir cýrad an emig sí, MosaicView anna hen erlu, ir iesta. Ce cýrach hen ir anírach, o narth Pan, « Cýro i emig vi Explorer Windows ».\n• Holad : narth Pan, « Holo i emig vi Explorer Windows ». Ir i garf eno edrannen vi Explorer Windows, haedannen na i edrad abor i gonodor. I emig tanannen ce dartha lû ; ab hen, Windows lítha hain.\n\nAn tanad i emig, Windows maetha garf i edra MosaicView ir Edro. MosaicView echad adu i garf hen, MosaicViewThumbnails.dll ar 7z.dll, vi colch C:\\Program Files\\MosaicView\\Thumbnails, ú-vi colch MosaicView. Dartha sí ir haedach MosaicView : holo i emig nui haedad MosaicView.\n\nAn perlais PDF dolen na AES-256, egor othovor feithannen, emig ú-sí : Windows henna hain an echad i emig, ar ú-edra hain. An parf MOBI egor AZW3 barn na DRM, emig ú-sí.",
+    "explorer_thumbnails_content": "MosaicView ce tana i gwael i pherf lín sui emig vi Explorer Windows, sennui i aerem i barlas, an perlais CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW3 ar DjVu. I gwael i balt minui i barf, sui vi sarnem MosaicView.\n\n• Edrad : narth Pan, « Edro i emig vi Explorer Windows ». Erui i hîr i gonodor edra hen : Windows mabed i nunnad lín, egor i beth dolen i hîr i gonodor. Ab hen, Windows tana i emig an pain vi gonodor, ir MosaicView hollen.\n• Cýrad : ir cýrad an emig sí, MosaicView anna hen ui ir iesta, naden cýrach hen. Ce cýrach hen ir anírach, o narth Pan, « Cýro i emig vi Explorer Windows ».\n• Holad : narth Pan, « Holo i emig vi Explorer Windows ». Ir i garf eno edrannen vi Explorer Windows, haedannen na i edrad abor i gonodor. I emig tanannen ce dartha lû ; ab hen, Windows lítha hain.\n\nAn tanad i emig, Windows maetha garf i edra MosaicView ir Edro. MosaicView echad adu i garf hen, MosaicViewThumbnails.dll ar 7z.dll, vi colch C:\\Program Files\\MosaicView\\Thumbnails, ú-vi colch MosaicView. Dartha sí ir haedach MosaicView : holo i emig nui haedad MosaicView.\n\nAn perlais PDF dolen na AES-256, egor othovor feithannen, emig ú-sí : Windows henna hain an echad i emig, ar ú-edra hain. An parf MOBI egor AZW3 barn na DRM, emig ú-sí.",
     "metadata": "Golu ComicVine",
     "metadata_content": "MosaicView ce toltha na gaud i olu i pherf lín (enas, lîr, noth, ceryn, narn thent...) o i dond-golu ComicVine, palt-nath echannen na covas.\n\nRhaed parf er : edro parf, ar maetho i garf vi lîr carf egor i narth Golu. Grest na paid tâd edra : cilo minui i lîr, ar i noth. I olu teithannen vi parlas ComicInfo.xml vi levn.\n\nRhaed hoth : dodo colch egor cylch vi sarnem ar cilo « Tolthad golu na hoth », egor maetho i garf vi lîr carf egor i narth Golu. I grest edra an pain perlais hirnen (CBZ, CBR, CB7, CBT, PDF). I pherlais ú-CBZ gwistannen na gaud na CBZ ab teithad i olu.\n\nLedil API : ledil API ComicVine lain baurannen. I maethas tana i ven an tolthad hen. Tolthannen vi comicvine.gamespot.com ab echad genediad. I ledil ú-haudhannen pen hûl : barn na Windows DPAPI ar hennui ero na genediad Windows lín.\n\nTaeg API : i daeg hin o ComicVine ar ú-gwistui.\n• 200 mabed an eithel ar an oreth. Ir i daeg hirnen, i gestad ú-garnen an i methed i oreth.\n• 100 hirnen beleg an mabed : an lîr na nyth laew, i gestad thagnen vi mabed laew.\n• 1 mabed an s davnen na i balt-nath. An garthad, MosaicView dartha 2 s mîn mabed : mabed lim ce caetha taeg.\n\nCant men ComicVine : men palt ComicVine ce gar cant tâd, o i în tîn. MosaicView ista pain.\n• Cant sain : comicvine.gamespot.com/.../4000-XXXXX an noth, comicvine.gamespot.com/.../4050-XXXXX an lîr.\n• Cant iaur : comicvine.com/.../37-XXXXX an noth (i noth ab - ain ; ero i sad ar i noth minui gwistannen).\n\nI garf hen o i maethas lain {scraper}.",
     "page_types": "Cant palt",
@@ -2004,7 +2009,7 @@
     "scan": "Cetho em",
     "scan_content": "• Apho vi « Cetho » (tagol aerim, narth Parlas, egor Apho na forvo vi sarnem) an edrad i henneth cethed. MosaicView maetha i cethor lín (na WIA, i pan cethed Windows) : cilo i cethor, i noth till (DPI), i rhaed crui (crui / lad mith / morn a nim), ar Apho vi « Cetho ». I cethor boe lîf, cuin, ar i garf tîn pannen vi Windows an tanad vi narth.\n• I cethor medui, i noth till ar i rhaed crui cilen rennen ar annen ad na gaud vi cethed abor.\n• Ero cethed palt bân vi JPG annen : i maethas gar pain i baurannen an gwistad im ab.\n• I em cethnen goiannannen na gaud na sarnem, ab i phelt sí. Ab hen, ce risto, taerechad egor gwistad i chrui, sui palt egel.\n• I garf hen maetha i cethor pen i maethas o i cethor, ar pen henneth pan tîn.\n• Cethor er ce maethui ero na golain er : cethed ero vi sath er. Ir henneth cethed edrannen egor cethed sí vi sath, « Cetho » hollen vi sath egel an i methed.",
     "straighten": "Taerechad palt",
-    "straighten_content": "Taerechad na gaud (pen teithad) sí vi tagol aerim (Apho na forvo vi aerem « Taerechad » an gwistad i rhaed), i narth Im, egor Apho na forvo vi sarnem : hira i bend ar echad taer i balt egor i phelt gilin ; i sad lost o pernad pannar na nim. Maer an pelt laew vi lû er. Henneth narn thent tana noth i phelt echannen taer, ar i phelt ú-pend thand hirnen. Thent i phelt na dŷl ain, a i gaun.\n\nTaerechad na gam (teithad lîr thond) vi Tírad : tíro i narn Tírad.",
+    "straighten_content": "Taerechad na gaud (pen teithad) sí vi tagol aerim (Apho na forvo vi aerem « Taerechad » an gwistad i rhaed), i narth Im, egor Apho na forvo vi sarnem : hira i bend ar echad taer i balt egor i phelt gilin ; i sad lost o pernad pannar na nim. Maer an pelt laew vi lû er. Henneth narn thent tana noth i phelt echannen taer, ar thent said i phelt gwí taer, i phelt pend ú-genediannen (ú-far lîr taer glân : ú-gwistannen, ar echado taer na gam), a i phelt na dŷl ain, a i gaeth.\n\nTaerechad na gam (teithad lîr thond) vi Tírad : tíro i narn Tírad.",
     "macro": "Haudhad",
     "macro_content": "I garf Haudhad (aerim « Haudho » / « Henno » vi lîr carf i Dírad) haudha paid carnen vi palt, ar adgara hin ain vi palt egel — o i Dírad egor, an pelt laew, o i sarnem (narth Im, Apho na forvo, tagol aerim). Henneth narn thent medui tana i phelt maethannen, maethannen na sath egor ú-garnen, na thond i dŷl."
   },

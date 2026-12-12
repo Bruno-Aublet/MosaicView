@@ -33,7 +33,7 @@ from modules.qt.dialogs_qt import ErrorDialog, InfoDialog
 from modules.qt.app_window_qt import AppWindowMixin
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.archive_members import _check_member_size, open_archive
-from modules.qt.archive_names import open_zip, IMAGE_EXTS
+from modules.qt.archive_names import open_zip, read_zip_member, IMAGE_EXTS
 from modules.qt.batch_claims import BatchClaims, free_name_candidates, files_in_running_batch
 
 # Import conditionnel rarfile
@@ -4507,7 +4507,7 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
                         before = _members_compression(zin)
                         for info in zin.infolist():
                             _check_member_size(info.file_size)
-                            zout.writestr(info, zin.read(info),
+                            zout.writestr(info, read_zip_member(zin, info),
                                           compress_type=zip_kwargs["compression"],
                                           compresslevel=zip_kwargs.get("compresslevel"))
                         if _members_compression(zout) == before:

@@ -3,11 +3,11 @@
 (archive_members.first_page, qui passe par djvu_book.DjvuBook).
 
 Pour chaque document : la DLL fait une miniature si et seulement si MosaicView
-ouvre sa première page ; quand elle en fait une, ses pixels sont comparés au
-rendu de djvu-rs (paquet Python) à la même taille.
+ouvre sa première page ; quand elle en fait une, ses pixels sont comparés à
+la couverture de MosaicView à la même taille (DjvuBook.cover).
 
 1. Cas fabriqués (tests/djvu_builder.py) : page blanche, en couleur, en noir
-   et blanc pur ; document de plusieurs pages ; blocs plus grands que leur
+   et blanc pur ; pages tournées (bloc INFO) ; document de plusieurs pages ; blocs plus grands que leur
    page (sur la première page, sur une autre) ; documents abîmés.
 2. Documents abîmés au hasard (graine fixe) ; seuls les écarts restent dans
    le dossier de sortie.
@@ -34,11 +34,11 @@ ROOT, OUT, DLL = sys.argv[1:4]
 REAL = sys.argv[4:]
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-import djvu_rs
 from PIL import Image
 
 import djvu_builder as db
 from modules.qt.archive_members import first_page
+from modules.qt.djvu_book import DjvuBook
 
 # Limite de pixels de MosaicView.py
 Image.MAX_IMAGE_PIXELS = 500_000_000
@@ -90,13 +90,11 @@ def mosaic_opens(path):
 
 
 def python_cover(path):
-    """Rendu de djvu-rs (paquet Python) à la taille de la miniature, comme
-    DjvuBook._render_cover : (largeur, hauteur, pixels RGBA opaques)."""
-    page = djvu_rs.Document.open(path).page(0)
-    w, h = page.width, page.height
-    scale = min(1.0, THUMB / w, THUMB / h)
-    size = (max(1, round(w * scale)), max(1, round(h * scale)))
-    image = page.render(size=size).to_pil().convert("RGB").convert("RGBA")
+    """Couverture de MosaicView à la taille de la miniature
+    (DjvuBook.cover, rendu de djvu-rs dans l'orientation d'affichage) :
+    (largeur, hauteur, pixels RGBA opaques)."""
+    with DjvuBook(path) as book:
+        image = book.cover(THUMB, THUMB).convert("RGBA")
     return image.width, image.height, image.tobytes()
 
 
@@ -149,6 +147,13 @@ cases = {
     "noir_et_blanc": [bw],
     "blanche": [blank],
     "grande_page": [big],
+    # Orientation du bloc INFO : demi-tour (2), quart de tour (5, 6), valeur
+    # sans effet (3) ; page en largeur et page en hauteur
+    **{f"tournee_{flags}_{w}x{h}": [db.page(db.info(w, h, dpi=600, flags=flags),
+                                            db.black_and_white(w, h))]
+       for flags in (2, 3, 5, 6) for w, h in ((2000, 1200), (900, 1500))},
+    "tournee_plusieurs_pages": [db.page(db.info(1500, 900, flags=5),
+                                        db.background((200, 40, 90), 1500, 900)), bw],
     "plusieurs_pages": [bw, color, blank],
     "premiere_page_trop_grand_bloc": [oversized, color],
     "autre_page_trop_grand_bloc": [color, oversized],

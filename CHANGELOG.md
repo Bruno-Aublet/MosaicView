@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.11.4] - 2026-12-12 - More reliable automatic straightening, with clearer results, sturdier Explorer thumbnails, very large DjVu pages, and booby-trapped EPUB and MOBI books
+
+- Automatic straightening:
+  - It finds the tilt of many more pages, especially large scans and pages with few panels, whose long panel borders were missed; a detailed drawing no longer leads it astray.
+  - It no longer reports a page that is already straight as a failure: it now tells apart the pages it straightened, the pages that were already straight, and the pages whose tilt could not be measured (which may still need straightening by hand). In a macro, a page whose tilt could not be measured is now listed in the final report instead of passing unnoticed.
+  - From the viewer, it is faster: the tilt of the page is measured only once.
+- Thumbnails in Windows Explorer:
+  - A tiny CBZ can no longer make Windows reserve a large amount of memory, and a small CB7 or CBR can no longer keep Windows decompressing for minutes before showing its thumbnail.
+  - Turning thumbnails on or off, which runs with administrator rights, can no longer be tricked by another program into overwriting a protected file.
+  - When the installed thumbnails are out of date, MosaicView now offers to update them at every startup until you do, instead of only once, and the offer now appears as soon as the window opens instead of a few seconds later. Use "Update thumbnails in Explorer" in the System menu to install this version.
+- DjVu documents:
+  - Documents with very large pages, such as A3 scans at 600 dpi, now open: these pages were refused until now.
+  - The cover of a document whose first page is turned sideways is no longer squashed, in the Library and in Windows Explorer.
+  - A file of more than 4 GB named as a DjVu document, which no real DjVu can be, is now refused with a clear message instead of being loaded into memory.
+- Booby-trapped books and archives:
+  - A small booby-trapped EPUB, MOBI or AZW3 book can no longer keep MosaicView busy for hours when it opens it, scans it in the Library or converts it; the pages of a real book keep the same order and read just as fast.
+  - A damaged CBZ or EPUB announcing gigabytes of data that are not in the file, or gigabytes of memory to decompress a page, no longer makes MosaicView reserve that memory.
+
 ## [1.11.3] - 2026-12-09 - DjVu documents
 
 - DjVu documents now open like comics (each page becomes a lossless PNG image), show their cover in the Library and in Windows Explorer, and can be converted to CBZ, one by one or in batches.

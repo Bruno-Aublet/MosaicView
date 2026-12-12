@@ -21,7 +21,7 @@ from modules.qt.localization import _, _wt
 from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 from modules.qt.archive_members import open_archive
-from modules.qt.archive_names import open_zip
+from modules.qt.archive_names import open_zip, read_zip_member
 from modules.qt.temp_files import exception_text
 
 
@@ -1302,7 +1302,7 @@ class _BatchMetadataOrchestrator:
                         # Taille contrôlée avant lecture : un membre trop
                         # grand fait échouer l'écriture, original intact.
                         _check_member_size(info.file_size)
-                        zf.writestr(info.filename, src.read(info))
+                        zf.writestr(info.filename, read_zip_member(src, info))
 
             # CBR/CBT/CB7 : l'original est supprimé ensuite, tous ses
             # fichiers sont donc recopiés (pages de tout format, .nfo,

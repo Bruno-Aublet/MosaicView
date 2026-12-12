@@ -354,8 +354,83 @@ def run_elevated_command(args):
         result["unexpected"] = not isinstance(e, OSError)
         result["trace"] = "".join(traceback.format_exception(type(e), e, e.__traceback__))
     try:
-        with open(result_path, "w", encoding="utf-8") as f:
+        with _open_result_file(result_path) as f:
             json.dump(result, f)
     except OSError:
         return 3
     return 0 if result["ok"] else 1
+
+
+_GENERIC_WRITE = 0x40000000
+_OPEN_EXISTING = 3
+_FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
+_FILE_ATTRIBUTE_DIRECTORY = 0x10
+_FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+_INVALID_HANDLE = wintypes.HANDLE(-1).value
+
+
+class _FileInfo(ctypes.Structure):
+    _fields_ = [("dwFileAttributes", wintypes.DWORD), ("ftCreationTime", wintypes.FILETIME),
+                ("ftLastAccessTime", wintypes.FILETIME), ("ftLastWriteTime", wintypes.FILETIME),
+                ("dwVolumeSerialNumber", wintypes.DWORD), ("nFileSizeHigh", wintypes.DWORD),
+                ("nFileSizeLow", wintypes.DWORD), ("nNumberOfLinks", wintypes.DWORD),
+                ("nFileIndexHigh", wintypes.DWORD), ("nFileIndexLow", wintypes.DWORD)]
+
+
+def _comparable_path(path):
+    """Chemin complet aux noms longs (un dossier temporaire est souvent donné
+    sous sa forme abrégée, PROPRI~1), sans préfixe \\\\?\\, casse ignorée."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetLongPathNameW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    kernel32.GetLongPathNameW.restype = wintypes.DWORD
+    path = os.path.abspath(path)
+    buffer = ctypes.create_unicode_buffer(32768)
+    if kernel32.GetLongPathNameW(path, buffer, len(buffer)):
+        path = buffer.value
+    if path.startswith("\\\\?\\"):
+        path = path[4:]
+    return os.path.normcase(os.path.normpath(path))
+
+
+def _open_result_file(path):
+    """Fichier de résultat ouvert en écriture par le process administrateur.
+    Son chemin vient du process non administrateur, dans un dossier que
+    l'utilisateur contrôle : un programme qui tourne sous son compte peut y
+    mettre, à la place du fichier vide créé par l'application, un lien vers
+    un fichier protégé, que le process administrateur viderait. Le fichier
+    n'est accepté que s'il est encore ce fichier : ni lien ni jonction (sur
+    lui ou sur un de ses dossiers), un seul nom, vide. Lève OSError sinon."""
+    import msvcrt
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                     wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.GetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.POINTER(_FileInfo)]
+    kernel32.GetFileInformationByHandle.restype = wintypes.BOOL
+    kernel32.GetFinalPathNameByHandleW.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD,
+                                                   wintypes.DWORD]
+    kernel32.GetFinalPathNameByHandleW.restype = wintypes.DWORD
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    # Partage refusé : personne ne remplace le fichier pendant l'écriture
+    handle = kernel32.CreateFileW(os.path.abspath(path), _GENERIC_WRITE, 0, None, _OPEN_EXISTING,
+                                  _FILE_FLAG_OPEN_REPARSE_POINT, None)
+    if handle is None or handle == _INVALID_HANDLE:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        info = _FileInfo()
+        if not kernel32.GetFileInformationByHandle(handle, ctypes.byref(info)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        buffer = ctypes.create_unicode_buffer(32768)
+        if not kernel32.GetFinalPathNameByHandleW(handle, buffer, len(buffer), 0):
+            raise ctypes.WinError(ctypes.get_last_error())
+        refused = (info.dwFileAttributes & (_FILE_ATTRIBUTE_REPARSE_POINT | _FILE_ATTRIBUTE_DIRECTORY)
+                   or info.nNumberOfLinks != 1
+                   or info.nFileSizeHigh or info.nFileSizeLow
+                   or _comparable_path(buffer.value) != _comparable_path(path))
+        if refused:
+            raise OSError(f"result file refused: {path}")
+        fd = msvcrt.open_osfhandle(handle, os.O_WRONLY)
+    except BaseException:
+        kernel32.CloseHandle(handle)
+        raise
+    return os.fdopen(fd, "w", encoding="utf-8")

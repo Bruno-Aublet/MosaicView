@@ -29,14 +29,14 @@ import pytest
 import ast_loader
 from modules.qt import archive_members
 from modules.qt.archive_members import open_archive
-from modules.qt.archive_names import MAX_MEMBER_SIZE, open_zip
+from modules.qt.archive_names import MAX_MEMBER_SIZE, open_zip, read_zip_member
 from modules.qt.temp_files import exception_text
 
 SEVEN_ZIP = Path(__file__).resolve().parent.parent / "7zip" / "7z.exe"
 
 # Lecteur d'archive commun (archive_members, sans Qt) : le vrai
 _DEPS = dict(os=os, _=lambda key, **kw: key, open_zip=open_zip, exception_text=exception_text,
-             open_archive=open_archive)
+             open_archive=open_archive, read_zip_member=read_zip_member)
 _NS = ast_loader.load("batch_metadata_dialog_qt.py", {"_is_comicinfo_name", "_SaveCancelled"},
                       **_DEPS)
 SaveCancelled = _NS["_SaveCancelled"]

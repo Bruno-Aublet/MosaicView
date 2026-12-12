@@ -651,11 +651,11 @@ class ConfigManager:
         return self.set('renumber_mode', int(mode))
 
     def get_straighten_mode(self):
-        """Retourne le mode de redressement persisté (0=manuel, 1=automatique)."""
+        """Retourne le mode de redressage persisté (0=manuel, 1=automatique)."""
         return int(self.config.get('straighten_mode', 0))
 
     def set_straighten_mode(self, mode):
-        """Persiste le mode de redressement."""
+        """Persiste le mode de redressage."""
         return self.set('straighten_mode', int(mode))
 
     def get_sharpness_mode(self):
@@ -731,11 +731,11 @@ class ConfigManager:
         return self.set('renumber_mode_panel2', int(mode))
 
     def get_straighten_mode_panel2(self):
-        """Retourne le mode de redressement persisté du panneau 2 (0=manuel, 1=automatique)."""
+        """Retourne le mode de redressage persisté du panneau 2 (0=manuel, 1=automatique)."""
         return int(self.config.get('straighten_mode_panel2', 0))
 
     def set_straighten_mode_panel2(self, mode):
-        """Persiste le mode de redressement du panneau 2."""
+        """Persiste le mode de redressage du panneau 2."""
         return self.set('straighten_mode_panel2', int(mode))
 
     def get_sharpness_mode_panel2(self):

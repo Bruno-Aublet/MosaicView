@@ -219,7 +219,7 @@ def reset_to_defaults(win):
     from modules.qt.image_viewer_qt import refresh_image_viewers_skip_deleted_pages
     refresh_image_viewers_skip_deleted_pages()
 
-    # Mode de renumérotation, mode de redressement et taux de compression ZIP
+    # Mode de renumérotation, mode de redressage et taux de compression ZIP
     # par défaut — tous les panneaux
     for p in win._all_panels():
         p._state.renumber_mode = 1

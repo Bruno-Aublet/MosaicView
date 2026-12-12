@@ -31,6 +31,12 @@ constexpr int kMaxTarHeaderChain = 64;
 // miniature ne doit jamais tenir l'Explorateur en décompressant sans fin.
 constexpr std::uint64_t kMaxDecompressedTar = 8ull * 1024 * 1024 * 1024;
 
+// Propre à la DLL : quantité de données traitées par 7z.dll pour extraire un
+// membre (sevenzip.cpp). Un 7z ou un RAR solide décompresse tout ce qui
+// précède la couverture dans son bloc : un petit fichier piégé en annonce des
+// dizaines de Go. Au-delà, pas de miniature.
+constexpr std::uint64_t kMaxDecompressedArchive = 8ull * 1024 * 1024 * 1024;
+
 // Propres à la DLL : taille d'un document d'un EPUB analysé pour trouver sa
 // couverture (OPF, page XHTML), et nombre d'étapes de l'analyse d'un EPUB.
 // Au-delà, pas de miniature (jamais une autre page que celle de MosaicView).
@@ -62,10 +68,11 @@ constexpr std::uint64_t kMaxNamesSize = 32ull * 1024 * 1024;
 // le sommaire entier d'un ZIP (noms, champs supplémentaires et commentaires)
 constexpr std::uint64_t kMaxZipDirectory = 64ull * 1024 * 1024;
 
-// Propre à la DLL : taille d'un document DjVu. djvu-rs demande le document
-// entier en mémoire : la DLL lui donne un tampon de cette taille, où seules les
-// parties utiles à la première page sont lues (djvu_cover/src/lib.rs). Les
-// tailles d'un DjVu tiennent sur 4 octets : au-delà de 4 Go, pas de miniature.
+// = djvu_book.MAX_DOCUMENT_SIZE : taille d'un document DjVu. djvu-rs demande le
+// document entier en mémoire : la DLL lui donne un tampon de cette taille, où
+// seules les parties utiles à la première page sont lues (djvu_cover/src/lib.rs).
+// Les tailles d'un DjVu tiennent sur 4 octets : au-delà de 4 Go, ni miniature,
+// ni ouverture par MosaicView.
 constexpr std::uint64_t kMaxDjvuFile = 4ull * 1024 * 1024 * 1024;
 
 }  // namespace mv

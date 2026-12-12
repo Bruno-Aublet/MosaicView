@@ -41,7 +41,8 @@ from PIL import Image
 from modules.qt import utils
 # natural_key : la clé que le panneau passe aux lots (callbacks["natural_sort_key"])
 from modules.qt.archive_names import (IMAGE_EXTS, MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE,
-                                      MAX_NAMES_SIZE, natural_key, open_zip, tar_entry_name)
+                                      MAX_NAMES_SIZE, natural_key, open_zip, open_zip_member,
+                                      read_zip_member, tar_entry_name)
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.batch_claims import BatchClaims, free_name_candidates
 from modules.qt.temp_files import exception_text, log_text, unique_log_path
@@ -174,7 +175,8 @@ def fake_archive_loader():
         MAX_MEMBER_SIZE=MAX_MEMBER_SIZE, MAX_ARCHIVE_MEMBERS=MAX_ARCHIVE_MEMBERS,
         MAX_NAMES_SIZE=MAX_NAMES_SIZE,
         rarfile=FAKE_RARFILE, os=os, zipfile=zipfile,
-        tarfile=tarfile, open_zip=open_zip, _rar_bytes_without_crc=_not_expected,
+        tarfile=tarfile, open_zip=open_zip, open_zip_member=open_zip_member,
+        read_zip_member=read_zip_member, _rar_bytes_without_crc=_not_expected,
         _list_7z_members=fake_list_7z_members, _read_7z_file=fake_read_7z_file,
         tempfile=tempfile, shutil=shutil, zlib=zlib, posixpath=posixpath,
         subprocess=subprocess, start_helper=_not_expected, _run_and_read=_not_expected))
@@ -349,7 +351,7 @@ def batch(tmp_path, monkeypatch):
         os=os, io=io, gc=gc, contextlib=contextlib, threading=threading, zipfile=zipfile,
         Image=Image, rarfile=FAKE_RARFILE, detect_archive_type=detect_archive_type,
         free_name_candidates=free_name_candidates, IMAGE_EXTS=IMAGE_EXTS, open_zip=open_zip,
-        open_archive=loader.open_archive, _check_member_size=loader._check_member_size,
+        read_zip_member=read_zip_member, open_archive=loader.open_archive, _check_member_size=loader._check_member_size,
         unique_log_path=unique_log_path, log_text=log_text,
         exception_text=exception_text, _=_tr, _wt=_tr,
         QApplication=types.SimpleNamespace(processEvents=lambda: None),

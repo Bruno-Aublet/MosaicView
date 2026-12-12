@@ -326,7 +326,7 @@ class _BookmarkPopup(AppWindowMixin, QDialog):
 
 # Commandes (clés de _build_menubar_callbacks) qui modifient le document ou
 # l'enregistrent : sans effet et grisées tant qu'une opération en arrière-plan
-# (rotation, miroir, redressement automatique, redimensionnement, conversion
+# (rotation, miroir, redressage automatique, redimensionnement, conversion
 # de format) tourne sur ce document — AppState.operation_running. Le worker
 # modifie les pages en place et son annulation restaure le sommet de
 # l'historique : une autre modification faite pendant ce temps serait mêlée à
@@ -2004,14 +2004,14 @@ class PanelWidget(QWidget):
         principale, dont le clic droit sur l'icône Netteté bascule directement
         state.sharpness_mode avant d'appeler ce callback. Pas de bouton
         équivalent dans la colonne d'icônes verticale (contrairement au
-        redressement) : pas de _refresh_toolbar_states() nécessaire, seule la
+        redressage) : pas de _refresh_toolbar_states() nécessaire, seule la
         synchronisation entre visionneuses ouvertes (split-view) est utile."""
         self._renumber_config().set_sharpness_mode(mode)
         self._refresh_open_image_viewers_modes()
 
     @staticmethod
     def _refresh_open_image_viewers_modes():
-        """Rafraîchit l'icône et le tooltip des outils bi-mode (redressement
+        """Rafraîchit l'icône et le tooltip des outils bi-mode (redressage
         manuel/auto, netteté simple/adaptative) de la barre d'outils de toute
         visionneuse principale déjà ouverte (autre panneau en split-view, ou
         celle qui vient elle-même de déclencher le changement) — sans ça, un

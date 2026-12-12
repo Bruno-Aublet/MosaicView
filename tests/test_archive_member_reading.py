@@ -201,6 +201,123 @@ def test_page_refused_for_its_size_keeps_the_size_in_bytes():
     assert entry["is_corrupted"] and entry["bytes"] is None
 
 
+def patch_central_directory(path, changes):
+    """Réécrit des champs de l'annuaire central du ZIP `path` : `changes`
+    {rang du membre : {position dans son entrée : valeur sur 4 octets}}."""
+    import struct
+    data = bytearray(open(path, "rb").read())
+    with zipfile.ZipFile(path) as zf:
+        pos = zf.start_dir
+    rank = 0
+    while data[pos:pos + 4] == b"PK\x01\x02":
+        for field, value in changes.get(rank, {}).items():
+            struct.pack_into("<L", data, pos + field, value)
+        name_len, extra_len, comment_len = struct.unpack_from("<HHH", data, pos + 28)
+        pos += 46 + name_len + extra_len + comment_len
+        rank += 1
+    open(path, "wb").write(bytes(data))
+
+
+def test_member_whose_data_goes_beyond_the_file_is_refused_before_reading(tmp_path, monkeypatch):
+    """zipfile réserve d'un coup la taille compressée annoncée : un CBZ de
+    quelques Ko qui annonce 2 Go en faisait réserver autant. Son propre
+    contrôle (« Overlapped entries ») se fonde sur la position du membre
+    suivant, qu'une position absurde rend inopérant : refus avant lecture,
+    raison « fichier incomplet »."""
+    from modules.qt import read_errors
+    cbz = make_zip(tmp_path / "a.cbz", [("a.jpg", b"x" * 97), ("b.jpg", b"y")])
+    # Taille compressée de a.jpg (champ 20) : 2 Go ; position de b.jpg
+    # (champ 42) : absurde, ce qui désactive le contrôle de zipfile
+    patch_central_directory(cbz, {0: {20: 0x80000000}, 1: {42: 0xFFFFFFF0}})
+    with open_archive(cbz, "CBZ") as archive:
+        first = archive.files()[0]
+        with pytest.raises(zipfile.BadZipFile, match="beyond the end of the file") as refused:
+            archive.read(first)
+    monkeypatch.setattr(read_errors, "_", lambda key, **kwargs: key)
+    assert read_errors.read_error_text(str(refused.value)) == "messages.read_errors.truncated"
+
+
+def test_member_within_the_file_is_still_read(tmp_path):
+    cbz = make_zip(tmp_path / "a.cbz", [("a.jpg", b"x" * 97), ("b.jpg", b"y")])
+    with open_archive(cbz, "CBZ") as archive:
+        assert [archive.read(m) for m in archive.files()] == [b"x" * 97, b"y"]
+
+
+def lzma_zip(path, members, dictionary=None):
+    """CBZ dont les membres sont compressés en LZMA ; `dictionary` : taille du
+    dictionnaire réécrite dans les réglages de chaque membre (piège)."""
+    import struct
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_LZMA) as zf:
+        for name, data in members:
+            zf.writestr(name, data)
+    if dictionary is not None:
+        data = bytearray(open(path, "rb").read())
+        with zipfile.ZipFile(path) as zf:
+            infos = zf.infolist()
+        for info in infos:
+            name_len, extra_len = struct.unpack_from("<HH", data, info.header_offset + 26)
+            start = info.header_offset + 30 + name_len + extra_len
+            # Version (2 octets), taille des réglages (2), lc/lp/pb (1), dictionnaire (4)
+            struct.pack_into("<L", data, start + 5, dictionary)
+        open(path, "wb").write(bytes(data))
+    return str(path)
+
+
+def lzma_contents():
+    """Contenus variés : vide, minuscule, répétitif (références lointaines),
+    aléatoire, plus grands que le plus petit dictionnaire (4096)."""
+    import random
+    rng = random.Random(5)
+    noise = bytes(rng.randrange(256) for _ in range(30000))
+    return [("vide.jpg", b""), ("a.jpg", b"x"), ("b.jpg", noise[:4095]),
+            ("c.jpg", noise[:5000] * 7), ("d.jpg", noise), ("e.jpg", b"ab" * 40000),
+            ("f.jpg", noise[:3000] + bytes(20000) + noise[:3000])]
+
+
+@pytest.mark.parametrize("dictionary", [None, 0xFFFFFFFF, 1 << 30])
+def test_lzma_members_are_read_exactly_as_zipfile_reads_them(tmp_path, dictionary):
+    cbz = lzma_zip(tmp_path / "a.cbz", lzma_contents(), dictionary)
+    with zipfile.ZipFile(cbz) as zf:
+        expected = {info.filename: zf.read(info) for info in zf.infolist()}
+    with open_archive(cbz, "CBZ") as archive:
+        assert {m.name: archive.read(m) for m in archive.files()} == expected
+    assert expected == dict(lzma_contents())
+
+
+@pytest.mark.parametrize("dictionary, expected", [
+    (0xFFFFFFFF, 64 << 20), (1 << 30, 64 << 20),   # démesurés : ramenés à 64 Mo
+    (64 << 20, 64 << 20), (None, 8 << 20)])          # courants : inchangés
+def test_lzma_dictionary_beyond_64_mb_is_reduced(tmp_path, monkeypatch, dictionary, expected):
+    """Un membre qui annonce un dictionnaire de 4 Go en faisait réserver
+    autant à liblzma : au-delà de 64 Mo, ramené à la taille du membre (64 Mo
+    au moins). En deçà, celui annoncé (zipfile écrit 8 Mo)."""
+    import lzma
+    from modules.qt import archive_names
+    sizes = []
+    real = lzma.LZMADecompressor
+
+    def recording(*args, filters, **kwargs):
+        sizes.append(filters[0]["dict_size"])
+        return real(*args, filters=filters, **kwargs)
+
+    monkeypatch.setattr(archive_names.lzma, "LZMADecompressor", recording)
+    contents = lzma_contents()
+    cbz = lzma_zip(tmp_path / "a.cbz", contents, dictionary)
+    with open_archive(cbz, "CBZ") as archive:
+        [archive.read(m) for m in archive.files()]
+    assert sizes == [expected] * len(contents)
+
+
+def test_damaged_lzma_member_still_fails(tmp_path):
+    cbz = lzma_zip(tmp_path / "a.cbz", [("a.jpg", bytes(range(256)) * 40)])
+    data = bytearray(open(cbz, "rb").read())
+    data[60:90] = bytes(30)    # données compressées détruites
+    open(cbz, "wb").write(bytes(data))
+    with open_archive(cbz, "CBZ") as archive:
+        with pytest.raises(Exception):
+            archive.read(archive.files()[0])
+
+
 def test_member_larger_than_the_limit_is_refused_before_reading(tmp_path, monkeypatch):
     monkeypatch.setattr(archive_members, "MAX_MEMBER_SIZE", 4)
     members = [("big.jpg", b"12345"), ("ok.jpg", b"1234")]

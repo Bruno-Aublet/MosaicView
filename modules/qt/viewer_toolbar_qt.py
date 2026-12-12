@@ -923,7 +923,7 @@ class _ViewerToolbar(QWidget):
         tool_id = btn._tool_id
         if not tool_id:
             return
-        # Redressement en mode automatique (state.straighten_mode == 1, bascule
+        # Redressage en mode automatique (state.straighten_mode == 1, bascule
         # par clic droit — voir _on_tool_right_clicked) : le clic gauche ne
         # sélectionne pas un outil de tracé (rien à tracer en auto), il lance
         # directement le deskew sur la page actuellement affichée. L'icône

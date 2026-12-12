@@ -9,7 +9,7 @@ jusqu'à sa fermeture. Deux causes, gardées ici :
    fin : chaque QThread d'un module qui appelle begin_operation enveloppe son
    travail (`run` → `self._run()`) dans un try qui émet un signal puis relance ;
 2. une exception dans la fin, sur le thread Qt, saute end_operation : les fins
-   de la rotation, du redressement et de la conversion le font dans un finally.
+   de la rotation, du redressage et de la conversion le font dans un finally.
 
 Scan AST de modules/qt/, sans Qt ; les run() sont aussi exécutés seuls.
 """

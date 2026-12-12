@@ -297,8 +297,8 @@ class RotationViewerMixin:
                                        ignore_crop: bool = False) -> bool:
         """True, avec un message, si la page affichée a du travail non validé
         qui ne suivrait pas la page tournée ou recadrée : rectangle de recadrage
-        (sauf ignore_crop : le recadrage, qui s'en sert), trait de redressement
-        (sauf ignore_line : le redressement, qui s'en sert ou l'efface), texte,
+        (sauf ignore_crop : le recadrage, qui s'en sert), trait de redressage
+        (sauf ignore_line : le redressage, qui s'en sert ou l'efface), texte,
         formes, images collées, en pixels de la page d'avant. La transparence
         n'en fait pas partie : son travail est abandonné quand la page change
         (TransparencyViewerMixin._drop_transparency_work_if_page_changed)."""

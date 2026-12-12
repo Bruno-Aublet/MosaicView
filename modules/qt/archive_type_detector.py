@@ -53,7 +53,8 @@ def detect_archive_type(filepath: str) -> str | None:
                 # à chaque ouverture et dans chaque lot
                 info = next((i for i in zf.infolist() if i.filename == 'mimetype'), None)
                 if info is not None:
-                    with zf.open(info) as member:
+                    from modules.qt.archive_names import open_zip_member
+                    with open_zip_member(zf, info) as member:
                         mime = member.read(len(_EPUB_MIMETYPE) + 64).strip()
                     if mime == _EPUB_MIMETYPE:
                         return "EPUB"

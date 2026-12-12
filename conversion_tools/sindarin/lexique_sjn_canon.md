@@ -185,6 +185,7 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | brut (image telle qu'enregistrée) | aucun mot : `caetheb` (« original ») | — | |
 | chose | `nad` (pl. `naid`) | attesté N. | |
 | séparé | `said` | attesté (« à part, séparé ») | |
+| cause (d'une erreur) | `caeth` (`i gaeth` « la cause ») | néo ^ (« cause, raison, motif ») | `caun` (= clameur, ou prince) |
 | animé (GIF animé) | `cuin` (« vivant ») — `GIF cuin` | attesté N. | |
 | champ (d'un formulaire) | `sadrim` (« lieux », pluriel collectif de `sad`) | construit (`vocab_sjn.tsv`) | |
 | mémoire (de l'ordinateur, RAM) | `rened` | construit (gérondif de `ren-` « se souvenir », néo ! David Salo) | `golu` (= savoir, réservé à « métadonnées ») |
@@ -255,7 +256,7 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | effet(s) | `carth` (pl. `gerth`) | attesté (« action ») | |
 | taille / poids / largeur / hauteur | `daeras` / `lungas` / `landas` / `hallas` | construits (`-as`) / néo ! | |
 | transparence / transparent | `heledhras` / `heledhren` | construit / néo ! | |
-| redressement / redresser | `taerechad` / `Echado taer` | construit (`taer` + `echad`) | `tírada-` (néo, mais entre en collision avec `Tírad`) |
+| redressage / redresser | `taerechad` / `Echado taer` | construit (`taer` + `echad`) | `tírada-` (néo, mais entre en collision avec `Tírad`) |
 | rotation | `pernad` | gérondif de `perna-` | |
 | licence | `theinas` (pl. `theinais`) | néo ! (« loi, règle ») | |
 | application, logiciel | `maethas` | construit (`maetha-` « utiliser » + `-as`) | |

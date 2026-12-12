@@ -22,10 +22,6 @@ from modules.qt import explorer_thumbnails as _thumbs
 from modules.qt.localization import _
 
 TITLE_KEY = "dialogs.explorer_thumbnails.title"
-# Version de MosaicView pour laquelle la mise à jour a déjà été proposée au
-# démarrage : proposée une seule fois par version
-_OFFERED_KEY = "explorer_thumbnails_offered"
-_OFFER_DELAY_MS = 3000
 _POLL_MS = 250
 
 _SEE_MASK_NOCLOSEPROCESS = 0x00000040
@@ -98,20 +94,17 @@ def run_command(main_window, action):
 
 def offer_update_on_startup(main_window):
     """Au démarrage : si les vignettes installées ne sont plus celles de
-    cette version de MosaicView, propose une fois de les mettre à jour."""
-    QTimer.singleShot(_OFFER_DELAY_MS, lambda: _offer_update(main_window))
+    cette version de MosaicView, propose de les mettre à jour. Proposé à
+    chaque démarrage tant qu'elles ne le sont pas : la 7z.dll installée lit
+    les CBR et CB7 de tout dossier affiché, et une version qui corrige une
+    faille ne doit pas rester sans effet après un « Plus tard ». Proposé dès
+    que la boucle Qt démarre, juste après l'affichage de la fenêtre principale."""
+    QTimer.singleShot(0, lambda: _offer_update(main_window))
 
 
 def _offer_update(main_window):
-    import MosaicView as _main
-    from modules.qt.config_manager import get_config_manager
-    version = getattr(_main, "__version__", "")
-    config = get_config_manager()
-    if _running is not None or config.get(_OFFERED_KEY) == version:
+    if _running is not None or _thumbs.status() != _thumbs.OUTDATED:
         return
-    if _thumbs.status() != _thumbs.OUTDATED:
-        return
-    config.set(_OFFERED_KEY, version)
     from modules.qt.dialogs_qt import ConfirmDialog
     _on_app(ConfirmDialog(main_window, TITLE_KEY, "dialogs.explorer_thumbnails.update_offer",
                           ok_key="buttons.install", cancel_key="buttons.not_now"),

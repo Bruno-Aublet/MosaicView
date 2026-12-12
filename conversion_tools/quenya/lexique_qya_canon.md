@@ -207,7 +207,7 @@ Mots du lexique précédent **confirmés** : `latya-` « ouvrir », `hya` « ou 
 | trier | `Silta` | néo ^ | |
 | changer, convertir ; conversion | `Vista` ; `vistië` | attesté | |
 | compresser, compression ; recompresser | `Sanga` ; `Ensanga` | MQ ; construit | `nutta` (= virgule) |
-| redresser ; redressement | `Térata` ; `tératalë` | néo ! (Helge Fauskanger) | |
+| redresser ; redressage | `Térata` ; `tératalë` | néo ! (Helge Fauskanger) | |
 | renuméroter | `Ennota` | construit (`en-` + `not-` « compter ») | |
 | renommer | `Vista essë` | attesté | |
 | réinitialiser, restaurer | `Envinyata` | attesté | |

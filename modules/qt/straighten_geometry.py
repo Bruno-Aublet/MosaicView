@@ -1,5 +1,5 @@
 """
-modules/qt/straighten_geometry.py — Calcul d'angle de correction pour le redressement manuel.
+modules/qt/straighten_geometry.py — Calcul d'angle de correction pour le redressage manuel.
 
 Fonction pure (aucune dépendance Qt), partagée entre la visionneuse de
 redressage dédiée (straighten_viewer_qt.py) et l'outil Redressage de la

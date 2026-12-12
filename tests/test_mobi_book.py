@@ -3,7 +3,8 @@ livres de synthèse (tests/mobi_builder.py) :
 
 - MOBI6 : pages dans l'ordre des <img recindex> du texte, pas dans celui des
   enregistrements ; KF8 : texte réassemblé (squelettes et fragments insérés à
-  leur place), dessin SVG à part (kindle:flow) suivi ; combo : partie KF8 lue,
+  leur place, fragments vides ignorés, insertion trop coûteuse jugée abîmée),
+  dessin SVG à part (kindle:flow) suivi, lu une seule fois ; combo : partie KF8 lue,
   images numérotées depuis la partie MOBI6 ;
 - couverture déclarée (EXTH 201) en tête si le texte ne l'appelle pas,
   vignette (EXTH 202) écartée, images non appelées à la fin ;
@@ -186,6 +187,54 @@ def test_kf8_broken_index_falls_back_to_the_raw_text_order(tmp_path):
                  (img_tag(2), [])]
     mb.write_pdb(path, kf8_part(documents, first_image="after", broken_skeleton=True) + IMAGES[:3])
     assert order_of(path) == [2, 0, 1]
+
+
+def test_kf8_flow_called_many_times_is_read_once(tmp_path, monkeypatch):
+    # Relu à chaque appel, un long flux appelé des milliers de fois occupait
+    # MosaicView des secondes ; ses images sont dans l'ordre dès le premier appel
+    path = tmp_path / "a.azw3"
+    svg = b'<svg><image xlink:href="kindle:embed:' + mb.embed(2) + b'"/>' \
+          b'<image xlink:href="kindle:embed:' + mb.embed(3) + b'"/></svg>'
+    flow = b'<img src="kindle:flow:0001?mime=image/svg+xml"/>'
+    documents = [(flow * 50 + img_tag(1) + flow * 50, [])]
+    mb.write_pdb(path, kf8_part(documents, extra_flows=[svg], first_image="after") + IMAGES[:3])
+    searched = []
+    real = mobi_book._IMAGE_TAGS
+
+    class CountingSearch:
+        def findall(self, text):
+            searched.append(len(text))
+            return real.findall(text)
+
+    monkeypatch.setattr(mobi_book, "_IMAGE_TAGS", CountingSearch())
+    assert order_of(path) == [1, 2, 0]
+    # Une recherche dans le document, une seule dans le flux
+    assert searched == [len(documents[0][0]), len(svg)]
+
+
+def test_kf8_fragments_too_costly_to_insert_fall_back_to_the_raw_text_order(tmp_path, monkeypatch):
+    # Des milliers de fragments insérés en tête d'un long squelette déplaçaient
+    # des dizaines de Go : au-delà de _MAX_ASSEMBLY_MOVES, index jugés abîmés
+    path = tmp_path / "a.azw3"
+    head, tail = b"<html><body>", b"</body></html>"
+    inserts = [(len(head), img_tag(3)), (len(head), img_tag(1))]
+    documents = [(head + tail, inserts), (head + img_tag(2) + tail, [])]
+    mb.write_pdb(path, kf8_part(documents, first_image="after") + IMAGES[:3])
+    monkeypatch.setattr(mobi_book, "_MAX_ASSEMBLY_MOVES", 10)
+    assert order_of(path) == [2, 0, 1]
+
+
+def test_kf8_empty_fragments_cost_nothing_to_insert(tmp_path, monkeypatch):
+    # Un fragment vide ne change pas le document : jamais compté, jamais inséré
+    path = tmp_path / "a.azw3"
+    head, tail = b"<html><body>", b"</body></html>"
+    inserts = [(len(head), img_tag(3)), (len(head), img_tag(1))] + [(0, b"")] * 1000
+    documents = [(head + tail, inserts), (head + img_tag(2) + tail, [])]
+    mb.write_pdb(path, kf8_part(documents, first_image="after") + IMAGES[:3])
+    tag = len(img_tag(1))
+    # Juste ce que coûtent les deux vrais fragments
+    monkeypatch.setattr(mobi_book, "_MAX_ASSEMBLY_MOVES", 2 * len(tail) + 3 * tag)
+    assert order_of(path) == [0, 2, 1]
 
 
 def test_kf8_cover_declared_in_exth(tmp_path):

@@ -6,15 +6,18 @@ documents de synthèse (tests/djvu_builder.py) :
 - pages dans l'ordre du document, nommées par leur rang (« 0001.png ») ;
 - format des pages : PNG 1 bit pour une page en noir et blanc pur (page
   blanche comprise), PNG RGB sinon, jamais de canal alpha ni de JPEG ;
-  résolution de la page écrite dans le PNG ;
+  résolution de la page écrite dans le PNG ; page de plus de 8192 × 8192
+  pixels rendue par bandes, aux pixels identiques, orientation comprise ;
 - couverture (aperçu de la Bibliothèque) : première page rendue à la taille
-  demandée, proportions gardées, jamais agrandie ;
+  demandée, proportions gardées, jamais agrandie, dans l'orientation de la
+  page (page tournée d'un quart de tour) ;
 - refus (ArchiveRefusedError, jamais une autre exception) : fichier qui
   n'est pas un DjVu, page illisible, dimensions au-delà de la limite de
   pixels de Pillow (avant le rendu), fond, premier plan ou masque qui
   annonce une image plus grande que sa page (avant le rendu, seule cette
   page refusée), PNG au-delà de MAX_MEMBER_SIZE, trop de
-  pages (ArchiveListRefusedError), arrêt interne de la bibliothèque Rust
+  pages ou fichier au-delà de MAX_DOCUMENT_SIZE, même limite que la DLL des
+  vignettes (ArchiveListRefusedError), arrêt interne de la bibliothèque Rust
   (PanicException, qui ne dérive pas d'Exception) ;
 - branchement : format réel « DJVU » (detect_archive_type), lecteur commun
   (open_archive, first_page), nombre de pages de la Bibliothèque, document
@@ -22,6 +25,7 @@ documents de synthèse (tests/djvu_builder.py) :
 """
 import io
 import os
+import random
 import types
 
 import pytest
@@ -111,6 +115,48 @@ def test_page_size_is_known_once_read(tmp_path):
     assert page.size == len(data)
 
 
+def noisy_background(width, height):
+    """Fond JPEG de pixels tirés au hasard (graine fixe) : chaque bande d'un
+    rendu par bandes a des pixels différents."""
+    rnd = random.Random(1)
+    image = Image.frombytes("RGB", (width, height),
+                            bytes(rnd.randrange(256) for _i in range(width * height * 3)))
+    buf = io.BytesIO()
+    image.save(buf, "JPEG", quality=90)
+    return db.chunk(b"BGjp", buf.getvalue())
+
+
+@pytest.mark.parametrize("flags, size", [(1, (60, 37)), (2, (60, 37)),
+                                         (5, (37, 60)), (6, (37, 60))])
+def test_page_beyond_the_single_render_limit_is_rendered_in_bands(tmp_path, monkeypatch,
+                                                                  flags, size):
+    """djvu-rs s'arrête au-delà de 8192 × 8192 pixels : la page est rendue
+    par bandes, en pixels identiques à son rendu entier, orientation de la
+    page comprise (largeur et hauteur échangées pour un quart de tour)."""
+    path = db.write(tmp_path / "a.djvu",
+                    [db.page(db.info(60, 37, flags=flags), noisy_background(60, 37)),
+                     db.page(db.info(32, 48), db.black_and_white(32, 48))])
+    with DjvuBook(path) as book:
+        whole = [book.read(p) for p in book.pages]
+    monkeypatch.setattr(djvu_book, "_MAX_RENDER_PIXELS", 7 * 60)
+    with DjvuBook(path) as book:
+        banded = [book.read(p) for p in book.pages]
+    assert banded == whole
+    assert png(banded[0]).size == size and png(banded[1]).mode == "1"
+
+
+def test_page_in_bands_whose_orientation_is_unknown_is_refused(tmp_path, monkeypatch):
+    """Pages du fichier qui ne sont pas celles que lit djvu-rs : leur
+    orientation est inconnue, la page est refusée plutôt que rendue de
+    travers."""
+    monkeypatch.setattr(djvu_book, "_MAX_RENDER_PIXELS", 100)
+    path = db.write(tmp_path / "a.djvu", [db.page(db.info(16, 16), noisy_background(16, 16))])
+    with DjvuBook(path) as book:
+        book._infos = None
+        with pytest.raises(ArchiveRefusedError, match="Dimensions invalides"):
+            book.read(book.pages[0])
+
+
 def test_document_file_is_not_kept_open(tmp_path):
     """djvu-rs lit tout le fichier à l'ouverture : Windows peut le renommer
     pendant que le document est ouvert."""
@@ -130,6 +176,34 @@ def test_cover_is_the_first_page_reduced_to_the_requested_size(tmp_path):
     assert cover.mode == "RGB"
     assert cover.size == (13, 20)
     assert cover.getpixel((6, 10))[0] > 150
+
+
+@pytest.mark.parametrize("flags, size", [(2, (60, 37)), (5, (37, 60)), (6, (37, 60))])
+def test_cover_of_a_rotated_page_keeps_the_orientation_of_the_page(tmp_path, flags, size):
+    """Taille demandée dans l'orientation d'affichage : à sa taille réelle,
+    la couverture d'une page tournée est la page lue, jamais écrasée dans un
+    cadre à l'autre orientation."""
+    path = db.write(tmp_path / "a.djvu",
+                    [db.page(db.info(60, 37, flags=flags), noisy_background(60, 37))])
+    with DjvuBook(path) as book:
+        page = png(book.read(book.pages[0])).convert("RGB")
+        cover = book.cover(400, 400)
+        assert page.size == cover.size == size
+        assert cover.tobytes() == page.tobytes()
+        assert book.cover(30, 30).size == ((30, 18) if size[0] > size[1] else (18, 30))
+
+
+def test_cover_orientation_without_the_info_block_comes_from_a_reduced_render(tmp_path):
+    """Bloc INFO introuvable pour la page : l'orientation vient d'un rendu
+    réduit de djvu-rs."""
+    path = db.write(tmp_path / "a.djvu",
+                    [db.page(db.info(60, 37, flags=5), noisy_background(60, 37))])
+    with DjvuBook(path) as book:
+        expected = book.cover(30, 30)
+        book._infos = None
+        cover = book.cover(30, 30)
+    assert cover.size == expected.size == (18, 30)
+    assert cover.tobytes() == expected.tobytes()
 
 
 def test_cover_is_never_enlarged(tmp_path):
@@ -242,6 +316,40 @@ def test_document_with_too_many_pages_is_refused_at_opening(tmp_path, monkeypatc
     path = three_pages(tmp_path / "a.djvu")
     with pytest.raises(ArchiveListRefusedError):
         DjvuBook(path)
+
+
+def test_document_beyond_the_size_limit_is_refused_at_opening(tmp_path, monkeypatch):
+    """djvu-rs lit le fichier entier en mémoire : un fichier au-delà de
+    MAX_DOCUMENT_SIZE est refusé avant, avec sa taille et la limite en octets
+    (raison « fichier trop volumineux », traduite à l'affichage)."""
+    from modules.qt import read_errors
+    path = three_pages(tmp_path / "a.djvu")
+    size = os.path.getsize(path)
+    monkeypatch.setattr(djvu_book, "MAX_DOCUMENT_SIZE", size)
+    with DjvuBook(path) as book:
+        assert len(book.pages) == 3
+    monkeypatch.setattr(djvu_book, "MAX_DOCUMENT_SIZE", size - 1)
+    with pytest.raises(ArchiveListRefusedError) as refused:
+        DjvuBook(path)
+    assert str(refused.value) == f"{size} > {size - 1}"
+    monkeypatch.setattr(read_errors, "_", lambda key, **kwargs: (key, kwargs))
+    monkeypatch.setattr(read_errors, "format_file_size", str)
+    assert read_errors.read_error_text(str(refused.value)) == \
+        ("messages.read_errors.too_large", {"size": str(size), "max": str(size - 1)})
+
+
+def test_document_size_limit_is_that_of_the_explorer_thumbnails():
+    """Même limite que la DLL des vignettes (kMaxDjvuFile) : au-delà, ni
+    vignette ni ouverture ; 4 Go, la plus grande taille qu'un DjVu annonce."""
+    import re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "thumbnail_provider", "src", "mv_limits.h"), encoding="utf-8") as f:
+        value = re.search(r"kMaxDjvuFile\s*=\s*([^;]+);", f.read()).group(1)
+    factors = [int(n.strip().rstrip("uUlL")) for n in value.split("*")]
+    limit = 1
+    for factor in factors:
+        limit *= factor
+    assert djvu_book.MAX_DOCUMENT_SIZE == limit == 4 * 1024 ** 3
 
 
 def test_internal_stop_of_the_decoder_becomes_a_refusal(tmp_path):
