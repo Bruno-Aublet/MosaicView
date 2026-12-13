@@ -542,6 +542,10 @@ IMAGE_EXTS = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp',
 COMIC_EXTS = ('.cbz', '.cbr', '.cb7', '.cbt', '.epub', '.mobi', '.azw', '.azw3', '.prc',
               '.djvu', '.djv')
 ANNEX_EXTS = ('.nfo', '.txt', '.xml')
+# BD ouvertes que « Convertir en CBZ » réécrit dans un nouveau CBZ : règle
+# d'activation de la commande (menu Fichier, icône d'enregistrement) et formats
+# qu'elle convertit (file_operations_qt._write_apply_new_names).
+CBZ_CONVERTIBLE_EXTS = tuple(e for e in COMIC_EXTS if e != '.cbz') + ('.pdf',)
 # Types acceptés à l'arrivée dans un document (PanelWidget._load_files). Tout
 # autre fichier, présent dans une archive, reste affiché, mais ne se coupe pas :
 # il ne pourrait pas être recollé (clipboard_qt.cut_selected).

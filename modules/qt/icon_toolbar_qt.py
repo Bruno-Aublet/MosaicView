@@ -22,6 +22,7 @@ from modules.qt.localization import _
 from modules.qt.font_loader import resource_path
 from modules.qt.undo_redo import can_undo, can_redo
 from modules.qt.image_ops import animations_joinable
+from modules.qt.archive_names import CBZ_CONVERTIBLE_EXTS
 from modules.qt.overlay_tooltip_qt import OverlayTooltip
 from modules.qt.printing_qt import (
     PRINT_AVAILABLE,
@@ -2222,13 +2223,17 @@ def build_icon_toolbar(mw, *, is_primary=True) -> "IconToolbarQt":
         if not st.current_file:
             if st.images_data:
                 modes.append("create_cbz")
-        elif st.modified:
-            ext = os.path.splitext(st.current_file)[1].lower()
-            # Fichier non-CBZ modifié : « Enregistrer sous » ferait la même chose
-            # que « Appliquer et créer un CBZ », il n'est pas proposé en plus.
-            modes += ["apply_save_cbz", "save_as"] if ext == ".cbz" else ["apply_create_cbz"]
         else:
-            modes.append("save_as")
+            ext = os.path.splitext(st.current_file)[1].lower()
+            if ext in CBZ_CONVERTIBLE_EXTS:
+                # BD dans un autre format, modifiée ou non : « Enregistrer sous »
+                # ferait la même chose que « Convertir en CBZ », il n'est pas
+                # proposé en plus.
+                modes.append("apply_create_cbz")
+            elif st.modified and ext == ".cbz":
+                modes += ["apply_save_cbz", "save_as"]
+            else:
+                modes.append("save_as")
         if st.images_data and st.selected_indices:
             modes += ["save_selection", "save_to_folder"]
         return modes

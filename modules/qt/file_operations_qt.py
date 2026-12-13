@@ -33,7 +33,7 @@ from modules.qt.localization import _
 from modules.qt.config_manager import get_config_manager
 from modules.qt.file_picker_qt import ask_directory, ask_save_file, file_filter
 from modules.qt.entries import save_image_to_bytes, open_page_image
-from modules.qt.archive_names import JPEG_EXTS
+from modules.qt.archive_names import JPEG_EXTS, CBZ_CONVERTIBLE_EXTS
 from modules.qt.image_ops import is_animated_entry, has_several_frames
 from modules.qt.utils import (
     format_file_size, safe_join, is_same_path,
@@ -2064,14 +2064,14 @@ def apply_new_names(parent, canvas, callbacks: dict, on_complete=None):
     """
     Applique les nouveaux noms et sauvegarde ou crée une archive CBZ. NON modal.
 
-    - Si archive .cbz ouverte et modifiée → écrase le fichier CBZ existant
-      (bouton « Appliquer et sauvegarder le CBZ »)
-    - Si archive CBR/EPUB/PDF ouverte et modifiée → propose un nouveau fichier .cbz
-      (bouton « Appliquer et créer un CBZ »)
+    - CBZ ouvert et modifié → écrase le fichier CBZ existant
+      (« Appliquer les modifications et sauvegarder le fichier CBZ »)
+    - BD ouverte dans un format de CBZ_CONVERTIBLE_EXTS, modifiée ou non →
+      demande un nouveau fichier .cbz (« Convertir en CBZ »)
 
     on_complete(success: bool) : appelé en fin de traitement (sauvegarde réussie =
-    True, annulation/erreur = False). Remplace l'ancienne valeur de retour booléenne,
-    car la validation est désormais asynchrone (dialogues non modaux).
+    True, annulation/erreur = False). Pas de valeur de retour : la validation passe
+    par des fenêtres non modales, son résultat n'est connu qu'à leur réponse.
     """
     state = callbacks.get("state") or _state_module.state
 
@@ -2173,8 +2173,7 @@ def _write_apply_new_names(parent, canvas, callbacks, _done, state):
                                     _write_cbz, lambda: _done(False))
         return
 
-    elif ext in (".cbr", ".cb7", ".cbt", ".epub", ".pdf", ".mobi", ".azw", ".azw3", ".prc",
-                 ".djvu", ".djv"):
+    elif ext in CBZ_CONVERTIBLE_EXTS:
         # Conversion : l'ancien format ne peut pas être réécrit, un nouveau
         # CBZ est demandé, puis la suppression de l'original est proposée.
         # Seuls les textes de la confirmation diffèrent pour un PDF.
@@ -2344,7 +2343,7 @@ def _mark_save_unverified(parent, callbacks, state, generation):
 def _finish_apply_new_names(state, callbacks, _done, written):
     """Termine apply_new_names : marque non-modifié, rafraîchit l'UI, signale le succès.
     Différée jusqu'à la fermeture de la confirmation (InfoDialogClickablePath pour .cbz,
-    réponse de SaveSuccessDialog pour une conversion cbr/cb7/cbt/epub/pdf), sans quoi
+    réponse de SaveSuccessDialog pour une conversion), sans quoi
     _done(True) déclencherait la fermeture en cascade des fenêtres liées au comic avant
     que l'utilisateur ait lu la confirmation ou répondu à la question de suppression du
     fichier d'origine.

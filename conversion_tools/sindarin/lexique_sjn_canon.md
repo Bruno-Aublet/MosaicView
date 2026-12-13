@@ -267,6 +267,7 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | application (bouton Appliquer) | `Caro` | attesté | |
 | valider | `Cavo` (« accepte ») | néo ! (`cav-`) | |
 | presse-papiers / corbeille | `colch-pannad` / `colch-haedad` | construits | |
+| après (dans le temps) ; autre | `ab` ; `egel` | attesté ; néo ! (Elaran) | `eithor` (déconseillé) |
 | navigateur web / messagerie | `maethas-nath` / `maethas-tain` | construits | `'aud` |
 | mail, courriel | `tain` | néo ! (« lettre, missive ») | |
 | tableur | `maethas-narth` | construit | |

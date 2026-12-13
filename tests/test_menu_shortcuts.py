@@ -10,13 +10,15 @@ import types
 from pathlib import Path
 
 import ast_loader
+from modules.qt.archive_names import CBZ_CONVERTIBLE_EXTS
 
 NAMES = ("_KEY_NAME_KEYS", "shortcut_text", "file_command_states", "SAVE_COMMANDS")
 FRENCH = {"keys.ctrl": "Ctrl", "keys.shift": "Maj", "keys.delete": "Suppr",
           "keys.escape": "Échap"}
 
 menubar = ast_loader.load("menubar_qt.py", set(NAMES), os=os,
-                          _translate=lambda key: FRENCH[key])
+                          _translate=lambda key: FRENCH[key],
+                          CBZ_CONVERTIBLE_EXTS=CBZ_CONVERTIBLE_EXTS)
 
 
 def state(current_file=None, pages=0, selected=(), modified=False):
@@ -52,8 +54,18 @@ def test_ctrl_s_does_the_only_possible_save():
     assert save_command(state(None, 0)) is None
 
 
+def test_convert_to_cbz_for_any_other_comic_format():
+    """« Convertir en CBZ » : toute BD ouverte dans un autre format, modifiée ou
+    non ; jamais un CBZ."""
+    for name in ("a.cbr", "a.CB7", "a.cbt", "a.epub", "a.pdf", "a.mobi", "a.azw3", "a.djvu"):
+        for modified in (False, True):
+            assert save_command(state(name, 2, modified=modified)) == "apply_create_cbz", name
+    assert save_command(state("a.cbz", 2, modified=False)) is None
+
+
 def test_at_most_one_save_command_is_possible():
     for st in (state("a.cbz", 2, modified=True), state("a.cbr", 2, modified=True),
+               state("a.cbr", 2),
                state(None, 2), state("a.cbz", 2), state(None, 0)):
         states = menubar["file_command_states"](st, True)
         assert sum(states[name] for name, _cb in menubar["SAVE_COMMANDS"]) <= 1

@@ -92,6 +92,7 @@ Mots du lexique précédent **confirmés** : `latya-` « ouvrir », `hya` « ou 
 | masque (de découpe) | `fanwa` (« voile, écran ») | attesté | |
 | presse-papiers | `tatyahaura` | construit (`tatya-` + `haura` « réserve ») | |
 | corbeille | `haitacolca` | construit (`haita-` + `colca`) | |
+| proposer ; ensuite ; autre | `céta-` ; `tá` ; `hyana` | néo ! (Luinyelle) ; attesté ; attesté | `exa` (déconseillé) |
 | base de données | `istalehaura` | construit (`istalë` + `haura`) | |
 | bibliothèque (`.mvdb`) | `parmasan` | néo ! (Ellanto) | `Parmavorn` |
 | nom | `essë` (pl. `essi`) | attesté | |

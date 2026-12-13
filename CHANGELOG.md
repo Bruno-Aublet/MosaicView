@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.11.5] - 2026-12-13 - Clearer "Convert to CBZ" command
+
+- The command that turns a CBR, CB7, CBT, EPUB, PDF, MOBI, AZW3 or DjVu comic into a CBZ is now called "Convert to CBZ", and it is available as soon as such a comic is open, even unmodified; the user guide describes it.
+
 ## [1.11.4] - 2026-12-12 - More reliable automatic straightening, with clearer results, sturdier Explorer thumbnails, very large DjVu pages, and booby-trapped EPUB and MOBI books
 
 - Automatic straightening:

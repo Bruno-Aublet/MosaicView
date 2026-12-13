@@ -65,6 +65,7 @@ Grammaire : `joq` relie des noms (`JPG, WEBP joq AVIF`), `pagh` relie des propos
 | fichiers temporaires | `'a'baqa'mey ru'` | construit (`ru'` canon « être temporaire ») | |
 | registre Windows | `Windows ta` | canon (`ta` TKD : « registre, archive ») | |
 | corbeille | `veQ ngaSwI'` | construit (`veQ` canon « ordures ») | `woDmeH ngaSwI'` |
+| demander (poser une question) | `ghel` | canon | |
 | presse-papiers | `velqa' ngaSwI'` | construit (aligné sur « copier ») | `chelmoHmeH ngaSwI'` |
 | journal (log) | `QonoS` | canon (TKD : « journal, registre ») | `log`, `mIllogh` |
 | journal d'erreurs ; erreur inattendue | `Qagh QonoS` ; `pIHbe'lu'bogh Qagh` (« erreur qu'on n'attend pas ») | construits sur canon (`pIH` « attendre ») | |

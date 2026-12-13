@@ -17,6 +17,7 @@ from PySide6.QtCore import Qt, QObject, QEvent
 from modules.qt.localization import _ as _translate
 from modules.qt import state as _state_module
 from modules.qt.image_ops import animations_joinable
+from modules.qt.archive_names import CBZ_CONVERTIBLE_EXTS
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 
 
@@ -136,7 +137,8 @@ def file_command_states(st, print_available):
         "save_selection": has_images and has_sel,
         "create_cbz": not has_file and has_images,
         "apply_save_cbz": has_file and st.modified and current_ext == ".cbz",
-        "apply_create_cbz": has_file and st.modified and current_ext != ".cbz",
+        # Convertir en CBZ : toute BD ouverte dans un autre format, modifiée ou non
+        "apply_create_cbz": has_file and current_ext in CBZ_CONVERTIBLE_EXTS,
         "print_all": bool(print_available and has_images),
         "print_selection": bool(print_available and has_sel),
     }

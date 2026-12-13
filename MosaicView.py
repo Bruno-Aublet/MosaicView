@@ -9,7 +9,7 @@ Architecture :
   - modules/          : modules logique métier (state, entries, localization…)
 """
 
-__version__ = "1.11.4"
+__version__ = "1.11.5"
 
 import sys
 import os
