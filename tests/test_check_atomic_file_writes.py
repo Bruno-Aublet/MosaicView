@@ -80,7 +80,8 @@ WRITER_CHECKS = {
 BATCH_WRITER = "_interruptible_zip_writer"
 # Écrivains qui relisent le CBZ avant de lui donner son nom -> mot-clé qui
 # désactive cette relecture
-VERIFYING_WRITERS = {BATCH_WRITER: "verify", "write_cbz": "reread"}
+# (open_writer : l'un des deux, reçu en paramètre par page_weight.compress_cbz_pages)
+VERIFYING_WRITERS = {BATCH_WRITER: "verify", "write_cbz": "reread", "open_writer": "verify"}
 
 
 def _scanned_files():
@@ -399,6 +400,7 @@ SOURCE_DELETERS = {
     "library_window.py": 1,         # conversion depuis la Bibliothèque
     "batch_dialogs_qt.py": 6,       # six lots, un delete_source chacun
     "batch_metadata_dialog_qt.py": 1,   # un delete_source
+    "page_weight.py": 1,            # BD d'un autre format allégée en CBZ
 }
 TRASH_CALLS = ("_safe_delete", "safe_delete", "send_to_trash")
 # Suppressions par converted_cbz : delete_source exige que son premier argument
@@ -503,8 +505,9 @@ def test_common_conversion_module_deletes_a_source_only_after_its_reread():
     """converted_cbz.py, seule implémentation de « écrire, relire, supprimer » :
     write_cbz relit avant de donner son nom et n'autorise la suppression
     qu'après ; la suppression (_remove_source) n'est appelée que par
-    delete_source, après le contrôle de cette autorisation, et par
-    reread_then_delete_source, après sa relecture ; aucune autre fonction du
+    delete_source, après le contrôle de cette autorisation, par
+    reread_then_delete_source, après sa relecture, et par _trash_then_name, que
+    write_cbz seul appelle, après sa relecture ; aucune autre fonction du
     module ne supprime ni ne met à la Corbeille."""
     funcs = _functions_by_qualname("converted_cbz.py")
     write = funcs["write_cbz"]
@@ -519,7 +522,10 @@ def test_common_conversion_module_deletes_a_source_only_after_its_reread():
 
     callers = {q for q, f in funcs.items() if q != "_remove_source"
                and _call_lines(f, ("_remove_source",))}
-    assert callers == {"delete_source", "reread_then_delete_source"}, callers
+    assert callers == {"delete_source", "reread_then_delete_source", "_trash_then_name"}, callers
+    trash_lines = _call_lines(write, ("_trash_then_name",))
+    assert trash_lines and max(verify) < min(trash_lines) < min(allowed)
+    assert {q for q, f in funcs.items() if _call_lines(f, ("_trash_then_name",))} == {"write_cbz"}
     delete = funcs["delete_source"]
     guard = [n.lineno for n in ast.walk(delete) if isinstance(n, ast.Raise)]
     assert guard and min(guard) < min(_call_lines(delete, ("_remove_source",)))

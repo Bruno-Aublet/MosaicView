@@ -75,6 +75,8 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | icône | `aerem` | néo ! (Vyacheslav Stepanov : « icône ») | `randir tithen`, `tinconi`, `Tengwa` |
 | document | `parlas` | néo ! | |
 | liste, menu | `narth` | néo ! (Ellanto : « liste ») | `thúr` (inventé), `menu` |
+| barre de menus | `lîr nerth` (« rangée de listes ») | construit | |
+| entretien, maintenance | `Grith` | néo ^ (« soin, attention ») — sens étendu | |
 | fenêtre | `henneth` (pl. `hennith`) | attesté (S., *Henneth Annûn*) | `host` (= 144) |
 | visionneuse | `Tírad` | attesté (gérondif de `tíra-` « voir », forme `tírad` attestée) | `Harthad` (= espoir) |
 | mot | `peth` | attesté | |
@@ -237,6 +239,10 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | quand, une fois que (conséquence : « une fois enregistré, … ») | `ir` (`Ir haudhannen, …`) | attesté (« quand, pendant que ») — jamais l'impératif seul (`Haudho : …`), qui se lirait comme une consigne |
 | à côté de | `sa` | néo ! (Paul Strack) |
 | au-dessus de, plus de (une limite) | `or` | attesté N. |
+| sous (une limite) | `nu` | attesté |
+| s'approcher de | `anglenna-` | attesté # |
+| léger (à porter ; page, fichier) | `colui` | néo ! (Elaran) |
+| poids maximum | `lungas beleg` (« grand poids », comme `daeras beleg` « taille maximale ») | construit |
 
 ### Termes fixés lors de la retraduction complète
 | Concept | Mot | Statut (source) | À ne pas employer |

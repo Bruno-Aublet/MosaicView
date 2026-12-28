@@ -40,7 +40,12 @@ from PIL import Image
 import ast_loader
 from modules.qt import archive_names, entries, error_log
 from modules.qt.archive_members import open_archive
+from modules.qt.archive_names import open_zip, read_zip_member
 from modules.qt.archive_type_detector import detect_archive_type
+from modules.qt.converted_cbz import write_cbz
+from modules.qt.image_ops import convert_image_data
+from modules.qt.page_weight import compress_cbz_pages
+from modules.qt.target_size import ABOVE, KEPT, REACHED, convert_page_to_target
 
 SEED = 20261028
 EXTS = archive_names.IMAGE_EXTS
@@ -134,6 +139,22 @@ def test_page_with_a_nan_resolution_can_be_saved():
     img.info["dpi"] = (math.nan, math.nan)
     out = entries.save_image_to_bytes(entry)
     assert not entries.create_entry("p.png", out, EXTS)["is_corrupted"]
+
+
+def test_resolution_too_big_for_the_file_is_left_out_and_any_other_is_kept():
+    """PNG et BMP (opaque et transparent) : une résolution qui ne tient pas
+    dans le fichier n'empêche pas d'écrire la page ; toute autre est gardée,
+    même invraisemblable."""
+    for mode in ("RGB", "RGBA"):
+        img = Image.new(mode, (8, 6))
+        for fmt in ("PNG", "BMP"):
+            for dpi in (300, 50_000, 109_000_000):
+                with Image.open(io.BytesIO(entries.encode_page(img, fmt, dpi=(300, dpi)))) as out:
+                    assert out.info["dpi"] == pytest.approx((300, dpi), rel=1e-4), (mode, fmt)
+            for dpi in (2_130_706_732, 2 ** 40):
+                with Image.open(io.BytesIO(entries.encode_page(img, fmt, dpi=(300, dpi)))) as out:
+                    out.load()
+                    assert out.size == (8, 6), (mode, fmt)
 
 
 # ---------------------------------------------------------------------------
@@ -330,6 +351,41 @@ def test_damaged_images_never_break_page_creation():
     assert tried > 400
 
 
+def test_damaged_images_are_converted_or_refused_cleanly():
+    """« Convertir ou compresser » une page abîmée mais affichable, par
+    qualité (convert_image_data) et par poids maximum (convert_page_to_target) :
+    une page lisible, et une issue conforme à son poids réel."""
+    seeds = _image_seeds()
+    rng = random.Random(SEED)
+    converted = 0
+    for _i in range(400):
+        ext, data = rng.choice(seeds)
+        data = _mutate(rng, data)
+        if not _small_enough(data):
+            continue
+        entry = entries.create_entry("Aaaa/p" + ext, data, EXTS)
+        if entry["is_corrupted"] or entry["img_width"] * entry["img_height"] > 100_000:
+            continue
+        fmt = rng.choice(("PNG", "JPEG", "WEBP", "AVIF", "BMP", "TIFF", "GIF"))
+        target_fmt = rng.choice(("JPEG", "WEBP", "AVIF"))
+        limit = rng.choice((1, 300, 600, 1000, 10 ** 9))
+        msg = f"graine {SEED}, entrée {_i}, {ext}, {fmt}, {target_fmt} {limit}"
+
+        new_entry, failure = convert_image_data(entry, fmt, rng.randint(1, 100))
+        assert failure is None, (msg, failure)
+        assert not entries.create_entry(new_entry["orig_name"], new_entry["bytes"], EXTS)["is_corrupted"], msg
+
+        new_entry, failure, outcome, _quality = convert_page_to_target(entry, target_fmt, limit)
+        assert failure is None, (msg, failure)
+        if new_entry is None:
+            assert outcome == (KEPT if len(data) <= limit else ABOVE), msg
+            continue
+        converted += 1
+        assert outcome == (REACHED if len(new_entry["bytes"]) <= limit else ABOVE), msg
+        assert not entries.create_entry(new_entry["orig_name"], new_entry["bytes"], EXTS)["is_corrupted"], msg
+    assert converted > 50
+
+
 def _readers():
     """create_page_entry du chargeur (Qt : extraite par AST), avec l'exception
     du vrai lecteur commun (archive_members, sans Qt), qui lit les pages."""
@@ -395,6 +451,48 @@ def test_damaged_cbz_pages_are_read_like_the_loader(tmp_path, logged):
             # chargeur n'écrit au journal qu'une erreur inattendue
             assert error_log.is_expected_error(e), f"{msg} : {e!r}"
         assert not logged, f"{msg} : {logged!r}"
+
+
+def _small_pages(data):
+    """Aucune page de l'archive n'annonce de dimensions énormes."""
+    try:
+        with open_zip(io.BytesIO(data)) as zf:
+            return all(_small_enough(read_zip_member(zf, m)) for m in zf.infolist()
+                       if m.file_size < 4 * 1024 * 1024 and m.filename.lower().endswith(EXTS))
+    except Exception:  # noqa: BLE001
+        return True   # archive refusée à la lecture : aucune page décodée
+
+
+def test_damaged_cbz_pages_are_compressed_or_left_untouched(tmp_path):
+    """« Réduire le poids des pages des BD » (page_weight.compress_cbz_pages) sur des
+    archives abîmées : refusée, l'archive reste intacte ; réécrite, elle garde
+    tous ses fichiers, lisibles."""
+    seeds = _image_seeds()
+    rng = random.Random(SEED + 7)
+    path = tmp_path / "a.cbz"
+    rewritten = 0
+    for i in range(150):
+        data = _zip_seed(rng, seeds)
+        data = _mutate(rng, data, keep=4) if rng.random() < 0.5 else data
+        if not _small_pages(data):
+            continue
+        path.write_bytes(data)
+        msg = f"graine {SEED}, entrée {i}"
+        result = None
+        try:
+            result = compress_cbz_pages(str(path), rng.choice((1, 300, 1000)),
+                                        lambda dims: (max(dims), {}), write_cbz, permanent=True)
+        except Exception as e:  # noqa: BLE001
+            assert error_log.is_expected_error(e), f"{msg} : {e!r}"
+        if result is None or not result.compressed:
+            assert path.read_bytes() == data, msg
+            continue
+        rewritten += 1
+        with open_zip(str(path)) as after, open_zip(io.BytesIO(data)) as before:
+            assert after.testzip() is None, msg
+            assert (sum(not m.is_dir() for m in after.infolist())
+                    == sum(not m.is_dir() for m in before.infolist())), msg
+    assert rewritten > 20
 
 
 _XML_TEXTS = ["Aaaa", "", "  ", "é à", "\U0001F600", "a&amp;b", "&lt;x&gt;", "&#233;", "<![CDATA[<b>&]]>",

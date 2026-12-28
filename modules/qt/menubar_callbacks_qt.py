@@ -79,6 +79,7 @@ def build_menubar_callbacks(mw) -> dict:
         "batch_convert_img_to_cbz": mw._batch_convert_img_to_cbz,
         "batch_check_extensions":   mw._batch_check_extensions,
         "batch_recompress_cbz":     mw._batch_recompress_cbz,
+        "batch_compress_pages":     mw._batch_compress_pages,
         "batch_metadata":           mw._batch_metadata,
         "save_as_cbz":              mw._save_as_cbz,
         "save_selection_as_cbz":    mw._save_selection_as_cbz,

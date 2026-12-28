@@ -2065,7 +2065,7 @@ def apply_new_names(parent, canvas, callbacks: dict, on_complete=None):
     Applique les nouveaux noms et sauvegarde ou crée une archive CBZ. NON modal.
 
     - CBZ ouvert et modifié → écrase le fichier CBZ existant
-      (« Appliquer les modifications et sauvegarder le fichier CBZ »)
+      (« Enregistrer »)
     - BD ouverte dans un format de CBZ_CONVERTIBLE_EXTS, modifiée ou non →
       demande un nouveau fichier .cbz (« Convertir en CBZ »)
 

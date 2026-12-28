@@ -102,6 +102,8 @@ Resynchronise la section `<Pages>` du XML avec l'état courant de `images_data`,
 
 **`update_page_entries_in_xml_data(state, entries_with_idx)`** — variante plus ciblée : met à jour uniquement `ImageWidth`/`ImageHeight`/`ImageSize` pour une liste explicite de `(page_image_index, entry)` déjà modifiées (ex. après un crop/resize sur une sélection), sans reconstruire toute la section `<Pages>`. À préférer à `sync_pages_in_xml_data` complet quand seul le contenu de quelques pages a changé, pas leur ordre/nombre — voir skill `apply-image-operation` pour le pattern général d'invalidation après modification de `entry["bytes"]`. Appelée notamment par `apply_image_adjustments()` (`image_processing_qt.py`) après chaque commit d'un outil d'ajustement de la barre d'outils de la visionneuse (skill `viewers`), et séparément par `perform_transparency()` (`transparency_tool_qt.py`, skill `adjust-transparency`) qui a son propre chemin d'application hors de `apply_image_adjustments()`.
 
+**`comic_info_with_page_weights(data, weights)`** — sans document ouvert (lot « Réduire le poids des pages des BD », skill `batch-processing`) : rend le ComicInfo.xml `data` avec les `ImageSize` déjà écrits mis au nouveau poids des pages (`weights` : position → octets). Rendu à l'identique s'il n'y a rien à changer, ou si le fichier n'est lisible que réparé.
+
 **`get_page_image_index(state, entry)`** — traduit une `entry` en son index `<Page Image="N">` (position parmi les images réelles, hors dossiers et hors ComicInfo.xml) — nécessaire pour appeler `update_page_entries_in_xml_data` correctement.
 
 ## Type de page et double page — `set_page_marks()` (`comic_info.py`)

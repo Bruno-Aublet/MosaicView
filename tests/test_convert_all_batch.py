@@ -1,5 +1,5 @@
-"""Conversion complète en CBZ (batch_dialogs_qt, « Conversions et
-compression des BD ») : vérification des extensions, puis lots CBR, CB7,
+"""Conversion complète en CBZ (batch_dialogs_qt, « Convertir les
+BD en CBZ ») : vérification des extensions, puis lots CBR, CB7,
 CBT, PDF et images isolées → CBZ, puis recompression des CBZ, enchaînés,
 avec une seule confirmation, un seul journal et un seul résumé.
 
@@ -522,16 +522,23 @@ STEP_KINDS = tuple(kind for kind, _key in STEPS)
 
 def test_every_choice_of_the_window_leads_to_a_treatment():
     """Choix exclusifs : le groupe (« all », avec ses traitements cochés),
-    l'import de métadonnées et la Bibliothèque ; chaque traitement du groupe
+    la compression des pages, l'import de métadonnées et la Bibliothèque ;
+    chaque traitement du groupe
     se lance aussi seul (dict `single` de show_batch_choice)."""
-    assert set(_dict_keys(DROP_HANDLER, "callbacks")) == {"batch_all", "batch_metadata",
-                                                          "batch_library"}
+    assert set(_dict_keys(DROP_HANDLER, "callbacks")) == {"batch_all", "batch_page_weight",
+                                                          "batch_metadata", "batch_library"}
     assert set(_dict_keys(DROP_HANDLER, "single")) == set(STEP_KINDS)
     # Les traitements du groupe sont ceux de la conversion complète
     steps = load_steps()
     chain = {"img" if kind == "img_single" else kind
              for kind, _folder in steps(["A"], FAKE_IMG_MODE.MODE_ONE_PER_IMAGE)}
     assert chain == set(STEP_KINDS)
+
+
+def test_page_compression_is_never_chosen_in_advance_nor_chained():
+    source = DROP_DIALOG.read_text("utf-8")
+    assert "page_weight" not in STEP_KINDS
+    assert "self._radio_weight" in source and "self._radio_weight.setChecked" not in source
 
 
 def test_group_is_first_and_chosen_by_default_recompression_last():

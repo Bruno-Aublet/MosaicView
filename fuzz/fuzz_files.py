@@ -33,8 +33,9 @@ MosaicView.py (limite de pixels, formats restreints).
 
 Contrôles, entrée par entrée, comme le fait le chargeur (LoadWorker) :
 - images : create_entry ne lève jamais ; une page acceptée s'affiche
-  (ensure_image_loaded) et se réenregistre (save_image_to_bytes) en une
-  image lisible ;
+  (ensure_image_loaded), se réenregistre (save_image_to_bytes) et se
+  convertit, par qualité (convert_image_data) et par poids maximum
+  (convert_page_to_target), en une image lisible ;
 - archives : detect_archive_type ne lève jamais ; liste des noms puis
   lecture de chaque page par le lecteur du format (create_page_entry) ; une
   page lue n'a jamais plus d'octets que sa taille annoncée, ni plus que
@@ -44,6 +45,9 @@ Contrôles, entrée par entrée, comme le fait le chargeur (LoadWorker) :
   document DjVu (tests/djvu_builder, blocs INFO, DIRM et tailles visés) : la
   couverture de la Bibliothèque (DjvuBook.cover) ne lève qu'une erreur
   attendue et tient dans la taille demandée ;
+- « Réduire le poids des pages des BD » (cible zip, trois CBZ sur dix) :
+  compress_cbz_pages refuse l'archive en la laissant intacte, ou la réécrit
+  avec tous ses fichiers, lisibles ;
 - archives mal nommées (cible chaine, une entrée sur trois) : archive abîmée
   sous une extension d'archive tirée au hasard ; détection
   (misnamed_real_kind, d'accord avec detect_archive_type), Bibliothèque
@@ -216,7 +220,7 @@ def load_app():
          "_active_temp_lock", "_kept_temp_files", "_replace_keeping_identity", "remove_stale_temp_files",
          "ReplacementPendingError", "STALE_TEMP_AGE", "_ERROR_UNABLE_TO_MOVE_REPLACEMENT",
          "_ERROR_UNABLE_TO_MOVE_REPLACEMENT_2", "_REPLACEFILE_IGNORE_MERGE_ERRORS",
-         "check_free_space", "DiskSpaceError", "estimate_cbz_size",
+         "check_free_space", "DiskSpaceError", "estimate_cbz_size", "file_signature",
          # Bibliothèque (library_db) : cible chaine, archives mal nommées
          "safe_join", "walk_without_links", "_is_link_or_junction"],
         os=os, threading=threading, zipfile=zipfile, time=time,
@@ -555,6 +559,62 @@ class Finding(Exception):
     pass
 
 
+CONVERSION_FORMATS = ("PNG", "JPEG", "WEBP", "AVIF", "BMP", "TIFF", "GIF")
+QUALITY_FORMATS = ("JPEG", "WEBP", "AVIF")
+# Au-delà, les essais successifs d'un encodage lent (AVIF, WebP) dépasseraient
+# HANG_SECONDS sans que rien ne soit bloqué
+CONVERSION_MAX_PIXELS = 300_000
+
+
+def _check_conversion(app, rng, entry):
+    """« Convertir ou compresser » une page acceptée, par qualité puis par
+    poids maximum : jamais d'exception, une page convertie lisible, et un
+    poids annoncé atteint qui l'est vraiment. Une image animée dont une image
+    est abîmée peut échouer, comme une page trop grande pour le format :
+    l'échec est annoncé à l'utilisateur."""
+    from modules.qt.image_ops import convert_image_data
+    from modules.qt.target_size import ABOVE, KEPT, REACHED, convert_page_to_target
+    if entry["img_width"] * entry["img_height"] > CONVERSION_MAX_PIXELS:
+        return
+    animated = entry.get("is_animated_gif") or entry.get("is_animated_image")
+
+    def check(what, new_entry, failure):
+        if failure is not None:
+            if failure["kind"] == "out_of_memory" or animated:
+                return
+            if failure["kind"] == "too_large" and max(failure["width"], failure["height"]) > failure["max"]:
+                return
+            raise Finding(f"{what} : page affichable non convertie, {failure}")
+        again = app.entries.create_entry(new_entry["orig_name"], new_entry["bytes"], app.names.IMAGE_EXTS)
+        if again["is_corrupted"]:
+            raise Finding(f"{what} : page convertie illisible, {again['corruption_reason']}")
+
+    fmt = rng.choice(CONVERSION_FORMATS)
+    quality = rng.randint(1, 100)
+    what = f"convert_image_data({fmt}, {quality})"
+    try:
+        new_entry, failure = convert_image_data(entry, fmt, quality, lossless=rng.random() < 0.2)
+    except Exception as e:  # noqa: BLE001
+        raise Finding(f"{what} lève {type(e).__name__}: {e}") from e
+    check(what, new_entry, failure)
+
+    fmt = rng.choice(QUALITY_FORMATS)
+    limit = rng.choice((1, 300, 600, 1000, 5000, 10 ** 9))
+    what = f"convert_page_to_target({fmt}, {limit})"
+    try:
+        new_entry, failure, outcome, _quality = convert_page_to_target(entry, fmt, limit)
+    except Exception as e:  # noqa: BLE001
+        raise Finding(f"{what} lève {type(e).__name__}: {e}") from e
+    if new_entry is None and failure is None:
+        fits = len(entry["bytes"]) <= limit
+        if outcome != (KEPT if fits else ABOVE):
+            raise Finding(f"{what} : page laissée telle quelle, issue {outcome}")
+        return
+    check(what, new_entry, failure)
+    if new_entry is not None and outcome != (REACHED if len(new_entry["bytes"]) <= limit else ABOVE):
+        raise Finding(f"{what} : {len(new_entry['bytes'])} octets, issue {outcome}")
+
+
 def check_image(app, rng, seeds, work):
     ext, data = rng.choice(seeds)
     data = mutate(rng, data) if rng.random() < 0.95 else data
@@ -580,6 +640,7 @@ def check_image(app, rng, seeds, work):
         raise Finding(f"build_gif lève {type(e).__name__}: {e}") from e
     if gif is not None and app.entries.create_entry("a.gif", gif, app.names.IMAGE_EXTS)["is_corrupted"]:
         raise Finding("GIF créé illisible")
+    _check_conversion(app, rng, entry)
     several = entry.get("is_animated_gif") or entry.get("is_animated_image") or entry.get("is_multipage_tiff")
     if several:
         return data, "plusieurs images"
@@ -672,6 +733,41 @@ def _read_like_the_loader(app, data, path, kind):
     return data, f"{count} pages lues"
 
 
+def _check_page_weight(rng, work, data):
+    """« Réduire le poids des pages des BD » une archive abîmée : refusée, elle reste
+    intacte ; réécrite, elle garde tous ses fichiers et reste lisible."""
+    from modules.qt import error_log
+    from modules.qt.archive_names import open_zip
+    from modules.qt.converted_cbz import write_cbz
+    from modules.qt.page_weight import compress_cbz_pages
+    path = _write(work, ".pages.cbz", data)
+    limit = rng.choice((1, 300, 1000, 5000))
+    what = f"compress_cbz_pages({limit})"
+    try:
+        result = compress_cbz_pages(path, limit, lambda dims: (max(dims), {}), write_cbz,
+                                    permanent=True)
+    except MemoryError:
+        return
+    except Exception as e:  # noqa: BLE001
+        if not error_log.is_expected_error(e):
+            raise Finding(f"{what} lève {type(e).__name__}: {e}") from e
+        result = None
+    with open(path, "rb") as f:
+        after = f.read()
+    if result is None or not result.compressed:
+        if after != data:
+            raise Finding(f"{what} : archive modifiée sans page allégée")
+        return
+    with open_zip(path) as zf:
+        files = sum(1 for i in zf.infolist() if not i.is_dir())
+        if zf.testzip() is not None:
+            raise Finding(f"{what} : CBZ écrit illisible")
+    _write(work, ".pages.cbz", data)
+    with open_zip(path) as zf:
+        if files != sum(1 for i in zf.infolist() if not i.is_dir()):
+            raise Finding(f"{what} : fichiers perdus ou en trop")
+
+
 def check_zip(app, rng, seeds, work):
     epub = rng.random() < 0.3
     data = mutate_zip(rng, zip_seed(rng, seeds, epub))
@@ -680,7 +776,11 @@ def check_zip(app, rng, seeds, work):
     if kind not in ("CBZ", "EPUB"):
         return data, f"type {kind}"
     _check_first_page(app, path)
-    return _read_like_the_loader(app, data, path, kind)
+    outcome = _read_like_the_loader(app, data, path, kind)
+    # En dernier : réécrit l'entrée sur le disque
+    if kind == "CBZ" and rng.random() < 0.3:
+        _check_page_weight(rng, work, data)
+    return outcome
 
 
 def check_tar(app, rng, seeds, work):

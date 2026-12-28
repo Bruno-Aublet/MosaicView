@@ -1021,6 +1021,10 @@ class PanelWidget(QWidget):
     def _batch_recompress_cbz(self):
         _qt_batch_recompress(self, self._get_batch_callbacks())
 
+    def _batch_compress_pages(self):
+        from modules.qt.batch_page_weight_qt import batch_compress_pages
+        batch_compress_pages(self, self._get_batch_callbacks())
+
     def _batch_metadata(self):
         ask_directory(self, "dialogs.batch_metadata.select_directory_title",
                       get_config_manager().get('last_open_dir', ""),
@@ -2169,8 +2173,8 @@ class PanelWidget(QWidget):
         )
         from modules.qt.animated_gif_dialog_qt import show_animated_gif_dialog as _show_gif_dlg
         return {
-            "perform_conversion":       lambda fmt, quality, entries, lossless=False: _perform_conversion(
-                self, fmt, quality, entries, self._conversion_callbacks(), lossless),
+            "perform_conversion":       lambda fmt, quality, entries, lossless=False, target_bytes=None: _perform_conversion(
+                self, fmt, quality, entries, self._conversion_callbacks(), lossless, target_bytes),
             "show_quality_dialog":      lambda fmt, entries: _show_quality_dialog_qt(self, fmt, entries, self._conversion_callbacks()),
             "show_animated_gif_dialog": lambda entries: _show_gif_dlg(entries, self._animated_gif_callbacks()),
             "render_mosaic":            self._render_mosaic,

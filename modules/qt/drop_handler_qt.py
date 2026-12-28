@@ -47,8 +47,8 @@ def handle_dropped_paths(parent, paths: list, load_files_callback, batch_callbac
 def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False):
     """Fenêtre de choix du traitement par lot des dossiers `dirs`
     (BatchDropDialog), puis le traitement choisi. Appelée au dépôt de
-    dossiers et par le menu Fichier > Batch > « Conversions et compression
-    des BD » (from_menu, un dossier choisi)."""
+    dossiers et par le menu Fichier > Batch > « Convertir les BD
+    en CBZ » (from_menu, un dossier choisi)."""
     # Normalise les chemins (toLocalFile() produit des / sur Windows → chemins mixtes)
     dirs = [os.path.normpath(d) for d in dirs]
 
@@ -234,6 +234,10 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
         run_extension_check(parent, files, dirs[0], batch_callbacks, directories=dirs,
                             ignored_count=count_ignored_files(dirs, files))
 
+    def _make_batch_page_weight():
+        from modules.qt.batch_page_weight_qt import compress_pages_in
+        compress_pages_in(parent, dirs, batch_callbacks)
+
     # Traitement du groupe coché seul : lancé seul, avec sa propre fenêtre
     # de confirmation, son résumé et son journal
     single = {
@@ -257,8 +261,9 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
         convert_all_to_cbz(parent, dirs, batch_callbacks, directories=dirs, steps=steps)
 
     callbacks = {
-        'batch_all':      _make_batch_all,
-        'batch_metadata': _make_batch_metadata,
-        'batch_library':  _make_batch_library,
+        'batch_all':         _make_batch_all,
+        'batch_page_weight': _make_batch_page_weight,
+        'batch_metadata':    _make_batch_metadata,
+        'batch_library':     _make_batch_library,
     }
     show_batch_drop_dialog(parent, dirs, callbacks, from_menu=from_menu)

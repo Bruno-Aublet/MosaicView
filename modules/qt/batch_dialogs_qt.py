@@ -473,12 +473,12 @@ def _emit_first_page_thumbnail(path, signals, callbacks):
         signals.update_thumb.emit(None)
 
 
-def _copy_pages_to_cbz(cbz, pages, read_page, name_of, on_page=None):
+def _copy_pages_to_cbz(cbz, pages, read_page, name_of, on_page=None, keep_bytes=False):
     """Copie les pages d'une archive source (CBR/CB7/CBT) dans le CBZ ouvert `cbz`.
 
     read_page(page) retourne les bytes d'une page, name_of(page) son chemin dans
     l'archive source. Les pages CMYK/YCbCr/I/F sont ramenées à un mode courant
-    (_normalized_page_bytes).
+    (_normalized_page_bytes), sauf si keep_bytes : pages copiées à l'octet près.
     on_page(courant, total) est appelé après chaque page écrite.
 
     Une page illisible ou non écrite n'arrête pas la copie des suivantes, mais
@@ -504,7 +504,8 @@ def _copy_pages_to_cbz(cbz, pages, read_page, name_of, on_page=None):
                 # Extension corrigée si elle annonce un autre format que le
                 # vrai (PNG nommé .jpg…), comme à l'ouverture d'un comic
                 out_name = name_for_real_format(out_name, tmp.format)
-                raw = _normalized_page_bytes(raw, tmp, os.path.splitext(out_name)[1].lower())
+                if not keep_bytes:
+                    raw = _normalized_page_bytes(raw, tmp, os.path.splitext(out_name)[1].lower())
                 tmp = None
             except Exception:
                 pass  # repli : page indécodable écrite telle quelle, sans perte
@@ -688,13 +689,16 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
 
     def __init__(self, parent, title_key, msg_key, count, directory,
                  total_size, checkbox_key, tooltip_key, start_key, callbacks, files=(),
-                 details_fn=None):
+                 details_fn=None, choice=None):
         """files : fichiers d'origine que le lot supprimera ; ceux qui ne
         peuvent pas aller à la Corbeille (recycle_bin.trash_problem_count) sont
         signalés tant que la case de suppression définitive n'est pas cochée.
         details_fn : fonction () -> [lignes traduites], affichées sous le
         message et retraduites avec lui (conversion complète en CBZ : une
-        ligne par étape)."""
+        ligne par étape).
+        choice : widget de réglage propre au lot, placé au-dessus de la case ;
+        sa méthode retranslate(theme, largeur) est appelée avec celle de la
+        fenêtre."""
         super().__init__(parent)
         self._setup_window()
         self.set_window_title(title_key)
@@ -709,6 +713,7 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
         self._start_key    = start_key
         self._callbacks    = callbacks
         self._details_fn   = details_fn
+        self._choice       = choice
         self.confirmed     = False
 
         self.setFixedWidth(500)
@@ -735,6 +740,10 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
         self._size_lbl.setTextFormat(Qt.PlainText)
         self._size_lbl.setAlignment(Qt.AlignCenter)
         layout.addWidget(self._size_lbl)
+
+        if choice is not None:
+            layout.addSpacing(6)
+            layout.addWidget(choice)
 
         layout.addSpacing(6)
 
@@ -794,6 +803,8 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
             self._details_lbl.setMinimumHeight(self._details_lbl.heightForWidth(self.width() - 40))
         self._size_lbl.setText(f"({format_file_size(self._total_size)})")
         self._size_lbl.setFont(font)
+        if self._choice is not None:
+            self._choice.retranslate(theme, self.width() - 40)
         self._chk.setText(_(self._checkbox_key))
         self._chk.setFont(font)
         if self._overlay_tip is not None:
@@ -4611,10 +4622,15 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
 
 
 class _RecompressSummaryDialog(AppWindowMixin, QDialog):
+    """Résumé de la recompression ; base de celui de « Réduire le poids des
+    pages des BD » (batch_page_weight_qt), qui change le titre et le message."""
+
+    _TITLE_KEY = "dialogs.batch_recompress.complete_title"
+
     def __init__(self, parent, data):
         super().__init__(parent)
         self._setup_window()
-        self.set_window_title("dialogs.batch_recompress.complete_title")
+        self.set_window_title(self._TITLE_KEY)
         self._data = data
         self.setFixedWidth(480)
 
@@ -4663,6 +4679,19 @@ class _RecompressSummaryDialog(AppWindowMixin, QDialog):
         self._connect_language()
         self._ok_btn.setFocus()
 
+    def _message(self):
+        """Ce que le lot a fait des fichiers traités (langue courante)."""
+        data = self._data
+        message = _("dialogs.batch_recompress.summary_message").format(
+            total=data["total"],
+            recompressed=data["recompressed_count"],
+            already_optimal=data["already_optimal_count"],
+        )
+        if data["renamed_count"]:
+            message += "\n" + _("dialogs.batch_recompress.renamed_line").format(
+                renamed=data["renamed_count"])
+        return message
+
     def _retranslate(self):
         theme = get_current_theme()
         self.setStyleSheet(f"QDialog {{ background: {theme['bg']}; color: {theme['text']}; }}")
@@ -4673,14 +4702,7 @@ class _RecompressSummaryDialog(AppWindowMixin, QDialog):
             f"QPushButton:hover {{ background: {theme['separator']}; }}"
         )
         data = self._data
-        message = _("dialogs.batch_recompress.summary_message").format(
-            total=data["total"],
-            recompressed=data["recompressed_count"],
-            already_optimal=data["already_optimal_count"],
-        )
-        if data["renamed_count"]:
-            message += "\n" + _("dialogs.batch_recompress.renamed_line").format(
-                renamed=data["renamed_count"])
+        message = self._message()
         # Fichiers ignorés à part, après une ligne vide : ils ne font pas
         # partie des fichiers traités énumérés au-dessus
         if data["ignored_count"]:
@@ -5224,7 +5246,7 @@ class _ExtensionsSummaryDialog(AppWindowMixin, QDialog):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# Conversion complète en CBZ (« Conversions et compression des BD ») :
+# Conversion complète en CBZ (« Convertir les BD en CBZ ») :
 # vérification des extensions, puis lots CBR, CB7, CBT, DjVu, PDF et images
 # isolées → CBZ, puis recompression des CBZ, enchaînés
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -5281,7 +5303,7 @@ def recompress_step_files(directories, natural_sort_key):
 
 
 def batch_convert_all_to_cbz(parent, callbacks, directory=None):
-    """Menu Fichier > Batch > « Conversions et compression des BD » : demande
+    """Menu Fichier > Batch > « Convertir les BD en CBZ » : demande
     le dossier, puis ouvre la fenêtre de choix des traitements, la même
     qu'au dépôt d'un dossier (drop_handler_qt.show_batch_choice)."""
     if directory is None:

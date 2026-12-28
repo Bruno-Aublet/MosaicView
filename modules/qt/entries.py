@@ -1564,6 +1564,14 @@ def _writable_for(img, fmt):
     return out
 
 
+def _fits_pixels_per_metre(dpi):
+    """True si la résolution (x, y) peut s'écrire dans un PNG ou un BMP, qui la
+    stockent en pixels par mètre sur 32 bits (environ 109 millions de dpi).
+    Au-delà (en-tête abîmé), l'écriture de la page échouerait : elle est alors
+    écrite sans résolution. Toute valeur qui tient est gardée."""
+    return all(0 <= int(float(v) * 39.3701 + 0.5) <= 0xFFFFFFFF for v in dpi[:2])
+
+
 def _bmp_with_alpha(img, dpi):
     """BMP 32 bits qui déclare sa transparence (en-tête BITMAPV4, masques de
     couleur avec masque alpha) : Pillow écrit l'en-tête de base, qui ne la
@@ -1577,10 +1585,10 @@ def _bmp_with_alpha(img, dpi):
     # Lignes de bas en haut (hauteur positive, la forme la plus lue), BGRA
     pixels = rgba.tobytes("raw", "BGRA", 0, -1)
     ppm = (0, 0)
-    if dpi:
+    if dpi and _fits_pixels_per_metre(dpi):
         ppm = tuple(int(round(float(v) / 0.0254)) for v in dpi[:2])
     header_size = 108
-    dib = struct.pack("<IiiHHIIiiII", header_size, width, height, 1, 32, 3, len(pixels),
+    dib = struct.pack("<IiiHHIIIIII", header_size, width, height, 1, 32, 3, len(pixels),
                       ppm[0], ppm[1], 0, 0)
     dib += struct.pack("<IIII", 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000)
     dib += b"BGRs" + bytes(36) + bytes(12)          # espace sRGB, sans points ni gamma
@@ -1605,7 +1613,8 @@ def _common_save_kwargs(out, img, fmt, source, quality, dpi, lossless, keep_orie
         kwargs["icc_profile"] = icc
         if fmt == "WEBP" and not icc:
             del kwargs["icc_profile"]
-    if dpi and fmt in ("JPEG", "PNG", "TIFF", "WEBP", "AVIF", "BMP"):
+    if (dpi and fmt in ("JPEG", "PNG", "TIFF", "WEBP", "AVIF", "BMP")
+            and (fmt not in ("PNG", "BMP") or _fits_pixels_per_metre(dpi))):
         kwargs["dpi"] = tuple(dpi[:2])
     kwargs.update(metadata_save_kwargs(fmt, source, keep_orientation, metadata))
     if fmt in ("JPEG", "WEBP", "AVIF"):
@@ -1657,6 +1666,21 @@ def encode_frames(frames, fmt, source=None, *, durations=None, loop=None, qualit
     return buf.getvalue()
 
 
+# Compression JPEG plus forte que la qualité 1, dont toutes les valeurs de la
+# table sont déjà à 255, maximum du JPEG de base : qualités 0 à
+# STRONGEST_JPEG_QUALITY, tables à 16 bits (JPEG progressif).
+STRONGEST_JPEG_QUALITY = -29
+
+
+def _strong_jpeg_table(quality):
+    """Table de quantification d'une qualité JPEG sous 1 : doublée tous les
+    dix crans. La première valeur (couleur moyenne de chaque carré de 8 × 8
+    pixels) ne grossit qu'une fois les détails deux fois plus compressés :
+    grossie avec eux, elle affadirait les couleurs dès les premiers crans."""
+    detail = round(255 * 2 ** ((1 - quality) / 10))
+    return [max(255, detail // 2)] + [detail] * 63
+
+
 def encode_page(img, fmt, source=None, *, quality=None, dpi=_SOURCE_DPI, lossless=None,
                 subsampling=None, keep_orientation=False, optimize=True, metadata=None):
     """Bytes de l'image `img` encodée dans le format Pillow `fmt` ("JPEG",
@@ -1678,7 +1702,8 @@ def encode_page(img, fmt, source=None, *, quality=None, dpi=_SOURCE_DPI, lossles
       metadata_save_kwargs, orientation retirée sauf `keep_orientation`), ou
       `metadata` ((exif, xmp, comment), info_metadata) sans bytes d'origine ;
     - qualité (JPEG, WebP, AVIF) : `quality`, sinon celle estimée de la page
-      d'origine (detect_jpeg_quality, 95 à défaut) ;
+      d'origine (detect_jpeg_quality, 95 à défaut) ; JPEG : de 0 à
+      STRONGEST_JPEG_QUALITY, compression plus forte que la qualité 1 ;
     - JPEG : sous-échantillonnage `subsampling`, sinon celui de la page
       d'origine si c'est un JPEG ;
     - WebP : sans perte si `lossless`, ou par défaut si la page d'origine
@@ -1696,6 +1721,12 @@ def encode_page(img, fmt, source=None, *, quality=None, dpi=_SOURCE_DPI, lossles
                                  keep_orientation, metadata)
     if fmt == "JPEG":
         kwargs["optimize"] = optimize
+        if quality is not None and quality < 1:
+            del kwargs["quality"]
+            kwargs["qtables"] = [_strong_jpeg_table(quality)] * 2
+            # Un JPEG de base n'admet pas ces tables : libjpeg écrirait un
+            # avertissement dans la console pour chaque image encodée.
+            kwargs["progressive"] = True
         if subsampling is None and source:
             subsampling = _source_encoding_info({"bytes": source})[1]
         if subsampling is not None and subsampling >= 0:

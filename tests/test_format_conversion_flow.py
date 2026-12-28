@@ -29,9 +29,11 @@ remplacés, la vraie conversion (image_ops.convert_image_data) est employée
 par le worker.
 """
 import io
+import json
 import sys
 import threading
 import types
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -42,6 +44,7 @@ from modules.qt.comic_info import (build_page_attrs_map, parse_comic_info_xml,
 from modules.qt.entries import create_entry, free_image_memory
 from modules.qt.image_ops import _ANIMATABLE_FORMATS, convert_image_data, is_animated_entry
 from modules.qt.state import AppState
+from modules.qt.target_size import KEPT, REACHED, START_QUALITY
 from modules.qt.undo_redo import adopt_entry_key, entry_key
 from modules.qt.utils import cancel_operations_on_close
 
@@ -49,11 +52,16 @@ import ast_loader
 from fakes import Signal as _Signal, tr as _tr
 
 
+LOCALES = Path(__file__).resolve().parent.parent / "locales"
+
+
 class FakeWorker:
     created = []
 
-    def __init__(self, target_format, quality, selected_entries, lossless=False):
+    def __init__(self, target_format, quality, selected_entries, lossless=False,
+                 target_bytes=None, ref_size=None):
         self.selected = selected_entries
+        self.target_bytes, self.ref_size, self.target_pages = target_bytes, ref_size, {}
         self._cancelled = threading.Event()
         self.converted_sources, self.failures = [], []
         for name in ("progress", "entry_ready", "finished", "cancelled"):
@@ -75,6 +83,7 @@ class Ui:
 
     def __init__(self):
         self.errors, self.questions, self.cancel_button = [], [], None
+        self.infos = []
 
     def show_cancel_item(self, canvas, text, holder, cancel_fn, anchor_lbl=None):
         self.cancel_button = cancel_fn
@@ -83,10 +92,14 @@ class Ui:
         self.errors.append(message_fn())
         return types.SimpleNamespace(show_nonmodal=lambda: None)
 
+    def nothing_dialog(self, parent, pages_by_outcome):
+        self.infos.append(pages_by_outcome)
+        return types.SimpleNamespace(show_nonmodal=lambda: None)
+
     def complete_dialog(self, parent, converted, target_format, sources, converted_entries,
-                        callbacks, on_done=None, animation_lost=0):
+                        callbacks, on_done=None, animation_lost=0, target_pages=None):
         self.questions.append({"sources": sources, "converted": converted, "on_done": on_done,
-                               "animation_lost": animation_lost})
+                               "animation_lost": animation_lost, "target_pages": target_pages})
 
 
 @pytest.fixture
@@ -100,11 +113,14 @@ def ui(monkeypatch):
     monkeypatch.setitem(sys.modules, "modules.qt.web_import_qt", web)
     monkeypatch.setitem(sys.modules, "modules.qt.dialogs_qt", dq)
     u.ns = ast_loader.load(
-        "conversion_dialogs_qt.py", {"perform_conversion", "_conversion_failures_message"},
+        "conversion_dialogs_qt.py",
+        {"perform_conversion", "_conversion_failures_message", "conversion_failure_text"},
         _=_tr, _wt=_tr, _state_module=types.SimpleNamespace(state=None),
         _show_canvas_text=lambda *a: None, _hide_canvas_text=lambda *a: None,
         _ConversionWorker=FakeWorker, show_conversion_complete_dialog=u.complete_dialog,
-        _ANIMATABLE_FORMATS=_ANIMATABLE_FORMATS, is_animated_entry=is_animated_entry)
+        _ANIMATABLE_FORMATS=_ANIMATABLE_FORMATS, is_animated_entry=is_animated_entry,
+        _NothingConvertedDialog=u.nothing_dialog,
+        _document_reference_size=lambda pages: (1000, len(pages)))
     return u
 
 
@@ -178,6 +194,46 @@ def test_nothing_converted_ends_without_question(ui):
     assert not doc.state.operation_running()
 
 
+def test_target_size_uses_every_page_of_the_document_as_reference(ui):
+    doc = Document()
+    ui.ns["perform_conversion"](doc.parent, "JPEG", 90, [doc.a], doc.callbacks(),
+                                target_bytes=500)
+    [worker] = FakeWorker.created
+    assert worker.target_bytes == 500 and worker.ref_size == (1000, 3)
+
+
+def test_target_size_leaving_every_page_alone_says_so_and_changes_nothing(ui):
+    doc = Document()
+    worker = doc.start(ui)
+    worker.target_pages = {KEPT: ["a.png", "b.png"]}
+    worker.finished.emit([], 0)
+    assert ui.infos == [{KEPT: ["a.png", "b.png"]}]
+    assert ui.questions == [] and ui.errors == []
+    assert not doc.state.modified and not doc.state.operation_running()
+
+
+def test_target_size_results_are_shown_with_the_question(ui):
+    doc = Document()
+    worker = doc.start(ui)
+    worker.entry_ready.emit(doc.a, converted("a.webp"))
+    worker.converted_sources, worker.target_pages = [doc.a], {REACHED: ["a.webp"], KEPT: ["b.png"]}
+    worker.finished.emit([], 1)
+    assert ui.questions[0]["target_pages"] == {REACHED: ["a.webp"], KEPT: ["b.png"]}
+    assert ui.infos == []
+    assert doc.state.modified
+
+
+@pytest.mark.parametrize("path", sorted(p for p in LOCALES.glob("*.json")
+                                        if p.name != "language_names.json"),
+                         ids=lambda p: p.stem)
+def test_end_question_is_the_last_paragraph_in_every_language(path):
+    message = json.loads(path.read_text(encoding="utf-8"))[
+        "messages"]["questions"]["conversion_complete"]["message"]
+    split = ast_loader.load("conversion_dialogs_qt.py", {"_result_and_question"})
+    result, question = split["_result_and_question"](message)
+    assert "{count}" in result and question and "{" not in question
+
+
 def test_cancel_removes_inserted_pages_and_ignores_late_ones(ui):
     doc = Document()
     worker = doc.start(ui)
@@ -229,7 +285,7 @@ def answer_delete_originals(doc, sources, converted_entries):
 
     class FakeDialog:
         def __init__(self, parent, converted, target_format, sources, converted_entries,
-                     handler, animation_lost=0):
+                     handler, animation_lost=0, target_pages=None):
             handlers.append(handler)
 
         def show_nonmodal(self):
@@ -464,7 +520,8 @@ class WindowParts:
         self._callbacks = {
             "state": doc.state,
             "perform_conversion":
-                lambda fmt, quality, entries, lossless=False: self.conversions.append(list(entries)),
+                lambda fmt, quality, entries, lossless=False, target_bytes=None:
+                    self.conversions.append(list(entries)),
             "show_animated_gif_dialog": lambda entries: self.conversions.append(list(entries)),
         }
         return self
@@ -489,6 +546,9 @@ class FormatWindow(WindowParts, FormatBase):
 
 class QualityWindow(WindowParts, QualityBase):
     _target_format, _quality_value, _lossless_cb, _files_info_lbl = "JPEG", 85, None, None
+
+    def _chosen_target(self):
+        return None
 
 
 def _gif_radio(window):
@@ -603,11 +663,15 @@ def test_worker_lists_only_the_pages_really_converted(monkeypatch):
     monkeypatch.setitem(sys.modules, "modules.qt.mosaic_canvas", mosaic)
     Base = ast_loader.load_methods("conversion_dialogs_qt.py", "_ConversionWorker", {"_run"},
                                    convert_image_data=convert_image_data,
-                                   free_image_memory=free_image_memory)
+                                   free_image_memory=free_image_memory,
+                                   START_QUALITY=START_QUALITY,
+                                   convert_page_to_target=None, page_count=None,
+                                   _page_size=None)
 
     class Worker(Base):
         def __init__(self, entries):
             self._target_format, self._quality, self._lossless = "WEBP", 90, False
+            self._target_bytes = None
             self._selected_entries = entries
             self._cancelled = threading.Event()
             self.converted_sources, self.failures = [], []

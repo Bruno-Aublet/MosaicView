@@ -103,7 +103,7 @@ MosaicView also detects misnamed archives (e.g. a CBZ file saved with a CBR exte
 
 MosaicView also accepts loose image files (dragged individually or as a folder), in the following formats: JPG, PNG, GIF, WebP, AVIF, BMP, TIFF, ICO, JFIF.
 
-Pages selected in the mosaic can be converted to another image format (PNG, JPEG, WebP, AVIF, BMP, TIFF, still or animated GIF), with adjustable quality for JPEG, WebP and AVIF; the converted images are added next to the originals, which you can then keep or delete.
+Pages selected in the mosaic can be converted to another image format (PNG, JPEG, WebP, AVIF, BMP, TIFF, still or animated GIF), with adjustable quality for JPEG, WebP and AVIF, or a maximum file size per page (in KB or MB; double pages get twice that size, triple pages three times, and so on); the converted images are added next to the originals, which you can then keep or delete.
 
 ---
 
@@ -167,7 +167,7 @@ Double-click any page to open a full viewer, used both for reading and for editi
 ### Archive operations
 
 - **Merge archives** — combine multiple CBZ/CBR/CB7/CBT/PDF files into one (especially useful for variant covers)
-- **Convert formats** — batch-convert CBR → CBZ, CB7 → CBZ, CBT → CBZ, PDF → CBZ, or image folders → CBZ
+- **Convert formats** — batch-convert CBR → CBZ, CB7 → CBZ, CBT → CBZ, DjVu → CBZ, PDF → CBZ, or image folders → CBZ
 - **ZIP compression** — a configurable default compression level (0-9, defaulting to no compression) is applied whenever a CBZ is saved, since comic images are already compressed by their own format and ZIP compression on top brings no real space savings while slowing down saving and reading. A status bar indicator shows the compression state of the currently open file and offers to resave it at the default level when relevant.
 - **ComicInfo.xml editor** — create or edit the ComicInfo.xml metadata file embedded in an archive directly from MosaicView. See the Metadata section below.
 - **NFO file editor** — create `.nfo` files directly inside an archive from the toolbar, the File menu, or the right-click context menu. The dialog lets you enter a filename and write free-form text content; the file is injected into the mosaic immediately. Double-clicking an existing `.nfo` file in the mosaic opens it in the same integrated editor for editing. Both creation and editing are recorded in the undo/redo history.
@@ -194,16 +194,18 @@ Double-click any page to open a full viewer, used both for reading and for editi
 
 Batch conversions can be launched from the toolbar, the menu bar, the right-click context menu, or by dropping a folder directly onto the window. All batch operations scan the folder recursively and show a confirmation dialog before starting, with a progress bar and a summary at the end.
 
-- **Comic conversion and compression** — first in the batch menu and in the window shown when a folder is dropped. It chains the extension check (misnamed files are renamed without asking), the CBR, CB7, CBT, PDF and image conversions to CBZ, then the recompression of the CBZ files that were already in the folder (the ones it has just created are already at the default level). Images grouping is asked first, then a single confirmation, a single summary and a single log for all the steps. Cancelling a step stops the rest; any other problem lets the next steps run and is reported at the end. Its arrow unfolds the batches it groups as boxes to tick: a single ticked batch runs on its own, several are chained (for example CB7 + CBT conversions only); the ticks are kept until the application is closed. The menu entry asks for the folder, then opens the same window.
+- **Convert comics to CBZ** — first in the batch menu and in the window shown when a folder is dropped. It chains the extension check (misnamed files are renamed without asking), the CBR, CB7, CBT, DjVu, PDF and image conversions to CBZ, then the recompression of the CBZ files that were already in the folder (the ones it has just created are already at the default level). Images grouping is asked first, then a single confirmation, a single summary and a single log for all the steps. Cancelling a step stops the rest; any other problem lets the next steps run and is reported at the end. Its arrow unfolds the batches it groups as boxes to tick: a single ticked batch runs on its own, several are chained (for example CB7 + CBT conversions only); the ticks are kept until the application is closed. The menu entry asks for the folder, then opens the same window.
 - **CBR → CBZ** — converts all CBR files in a folder to CBZ. Misnamed CBR files that are actually ZIP, 7z, or TAR archives are automatically renamed to the correct extension (.cbz, .cb7, .cbt).
 - **CB7 → CBZ** — converts all CB7 files in a folder to CBZ. Misnamed CB7 files that are actually ZIP, RAR, or TAR archives are automatically renamed to the correct extension (.cbz, .cbr, .cbt).
 - **CBT → CBZ** — converts all CBT files in a folder to CBZ. Misnamed CBT files that are actually ZIP, RAR, or 7z archives are automatically renamed to the correct extension (.cbz, .cbr, .cb7).
+- **DjVu → CBZ** — converts all DjVu documents (.djvu, .djv) in a folder to CBZ, each page becoming a lossless PNG image. Misnamed DjVu files that are actually another supported format are automatically renamed to the correct extension.
 - **PDF → CBZ** — converts all PDF files in a folder to CBZ, extracting each page as an image
 - **Images → CBZ** — packages loose image files into CBZ archives, with two modes: one CBZ per image, or all images grouped into a single CBZ
 - **Extension check** — reads the real format of every comic, e-book and archive in a folder and lists the misnamed ones; they are renamed only after your confirmation, a comic keeping a comic extension and an archive an archive extension
 - **Metadata import** — automatically retrieves metadata (title, series, authors…) from ComicVine for all compatible files in a folder. A wizard opens successively for each file. See the Metadata section below.
 - **Create library** — indexes all compatible files in a folder into a new MosaicView library (*.mvdb). See the Library section below.
-- **Recompress CBZ at default level** — scans a folder for CBZ/CBR/CB7/CBT files, detects the real format of each by magic bytes (catching files saved with the wrong extension in either direction), renames misnamed CBZ files to the correct extension, and recompresses every CBZ not already at the configured default ZIP compression level. Available from the batch menu and from the window shown when a folder is dropped. See the ZIP compression entry above.
+- **Resave CBZ files at default ZIP level** — scans a folder for CBZ/CBR/CB7/CBT files, detects the real format of each by magic bytes (catching files saved with the wrong extension in either direction), renames misnamed CBZ files to the correct extension, and recompresses every CBZ not already at the configured default ZIP compression level. Available from the batch menu and from the window shown when a folder is dropped. See the ZIP compression entry above.
+- **Reduce the file size of comic pages** — applies a maximum file size per page (in KB or MB; double pages get twice that size, triple pages three times, and so on) to every CBZ, CBR, CB7, CBT, PDF and DjVu comic in a folder. Only the compression changes, never the page dimensions. Pages above the maximum stay in WebP or AVIF if they already are, and become JPEG otherwise; the others are not modified. The comics made smaller are saved as CBZ. A few pages may remain above the maximum even with the strongest compression: they are listed in a log. Available from the batch menu and from the window shown when a folder is dropped.
 
 When renamed files or errors occur, a log file is created and a link to it is shown in the summary dialog.
 
@@ -244,7 +246,7 @@ MosaicView only ever runs as a single instance. If you double-click a comic file
 
 MosaicView also registers itself with Windows so it shows up in the "Open with" list for comic archives and images, under the name "MosaicView". This just makes it available as a choice; setting it as the default application for a file type is still done the usual Windows way (right-click a file → "Open with" → "Choose another app" → check "Always use this app").
 
-MosaicView can also show the cover of your comics as their thumbnail in Windows Explorer, instead of the file icon, for CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI and AZW3 files. Turn it on or off from the System menu (administrator rights needed). It then works for every account on the computer, even when MosaicView is closed. Before deleting MosaicView, turn the thumbnails off: they are installed in `C:\Program Files\MosaicView\Thumbnails`, not in the MosaicView folder.
+MosaicView can also show the cover of your comics as their thumbnail in Windows Explorer, instead of the file icon, for CBZ, CBR, CB7, CBT, EPUB, PDF, MOBI, AZW3 and DjVu files. Turn it on or off from the System menu (administrator rights needed). It then works for every account on the computer, even when MosaicView is closed. Before deleting MosaicView, turn the thumbnails off: they are installed in `C:\Program Files\MosaicView\Thumbnails`, not in the MosaicView folder.
 
 ---
 

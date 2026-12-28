@@ -65,7 +65,7 @@ def _zip_compression_config(self):
 
 Les trois convergent vers la même méthode `PanelWidget._open_zip_compression_dialog()` — un seul endroit à modifier pour changer le comportement d'ouverture du dialogue, quel que soit le point d'entrée.
 
-À ne pas confondre avec l'entrée « Recompresser au taux par défaut », placée juste au-dessus dans le menu Archives, qui réécrit le fichier (voir « Commande Recompresser au taux par défaut » plus bas).
+Libellé de l'entrée : « Régler le taux ZIP par défaut ». À ne pas confondre avec « Réenregistrer au taux ZIP par défaut », placée juste au-dessus dans le menu Archives, qui réécrit le fichier (voir « Commande Réenregistrer au taux ZIP par défaut » plus bas).
 
 ## L'indicateur ZIP de la statusbar
 
@@ -83,7 +83,7 @@ Affiche l'état réel du fichier actuellement ouvert (pas le réglage) : `stored
 
 **Clic droit** → ouvre `ZipCompressionDialog` (voir plus haut).
 
-### Commande « Recompresser au taux par défaut »
+### Commande « Réenregistrer au taux ZIP par défaut »
 
 Même action que le clic gauche, accessible ailleurs : clé de callback `recompress_to_default` (`build_menubar_callbacks`, branchée directement sur `mw._zip_indicator_clicked` — aucune fonction propre, ne jamais en écrire une), libellé `menu.zip_recompress_default`.
 - **Menu Archives** : `_populate_archives_menu` (`menubar_qt.py`), juste avant `menu.zip_compression` — dans la barre et, par la même fonction, au clic droit sur une zone vide.

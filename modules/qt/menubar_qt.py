@@ -168,6 +168,24 @@ def _populate_file_menu(menu: QMenu, callbacks: dict):
                 enabled=states["close_file"])
     menu.addSeparator()
 
+    # Ctrl+S sur les trois premières commandes : une seule est possible à la
+    # fois (SAVE_COMMANDS)
+    _add_action(menu, _("labels.apply_save_cbz"), callbacks.get("apply_new_names"), "Ctrl+S",
+                enabled=states["apply_save_cbz"])
+    _add_action(menu, _("labels.apply_create_cbz"), callbacks.get("apply_new_names"), "Ctrl+S",
+                enabled=states["apply_create_cbz"])
+    _add_action(menu, _("buttons.create_cbz"), callbacks.get("create_cbz_from_images"), "Ctrl+S",
+                enabled=states["create_cbz"])
+    _add_action(menu, _("buttons.save_as"), callbacks.get("save_as_cbz"), "Ctrl+Shift+S",
+                enabled=states["save_as"])
+    menu.addSeparator()
+
+    _add_action(menu, _("buttons.save_selection"), callbacks.get("save_selection_as_cbz"),
+                enabled=states["save_selection"])
+    _add_action(menu, _("buttons.save_to_folder"), callbacks.get("save_selection_to_folder"),
+                enabled=states["save_selection"])
+    menu.addSeparator()
+
     _add_action(menu, _("web.import_web_button"), callbacks.get("show_web_import_dialog"))
     scan_available = callbacks.get("scan_available", lambda: True)()
     _add_action(menu, _("scan.button"), callbacks.get("show_scan_dialog"), enabled=scan_available)
@@ -211,22 +229,7 @@ def _populate_file_menu(menu: QMenu, callbacks: dict):
     _add_action(batch_menu, _("menu.batch_check_extensions"), callbacks.get("batch_check_extensions"))
     batch_menu.addSeparator()
     _add_action(batch_menu, _("menu.batch_recompress"), callbacks.get("batch_recompress_cbz"))
-    menu.addSeparator()
-
-    # Ctrl+S sur les trois commandes d'enregistrement : une seule est
-    # possible à la fois (SAVE_COMMANDS)
-    _add_action(menu, _("buttons.save_as"), callbacks.get("save_as_cbz"), "Ctrl+Shift+S",
-                enabled=states["save_as"])
-    _add_action(menu, _("buttons.save_selection"), callbacks.get("save_selection_as_cbz"),
-                enabled=states["save_selection"])
-    _add_action(menu, _("buttons.save_to_folder"), callbacks.get("save_selection_to_folder"),
-                enabled=states["save_selection"])
-    _add_action(menu, _("buttons.create_cbz"), callbacks.get("create_cbz_from_images"), "Ctrl+S",
-                enabled=states["create_cbz"])
-    _add_action(menu, _("labels.apply_save_cbz"), callbacks.get("apply_new_names"), "Ctrl+S",
-                enabled=states["apply_save_cbz"])
-    _add_action(menu, _("labels.apply_create_cbz"), callbacks.get("apply_new_names"), "Ctrl+S",
-                enabled=states["apply_create_cbz"])
+    _add_action(batch_menu, _("menu.batch_page_weight"), callbacks.get("batch_compress_pages"))
     menu.addSeparator()
 
     _add_action(menu, _("buttons.print_all"), callbacks.get("print_all"), "Ctrl+P",
@@ -251,19 +254,19 @@ def _populate_edit_menu(menu: QMenu, callbacks: dict):
     _add_action(menu, _("menu.redo"), callbacks.get("redo_action"), "Ctrl+Y", enabled=can_redo)
     menu.addSeparator()
 
-    _add_action(menu, _("buttons.copy"), callbacks.get("copy_selected"), "Ctrl+C", enabled=has_sel)
     _add_action(menu, _("buttons.cut"),  callbacks.get("cut_selected"),  "Ctrl+X", enabled=has_sel)
+    _add_action(menu, _("buttons.copy"), callbacks.get("copy_selected"), "Ctrl+C", enabled=has_sel)
+    _add_action(menu, _("menu.paste"), callbacks.get("paste_ctrl_v"), "Ctrl+V")
     _add_action(menu, _("context_menu.canvas_with_file.copy_archive"),
                 callbacks.get("copy_archive_to_clipboard"), enabled=bool(st.current_file))
-    _add_action(menu, _("menu.paste"), callbacks.get("paste_ctrl_v"), "Ctrl+V")
+    _add_action(menu, _("menu.delete"), callbacks.get("delete_selected"), "Del", enabled=has_sel)
     menu.addSeparator()
 
-    _add_action(menu, _("menu.delete"), callbacks.get("delete_selected"), "Del", enabled=has_sel)
-    _add_action(menu, _("menu.invert_selection"), callbacks.get("invert_selection"), "Ctrl+I",
-                enabled=has_sel)
     _add_action(menu, _("menu.select_all"), callbacks.get("select_all"), "Ctrl+A",
                 enabled=has_images)
     _add_action(menu, _("menu.deselect"), callbacks.get("clear_selection"), "Escape",
+                enabled=has_sel)
+    _add_action(menu, _("menu.invert_selection"), callbacks.get("invert_selection"), "Ctrl+I",
                 enabled=has_sel)
     menu.addSeparator()
 
@@ -674,13 +677,12 @@ def _populate_system_menu(menu: QMenu, callbacks: dict):
                 enabled=font_off < max_font)
     menu.addSeparator()
 
-    _add_action(menu, _("context_menu.canvas_with_file.help"), callbacks.get("show_user_guide"),
-                "F1")
-    menu.addSeparator()
-
     fs_label = (_("context_menu.canvas_with_file.fullscreen_exit") if is_fs
                 else _("context_menu.canvas_with_file.fullscreen"))
     _add_action(menu, fs_label, callbacks.get("toggle_fullscreen"), "F11")
+    split_active = callbacks.get("get_split_active", lambda: False)()
+    split_label = (_("buttons.unsplit_ui") if split_active else _("buttons.split_ui"))
+    _add_action(menu, split_label, callbacks.get("toggle_split_ui"))
     menu.addSeparator()
 
     # Vignettes de BD dans l'Explorateur : entrées selon leur état
@@ -695,16 +697,27 @@ def _populate_system_menu(menu: QMenu, callbacks: dict):
                         enabled=not thumbnails_busy)
         menu.addSeparator()
 
+    maintenance_menu = _add_submenu(menu, _("menu.maintenance"))
+    _add_action(maintenance_menu, _("help.config_clear_config"), callbacks.get("clear_config_file"))
+    _add_action(maintenance_menu, _("help.config_open_config_folder"), callbacks.get("open_config_folder"))
+    maintenance_menu.addSeparator()
+    _add_action(maintenance_menu, _("help.config_clear_temp"), callbacks.get("clear_temp_files"))
+    _add_action(maintenance_menu, _("help.config_clear_recent"), callbacks.get("clear_recent_files_about"))
+    _add_action(maintenance_menu, _("help.config_clear_clipboard"), callbacks.get("clear_clipboard_files"))
+    _add_action(maintenance_menu, _("help.config_open_temp_folder"), callbacks.get("open_temp_folder"))
+    maintenance_menu.addSeparator()
+    _add_action(maintenance_menu, _("menu.export_piqad_font"), callbacks.get("export_piqad_font"))
+    _add_action(maintenance_menu, _("menu.export_tengwar_fonts"), callbacks.get("export_tengwar_fonts"))
+    _add_action(maintenance_menu, _("help.icons_save_all"), callbacks.get("save_all_icons"))
     _add_action(menu, _("context_menu.canvas.reset_label"), callbacks.get("reset_settings"))
-    menu.addSeparator()
-
-    split_active = callbacks.get("get_split_active", lambda: False)()
-    split_label = (_("buttons.unsplit_ui") if split_active else _("buttons.split_ui"))
-    _add_action(menu, split_label, callbacks.get("toggle_split_ui"))
 
 
 def _populate_about_menu(menu: QMenu, callbacks: dict):
     menu.clear()
+
+    _add_action(menu, _("context_menu.canvas_with_file.help"), callbacks.get("show_user_guide"),
+                "F1")
+    menu.addSeparator()
 
     _add_action(menu, _("menu.webpage"),              callbacks.get("open_webpage"))
     _add_action(menu, _("menu.view_on_github"),       callbacks.get("open_github"))
@@ -726,21 +739,6 @@ def _populate_about_menu(menu: QMenu, callbacks: dict):
     _add_action(menu, _("mail.menu_label"),         callbacks.get("open_mail"))
     _add_action(menu, _("mail.copy_address"),       callbacks.get("copy_mail_address"))
     _add_action(menu, _("menu.show_distillat"),    callbacks.get("show_distillat_dialog"))
-    menu.addSeparator()
-
-    _add_action(menu, _("help.config_clear_config"),      callbacks.get("clear_config_file"))
-    _add_action(menu, _("help.config_open_config_folder"),callbacks.get("open_config_folder"))
-    menu.addSeparator()
-
-    _add_action(menu, _("help.config_clear_temp"),      callbacks.get("clear_temp_files"))
-    _add_action(menu, _("help.config_clear_recent"),    callbacks.get("clear_recent_files_about"))
-    _add_action(menu, _("help.config_clear_clipboard"), callbacks.get("clear_clipboard_files"))
-    _add_action(menu, _("help.config_open_temp_folder"),callbacks.get("open_temp_folder"))
-    menu.addSeparator()
-
-    _add_action(menu, _("menu.export_piqad_font"),    callbacks.get("export_piqad_font"))
-    _add_action(menu, _("menu.export_tengwar_fonts"), callbacks.get("export_tengwar_fonts"))
-    _add_action(menu, _("help.icons_save_all"),       callbacks.get("save_all_icons"))
     menu.addSeparator()
 
     _add_action(menu, "\u00a9 Bruno Aublet 2025-2026", callbacks.get("show_license_dialog"))

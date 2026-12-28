@@ -427,7 +427,7 @@ def _animation_loop_for(entry, src_loop, target_format):
     return src_loop
 
 
-def convert_image_data(entry, target_format, quality, lossless=False):
+def convert_image_data(entry, target_format, quality, lossless=False, pick_quality=None):
     """Convertit une entrée image vers un nouveau format.
     Retourne (new_entry_dict, None) en cas de succès, (None, failure) en cas
     d'échec. new_entry_dict contient les clés data (pas de tk_img).
@@ -436,6 +436,10 @@ def convert_image_data(entry, target_format, quality, lossless=False):
     n'y règle plus que l'effort de compression). Ignoré pour les autres
     formats : PNG, TIFF, BMP et GIF sont toujours sans perte, JPEG et AVIF
     (avec la version de Pillow embarquée) ne savent pas l'être.
+
+    pick_quality : choisit la qualité d'une image fixe à la place de
+    `quality` ; reçoit la fonction encode(qualité) → bytes et retourne les
+    bytes retenus (target_size.search_quality).
 
     failure : dict décrivant la cause, pour un message compréhensible par
     l'utilisateur — "kind" vaut "too_large" (dimensions au-delà de
@@ -532,8 +536,12 @@ def convert_image_data(entry, target_format, quality, lossless=False):
         # JPEG ou TIFF qui sauraient la garder.
         if img.mode == "CMYK":
             img = cmyk_to_rgb(img)
-        data = encode_page(img, target_format, entry.get("bytes"), quality=quality,
-                           dpi=source_dpi, lossless=bool(lossless))
+
+        def encode(q):
+            return encode_page(img, target_format, entry.get("bytes"), quality=q,
+                               dpi=source_dpi, lossless=bool(lossless))
+
+        data = encode(quality) if pick_quality is None else pick_quality(encode)
         new_entry = {
             "orig_name": new_name,
             "extension": new_ext,

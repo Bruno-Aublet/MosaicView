@@ -18,6 +18,7 @@ import threading
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QButtonGroup, QRadioButton, QCheckBox,
+    QFrame, QScrollArea, QWidget,
 )
 from PySide6.QtCore import Qt, QThread, Signal
 
@@ -29,8 +30,13 @@ from modules.qt.utils import format_file_size, FocusSlider
 from modules.qt.dialogs_qt import MsgDialog
 from modules.qt.app_window_qt import AppWindowMixin
 from modules.qt.image_ops import convert_image_data, is_animated_entry, _ANIMATABLE_FORMATS
-from modules.qt.entries import free_image_memory
+from modules.qt.entries import free_image_memory, page_size
+from modules.qt.target_size import (
+    ABOVE, KEPT, START_QUALITY,
+    convert_page_to_target, page_count, reference_size,
+)
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
+from modules.qt.page_weight_field_qt import PageWeightField
 from modules.qt.undo_redo import entry_key
 
 
@@ -64,6 +70,121 @@ def _slider_style(theme):
 # Dialogue de fin de conversion
 # ═════════════════════════════════════════════════════════════════════════════
 
+def _result_and_question(text):
+    """(résultat, question) du message de fin : la question en est le dernier
+    paragraphe, affiché juste au-dessus des boutons qui y répondent."""
+    result, _sep, question = text.rpartition("\n\n")
+    return result, question
+
+
+class _TargetPagesList(QWidget):
+    """Poids visé : pages encore au-dessus, puis pages laissées telles quelles,
+    chaque cas avec son libellé et le nom de ses pages. pages_by_outcome : noms
+    par issue (target_size)."""
+
+    _SECTIONS = (
+        (ABOVE, "messages.questions.conversion_complete.target_above"),
+        (KEPT,  "messages.questions.conversion_complete.target_kept"),
+    )
+
+    def __init__(self, pages_by_outcome, width):
+        """width : largeur disponible, en pixels."""
+        super().__init__()
+        self._width = width
+        self._section_labels = []   # (libellé, clé, nombre de pages)
+        self._name_labels = []
+        self._scrolls = []
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        for outcome, key in self._SECTIONS:
+            names = pages_by_outcome.get(outcome)
+            if not names:
+                continue
+            section_lbl = QLabel()
+            section_lbl.setTextFormat(Qt.PlainText)
+            section_lbl.setWordWrap(True)
+            section_lbl.setAlignment(Qt.AlignCenter)
+            layout.addWidget(section_lbl)
+            self._section_labels.append((section_lbl, key, len(names)))
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.StyledPanel)
+            scroll.setFixedHeight(min(160, 30 + 20 * len(names)))
+            content = QWidget()
+            content_layout = QVBoxLayout(content)
+            content_layout.setContentsMargins(8, 6, 8, 6)
+            content_layout.setSpacing(2)
+            for name in names:
+                # Nom de membre d'archive : texte brut, jamais interprété en HTML
+                lbl = QLabel()
+                lbl.setTextFormat(Qt.PlainText)
+                lbl.setText(f"• {name}")
+                lbl.setWordWrap(True)
+                lbl.setAlignment(Qt.AlignCenter)
+                content_layout.addWidget(lbl)
+                self._name_labels.append(lbl)
+            content_layout.addStretch()
+            scroll.setWidget(content)
+            self._scrolls.append(scroll)
+            layout.addWidget(scroll)
+        # Jamais setVisible(True) ici : sans parent, le widget s'ouvrirait en
+        # fenêtre avant d'être posé dans la sienne
+        if not self._section_labels:
+            self.hide()
+
+    def retranslate(self, theme):
+        """Textes, police et couleurs, appelée par la fenêtre."""
+        font = _get_current_font(10)
+        for lbl, key, count in self._section_labels:
+            lbl.setText(_(key, count=count))
+            lbl.setFont(font)
+            lbl.setStyleSheet(f"color: {theme['text']};")
+            # Largeur fixe : sizeHint d'un QLabel à retour à la ligne sous-estime
+            # sa hauteur, les dernières lignes seraient coupées
+            lbl.setMinimumHeight(lbl.heightForWidth(self._width))
+        for lbl in self._name_labels:
+            lbl.setFont(font)
+            lbl.setStyleSheet(f"color: {theme['text']};")
+        for scroll in self._scrolls:
+            scroll.setStyleSheet(f"QScrollArea {{ background: {theme['bg']}; }}")
+            scroll.widget().setStyleSheet(f"background: {theme['bg']};")
+
+
+class _NothingConvertedDialog(AppWindowMixin, QDialog):
+    """Poids visé : aucune page n'a été recompressée, avec la liste des pages."""
+
+    def __init__(self, parent, pages_by_outcome):
+        super().__init__(parent)
+        self._setup_window()
+        self.set_window_title("messages.questions.conversion_complete.target_nothing_title")
+        self.setFixedWidth(620)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 12)
+        layout.setSpacing(12)
+        self._pages_list = _TargetPagesList(pages_by_outcome, 620 - 40)
+        layout.addWidget(self._pages_list)
+        self._ok_btn = QPushButton()
+        self._ok_btn.setFixedWidth(120)
+        self._ok_btn.setDefault(True)
+        self._ok_btn.clicked.connect(self.close)
+        layout.addWidget(self._ok_btn, alignment=Qt.AlignCenter)
+
+        self._connect_language()
+        self._ok_btn.setFocus()
+
+    def _retranslate(self):
+        theme = get_current_theme()
+        self.setStyleSheet(
+            f"QDialog {{ background: {theme['bg']}; color: {theme['text']}; }}"
+        )
+        self._pages_list.retranslate(theme)
+        self._ok_btn.setText(_("buttons.ok"))
+        self._ok_btn.setFont(_get_current_font(10))
+        self._ok_btn.setStyleSheet(_btn_style(theme))
+
+
 class _ConversionCompleteDialog(AppWindowMixin, QDialog):
     """
     Affiché après la conversion : 3 boutons (supprimer originaux /
@@ -71,7 +192,8 @@ class _ConversionCompleteDialog(AppWindowMixin, QDialog):
     """
 
     def __init__(self, parent, converted, target_format,
-                 selected_entries, converted_entries, on_done, animation_lost=0):
+                 selected_entries, converted_entries, on_done, animation_lost=0,
+                 target_pages=None):
         super().__init__(parent)
         self._setup_window()
         self.set_window_title("messages.questions.conversion_complete.title")
@@ -113,6 +235,16 @@ class _ConversionCompleteDialog(AppWindowMixin, QDialog):
         self._warning_lbl.setWordWrap(True)
         self._warning_lbl.setVisible(animation_lost > 0)
         layout.addWidget(self._warning_lbl)
+
+        self._pages_list = _TargetPagesList(target_pages or {}, 620 - 40)
+        layout.addWidget(self._pages_list)
+
+        # Question en dernier, juste au-dessus des boutons qui y répondent
+        self._question_lbl = QLabel()
+        self._question_lbl.setTextFormat(Qt.PlainText)
+        self._question_lbl.setAlignment(Qt.AlignCenter)
+        self._question_lbl.setWordWrap(True)
+        layout.addWidget(self._question_lbl)
 
         # Boutons
         btn_row = QHBoxLayout()
@@ -173,11 +305,14 @@ class _ConversionCompleteDialog(AppWindowMixin, QDialog):
         font = _get_current_font(10)
         style = _btn_style(theme)
 
-        self._msg_lbl.setText(
+        result, question = _result_and_question(
             _("messages.questions.conversion_complete.message",
               count=self._converted, format=self._target_format)
         )
+        self._msg_lbl.setText(result)
         self._msg_lbl.setFont(font)
+        self._question_lbl.setText(question)
+        self._question_lbl.setFont(font)
 
         if self._animation_lost:
             # Avertissement non bloquant : couleur du texte, gras italique
@@ -191,6 +326,8 @@ class _ConversionCompleteDialog(AppWindowMixin, QDialog):
             # Largeur fixe : sizeHint d'un QLabel à retour à la ligne sous-estime
             # sa hauteur, les dernières lignes seraient coupées
             self._warning_lbl.setMinimumHeight(self._warning_lbl.heightForWidth(620 - 40))
+
+        self._pages_list.retranslate(theme)
 
         self._delete_btn.setText(
             _("messages.questions.conversion_complete.delete_originals",
@@ -226,10 +363,11 @@ def _originals_with_their_conversion(sources, converted_entries, images_data):
 
 def show_conversion_complete_dialog(parent, converted, target_format,
                                     selected_entries, converted_entries, callbacks,
-                                    on_done=None, animation_lost=0):
+                                    on_done=None, animation_lost=0, target_pages=None):
     """Affiche le dialogue de fin de conversion avec option de supprimer les originaux.
     animation_lost : nombre d'originaux animés devenus des images fixes,
-    signalé au-dessus des boutons."""
+    signalé avant la question. target_pages : noms des pages par issue quand un
+    poids était visé (_TargetPagesList)."""
     state = callbacks.get('state') or _state_module.state
 
     def _handle_action(action):
@@ -252,7 +390,7 @@ def show_conversion_complete_dialog(parent, converted, target_format,
 
     dialog = _ConversionCompleteDialog(
         parent, converted, target_format, selected_entries, converted_entries, _handle_action,
-        animation_lost=animation_lost,
+        animation_lost=animation_lost, target_pages=target_pages,
     )
     dialog.show_nonmodal()
 
@@ -289,7 +427,8 @@ def _follow_pages(dialog, state):
 
 
 class _QualityDialog(AppWindowMixin, QDialog):
-    """Fenêtre de choix de qualité de compression pour JPEG et WEBP."""
+    """Fenêtre de choix de la compression pour JPEG, WEBP et AVIF : une qualité,
+    la même pour toutes les pages, ou un poids visé par page simple."""
 
     PRESETS = [95, 85, 75, 60]
 
@@ -327,6 +466,16 @@ class _QualityDialog(AppWindowMixin, QDialog):
         layout.addWidget(self._files_info_lbl)
 
         layout.addSpacing(4)
+
+        # Les deux façons de choisir, dans leur propre groupe : les qualités
+        # prédéfinies forment un autre groupe exclusif
+        self._mode_group = QButtonGroup(self)
+        self._quality_radio = QRadioButton()
+        self._quality_radio.setChecked(True)
+        self._target_radio = QRadioButton()
+        self._mode_group.addButton(self._quality_radio)
+        self._mode_group.addButton(self._target_radio)
+        layout.addWidget(self._quality_radio)
 
         # Radios presets — centrés
         from PySide6.QtWidgets import QWidget as _QWidget
@@ -384,8 +533,26 @@ class _QualityDialog(AppWindowMixin, QDialog):
         self._lossless_cb = None
         if target_format == "WEBP":
             self._lossless_cb = QCheckBox()
-            self._lossless_cb.toggled.connect(self._on_lossless_toggled)
+            self._lossless_cb.toggled.connect(self._update_enabled)
             layout.addWidget(self._lossless_cb, alignment=Qt.AlignCenter)
+
+        layout.addSpacing(8)
+
+        # Poids visé par page simple
+        target_row = QHBoxLayout()
+        target_row.addWidget(self._target_radio)
+        self._target_field = PageWeightField()
+        target_row.addWidget(self._target_field)
+        target_row.addStretch()
+        layout.addLayout(target_row)
+
+        self._target_note_lbl = QLabel()
+        self._target_note_lbl.setTextFormat(Qt.PlainText)
+        self._target_note_lbl.setAlignment(Qt.AlignCenter)
+        self._target_note_lbl.setWordWrap(True)
+        layout.addWidget(self._target_note_lbl)
+
+        self._quality_radio.toggled.connect(self._update_enabled)
 
         layout.addStretch()
 
@@ -405,6 +572,7 @@ class _QualityDialog(AppWindowMixin, QDialog):
         layout.addLayout(btn_row)
 
         self._connect_language()
+        self._update_enabled()
         self._convert_btn.setFocus()
         _follow_pages(self, self._state)
 
@@ -455,13 +623,26 @@ class _QualityDialog(AppWindowMixin, QDialog):
             self._quality_value = val
             self._use_custom    = True
 
-    def _on_lossless_toggled(self, checked):
-        # Sans perte : la qualité ne s'applique plus
+    def _update_enabled(self, *_args):
+        """Seuls les réglages du choix en cours sont actifs ; en WebP sans
+        perte, la qualité ne s'applique plus."""
+        by_quality = self._quality_radio.isChecked()
+        lossless = self._lossless_cb is not None and self._lossless_cb.isChecked()
+        quality_on = by_quality and not lossless
         for rb in self._radios:
-            rb.setEnabled(not checked)
-        self._slider.setEnabled(not checked)
-        self._slider_lbl.setEnabled(not checked)
+            rb.setEnabled(quality_on)
+        self._slider.setEnabled(quality_on)
+        self._slider_lbl.setEnabled(quality_on)
+        if self._lossless_cb is not None:
+            self._lossless_cb.setEnabled(by_quality)
+        self._target_field.setEnabled(not by_quality)
         self._retranslate()
+
+    def _chosen_target(self):
+        """Poids visé par page simple, en octets ; None si la qualité est choisie."""
+        if self._quality_radio.isChecked():
+            return None
+        return self._target_field.weight()
 
     def _on_convert(self):
         self._refresh_from_pages()
@@ -470,8 +651,10 @@ class _QualityDialog(AppWindowMixin, QDialog):
             return
         quality = self._quality_value
         lossless = self._lossless_cb is not None and self._lossless_cb.isChecked()
+        target_bytes = self._chosen_target()
         self.close()
-        self._callbacks['perform_conversion'](self._target_format, quality, pages, lossless)
+        self._callbacks['perform_conversion'](self._target_format, quality, pages, lossless,
+                                              target_bytes)
 
     # ── retranslate / restyle ─────────────────────────────────────────────────
 
@@ -518,7 +701,21 @@ class _QualityDialog(AppWindowMixin, QDialog):
             self._lossless_cb.setText(_("dialogs.convert.lossless"))
             self._lossless_cb.setFont(font)
             self._lossless_cb.setStyleSheet(
-                f"QCheckBox {{ background: {theme['bg']}; color: {theme['text']}; }}")
+                f"QCheckBox {{ background: {theme['bg']}; color: {theme['text']}; }} "
+                f"QCheckBox:disabled {{ color: {disabled_color}; }}")
+
+        for rb, key in ((self._quality_radio, "dialogs.convert.mode_quality"),
+                        (self._target_radio, "dialogs.convert.mode_target_size")):
+            rb.setText(_(key))
+            rb.setFont(_get_current_font(10, bold=True))
+            rb.setStyleSheet(_radio_style(theme))
+        self._target_field.retranslate(theme)
+        self._target_note_lbl.setText(_("dialogs.convert.target_size_note"))
+        self._target_note_lbl.setFont(font_sm)
+        self._target_note_lbl.setStyleSheet(f"color: {note_color};")
+        # Largeur fixe : sizeHint d'un QLabel à retour à la ligne sous-estime
+        # sa hauteur, les dernières lignes seraient coupées
+        self._target_note_lbl.setMinimumHeight(self._target_note_lbl.heightForWidth(620 - 40))
 
         style = _btn_style(theme)
         self._convert_btn.setText(_("buttons.convert_button"))
@@ -753,26 +950,54 @@ def convert_selected_images(parent, callbacks):
 # Worker thread de conversion
 # ─────────────────────────────────────────────────────────────────────────────
 
+def conversion_failure_text(f, target_format):
+    """Pourquoi une page n'a pas pu être convertie (langue courante). f : dict
+    d'échec de convert_image_data."""
+    kind = f["kind"]
+    if kind == "too_large":
+        return _("messages.errors.conversion_failed.too_large",
+                 name=f["name"], width=f["width"], height=f["height"],
+                 format=target_format, max=f["max"])
+    if kind == "unreadable":
+        return _("messages.errors.conversion_failed.unreadable", name=f["name"])
+    if kind == "out_of_memory":
+        return _("messages.errors.conversion_failed.out_of_memory",
+                 name=f["name"], width=f["width"], height=f["height"])
+    return _("messages.errors.conversion_failed.unexpected",
+             name=f["name"], error=f["error"])
+
+
 def _conversion_failures_message(failures, target_format):
     """Message (langue courante) expliquant, page par page, pourquoi la
     conversion a échoué (failures : dicts d'échec de convert_image_data)."""
-    lines = []
-    for f in failures[:20]:
-        kind = f["kind"]
-        if kind == "too_large":
-            lines.append(_("messages.errors.conversion_failed.too_large",
-                           name=f["name"], width=f["width"], height=f["height"],
-                           format=target_format, max=f["max"]))
-        elif kind == "unreadable":
-            lines.append(_("messages.errors.conversion_failed.unreadable", name=f["name"]))
-        elif kind == "out_of_memory":
-            lines.append(_("messages.errors.conversion_failed.out_of_memory",
-                           name=f["name"], width=f["width"], height=f["height"]))
-        else:
-            lines.append(_("messages.errors.conversion_failed.unexpected",
-                           name=f["name"], error=f["error"]))
+    lines = [conversion_failure_text(f, target_format) for f in failures[:20]]
     return _("messages.errors.conversion_failed.message", count=len(failures),
              format=target_format, details="\n\n".join(lines))
+
+
+def _page_size(entry):
+    """(largeur, hauteur) d'une page, None si elles sont illisibles (sa
+    conversion échouera, avec sa cause)."""
+    try:
+        return tuple(page_size(entry["bytes"]))
+    except Exception:
+        return None
+
+
+def _document_reference_size(images_data):
+    """(largeur, hauteur) d'une page simple, d'après toutes les pages du document et non la
+    sélection : une double page sélectionnée seule viserait sinon le poids d'une
+    page simple. Page normale trouvée par la détection du redimensionnement."""
+    from modules.qt.resize_dialog_qt import cluster_and_find_reference
+    sizes = []
+    for entry in images_data:
+        if not entry.get("is_image") or not entry.get("bytes"):
+            continue
+        try:
+            sizes.append(tuple(page_size(entry["bytes"])))
+        except Exception:
+            pass  # repli : page aux dimensions illisibles, ignorée pour la référence
+    return reference_size(sizes, cluster_and_find_reference)
 
 
 class _ConversionWorker(QThread):
@@ -781,11 +1006,18 @@ class _ConversionWorker(QThread):
     finished    = Signal(list, int)    # (converted_entries, converted_count)
     cancelled   = Signal()
 
-    def __init__(self, target_format, quality, selected_entries, lossless=False):
+    def __init__(self, target_format, quality, selected_entries, lossless=False,
+                 target_bytes=None, ref_size=None):
+        """target_bytes : poids visé par page simple, à la place de `quality`
+        et `lossless`. ref_size : (largeur, hauteur) d'une page simple."""
         super().__init__()
         self._target_format    = target_format
         self._quality          = quality
         self._lossless         = lossless
+        self._target_bytes     = target_bytes
+        self._ref_size         = ref_size
+        # Noms des pages par issue (target_size), lus par perform_conversion
+        self.target_pages      = {}
         self._selected_entries = selected_entries
         self._cancelled        = threading.Event()
         # Originaux réellement convertis (seuls supprimables par « Supprimer
@@ -815,13 +1047,25 @@ class _ConversionWorker(QThread):
         converted         = 0
         converted_entries = []
         total             = len(self._selected_entries)
+        # Les pages d'une BD se ressemblent : la qualité trouvée pour l'une est
+        # le meilleur départ pour la suivante (moins d'essais)
+        start_quality     = START_QUALITY
 
         for i, entry in enumerate(self._selected_entries):
             if self._cancelled.is_set():
                 self.cancelled.emit()
                 return
-            new_entry, failure = convert_image_data(entry, self._target_format, self._quality,
-                                                    lossless=self._lossless)
+            if self._target_bytes is None:
+                new_entry, failure = convert_image_data(entry, self._target_format, self._quality,
+                                                        lossless=self._lossless)
+            else:
+                new_entry, failure, outcome, start_quality = convert_page_to_target(
+                    entry, self._target_format,
+                    self._target_bytes * page_count(_page_size(entry), self._ref_size),
+                    start_quality, self._cancelled.is_set)
+                if outcome is not None:
+                    self.target_pages.setdefault(outcome, []).append(
+                        (new_entry or entry)["orig_name"])
             if new_entry:
                 from modules.qt.mosaic_canvas import build_qimage_for_entry
                 build_qimage_for_entry(new_entry)
@@ -842,9 +1086,10 @@ class _ConversionWorker(QThread):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def perform_conversion(parent, target_format, quality, selected_entries, callbacks,
-                       lossless=False):
+                       lossless=False, target_bytes=None):
     """Lance la conversion PIL dans un thread et affiche la barre de progression.
-    lossless : WebP sans perte (case de la fenêtre de qualité)."""
+    lossless : WebP sans perte (case de la fenêtre de qualité).
+    target_bytes : poids visé par page simple, à la place de `quality`."""
     from modules.qt.web_import_qt import _show_cancel_item
     state = callbacks.get('state') or _state_module.state
     # Lancée depuis la fenêtre de qualité (non modale) : une autre opération a
@@ -923,7 +1168,9 @@ def perform_conversion(parent, target_format, quality, selected_entries, callbac
         _hide()
         if state.doc_generation != doc_generation:
             return
-        state.modified = True
+        # Poids visé : toutes les pages ont pu être laissées telles quelles
+        if converted or worker.failures:
+            state.modified = True
 
         # Pages non converties (dimensions au-delà de ce que le format accepte,
         # image illisible, mémoire insuffisante...) : la cause est expliquée
@@ -939,6 +1186,8 @@ def perform_conversion(parent, target_format, quality, selected_entries, callbac
             ).show_nonmodal()
 
         if converted == 0:
+            if worker.target_pages:
+                _NothingConvertedDialog(parent, dict(worker.target_pages)).show_nonmodal()
             callbacks['render_mosaic']()
             callbacks['update_button_text']()
             callbacks['save_state']()
@@ -988,6 +1237,7 @@ def perform_conversion(parent, target_format, quality, selected_entries, callbac
             {"state": callbacks.get('state')},
             on_done=_after_complete,
             animation_lost=animation_lost,
+            target_pages=dict(worker.target_pages),
         )
 
     def on_cancelled():
@@ -1022,7 +1272,9 @@ def perform_conversion(parent, target_format, quality, selected_entries, callbac
         callbacks['update_button_text']()
         dispose_qthread(worker)
 
-    worker = _ConversionWorker(target_format, quality, selected_entries, lossless)
+    ref_size = None if target_bytes is None else _document_reference_size(state.images_data)
+    worker = _ConversionWorker(target_format, quality, selected_entries, lossless,
+                               target_bytes, ref_size)
     worker_ref[0] = worker
     register_cancel_on_close(canvas, _cancel_on_close)
     # Annuler/Refaire sans effet tant que des pages converties arrivent

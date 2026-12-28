@@ -58,6 +58,8 @@ PRESERVE_RE = re.compile(
     r'|extension|ext|pixels?|px|txt|xml|\bms\b'        # extensions/termes techniques
     # Unités de taille internationales après un nombre ou un paramètre ({size} B, 500 MB, 5 MB)
     r'|(?<=[}\d] )[KMGT]?B\b'
+    r'|\b[KM]B\b'                                      # unités citées seules, sans nombre
+    r'|\bRGBA?\b|\bCMYK\b'                             # modes de couleur
     r'|XXXXX'                                          # placeholder
     # Raccourcis clavier : touche = lettre seule ou chiffre, préservée avec
     # Ctrl+. Suivi d'un mot elfique (Ctrl+Apho), seul Ctrl+ est préservé : sa

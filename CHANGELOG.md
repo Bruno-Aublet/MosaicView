@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.0] - 2026-12-28 - Maximum file size per page, and clearer menus
+
+- When converting or compressing pages to JPEG, WEBP or AVIF, you can now choose a maximum file size per page, in KB or MB, instead of a quality; double pages get twice that size, triple pages three times, and so on.
+- New batch command "Reduce the file size of comic pages": it applies a maximum file size per page to every CBZ, CBR, CB7, CBT, PDF and DjVu comic in a folder and its subfolders; the comics it makes smaller are saved as CBZ.
+- Several commands have clearer names: "Convert or compress" (formerly "Convert to another format"), "Convert comics to CBZ" (formerly "Comic conversion and compression"), "Save" (formerly "Apply changes and save CBZ file"), "Resave at default ZIP level" (formerly "Recompress at default level"), "Set default ZIP level" (formerly "Default ZIP compression"), "Resave CBZ files at default ZIP level" (formerly "Recompress CBZ files at default level") and "Clear recent file lists" (formerly "Clear recent files").
+- Menus are better organized: save commands near the top of the File menu and in a more logical order, usual order for cut, copy and paste in the Edit menu, user guide in the About menu, and a new "Maintenance" submenu in the System menu.
+- More reliable conversion of damaged images: a page whose file states an impossible resolution can now be converted to PNG or BMP.
+
 ## [1.11.5] - 2026-12-13 - Clearer "Convert to CBZ" command
 
 - The command that turns a CBR, CB7, CBT, EPUB, PDF, MOBI, AZW3 or DjVu comic into a CBZ is now called "Convert to CBZ", and it is available as soon as such a comic is open, even unmodified; the user guide describes it.

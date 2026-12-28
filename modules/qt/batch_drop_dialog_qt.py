@@ -1,7 +1,7 @@
 """
 batch_drop_dialog_qt.py — Fenêtre de choix du traitement par lot d'un ou
 plusieurs dossiers (dépôt d'un dossier, ou menu Fichier > Batch >
-« Conversions et compression des BD »).
+« Convertir les BD en CBZ »).
 Règles UI Qt : thème, langue à la volée, police courante.
 """
 
@@ -19,7 +19,7 @@ from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 
 
-# Traitements du groupe « Conversions et compression des BD », dans l'ordre
+# Traitements du groupe « Convertir les BD en CBZ », dans l'ordre
 # affiché : type → clé de son libellé (buttons.*)
 STEPS = (("cbr", "batch_cbr_to_cbz"), ("cb7", "batch_cb7_to_cbz"),
          ("cbt", "batch_cbt_to_cbz"), ("djvu", "batch_djvu_to_cbz"),
@@ -81,16 +81,17 @@ class BatchDropDialog(AppWindowMixin, QDialog):
     Fenêtre de choix du traitement par lot des dossiers `dirs`.
     Supporte : thème courant, changement de langue à la volée, police courante.
 
-    Trois choix exclusifs (boutons radio) : en tête « Conversions et
-    compression des BD » (choisi par défaut), puis l'import de métadonnées et
-    la Bibliothèque. La flèche de la ligne de tête déplie ou replie les
+    Quatre choix exclusifs (boutons radio) : en tête « Convertir les
+    BD en CBZ » (choisi par défaut), puis « Réduire le poids des
+    pages des BD » (hors du groupe : jamais choisi d'avance, jamais enchaîné),
+    l'import de métadonnées et la Bibliothèque. La flèche de la ligne de tête déplie ou replie les
     traitements du groupe, des cases à cocher (STEPS) : une seule cochée
     lance ce traitement seul, plusieurs les enchaînent (conversion complète).
     Cases retenues jusqu'à la fermeture de l'application (_session_checked),
     toutes cochées au lancement ; groupe replié à chaque ouverture ; la
     hauteur de la fenêtre suit le dépliage (_fit_height).
 
-    Résultat : chosen ('all', 'metadata', 'library', None si annulé) et,
+    Résultat : chosen ('all', 'page_weight', 'metadata', 'library', None si annulé) et,
     pour 'all', steps (types cochés, dans l'ordre de STEP_KINDS).
     from_menu : ouverte depuis le menu (dossier choisi, pas déposé).
     """
@@ -131,9 +132,11 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         # Choix exclusifs
         self._btn_group = QButtonGroup(self)
         self._radio_all      = _PartialRadio()
+        self._radio_weight   = QRadioButton()
         self._radio_metadata = QRadioButton()
         self._radio_library  = QRadioButton()
-        self._choices = {self._radio_all: "all", self._radio_metadata: "metadata",
+        self._choices = {self._radio_all: "all", self._radio_weight: "page_weight",
+                         self._radio_metadata: "metadata",
                          self._radio_library: "library"}
         for rb in self._choices:
             self._btn_group.addButton(rb)
@@ -147,7 +150,7 @@ class BatchDropDialog(AppWindowMixin, QDialog):
             lambda: setattr(self, "_all_was_checked", self._radio_all.isChecked()))
         self._radio_all.clicked.connect(lambda _on: self._on_group_clicked())
 
-        # « Conversions et compression des BD » et sa flèche de dépliage
+        # « Convertir les BD en CBZ » et sa flèche de dépliage
         all_row = QHBoxLayout()
         all_row.setContentsMargins(0, 0, 0, 0)
         all_row.setSpacing(4)
@@ -186,7 +189,7 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         layout.addWidget(sep_radios)
         layout.addSpacing(4)
 
-        for rb in (self._radio_metadata, self._radio_library):
+        for rb in (self._radio_weight, self._radio_metadata, self._radio_library):
             layout.addWidget(rb)
 
         layout.addSpacing(4)
@@ -267,6 +270,8 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         for kind, key in STEPS:
             self._step_checks[kind].setText(_radio_label(key))
             self._step_checks[kind].setFont(font10)
+        self._radio_weight.setText(_radio_label("batch_page_weight"))
+        self._radio_weight.setFont(font10)
         self._radio_metadata.setText(_radio_label("batch_metadata"))
         self._radio_metadata.setFont(font10)
         self._radio_library.setText(_radio_label("batch_library"))
@@ -359,8 +364,8 @@ def show_batch_drop_dialog(parent, dirs: list[str], callbacks: dict, from_menu=F
     """
     Affiche la fenêtre de choix du traitement par lot des dossiers `dirs`.
 
-    callbacks : 'batch_all' (appelé avec les types cochés), 'batch_metadata',
-    'batch_library' (sans argument).
+    callbacks : 'batch_all' (appelé avec les types cochés), 'batch_page_weight',
+    'batch_metadata', 'batch_library' (sans argument).
     """
     dlg = BatchDropDialog(parent, dirs, from_menu=from_menu)
 

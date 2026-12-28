@@ -1084,6 +1084,23 @@ PAGE_TYPES = ("FrontCover", "InnerCover", "Story", "Roundup", "Editorial",
 _KEEP = object()
 
 
+def comic_info_with_page_weights(data, weights):
+    """ComicInfo.xml `data` dont les attributs ImageSize suivent le nouveau
+    poids des pages. weights : {position de la page : octets}. Seuls les
+    ImageSize déjà écrits sont mis à jour ; rendu à l'identique s'il n'y a
+    rien à changer, ou si le fichier n'est lisible que réparé."""
+    if not weights or not data or not comic_info_strictly_readable(data):
+        return data
+    root, source_bytes = _comic_tree(data)
+    changed = False
+    for page in root.findall('Pages/Page'):
+        index = page.get('Image', '')
+        if index.isdecimal() and int(index) in weights and page.get('ImageSize') is not None:
+            page.set('ImageSize', str(weights[int(index)]))
+            changed = True
+    return _serialize_comic_xml(root, source_bytes) if changed else data
+
+
 def page_entries(state):
     """Pages du document dans l'ordre : celles que décrit <Pages>
     (<Page Image="N"> = position dans cette liste)."""

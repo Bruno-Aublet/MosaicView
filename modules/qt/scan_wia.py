@@ -30,8 +30,8 @@ def get_scan_log_path() -> str:
 def scan_log_exists() -> bool:
     """True si Log_scan.txt existe (au moins un scan a eu lieu depuis la
     dernière purge/suppression manuelle) — utilisé pour griser les commandes
-    "Ouvrir le journal de scan"/"Accéder au journal de scan" tant qu'il n'y a
-    rien à ouvrir, plutôt que de les laisser cliquables sans effet visible."""
+    "Ouvrir le journal de scan"/"Afficher le journal de scan dans l'Explorateur"
+    tant qu'il n'y a rien à ouvrir, plutôt que de les laisser cliquables sans effet visible."""
     import os
     return os.path.exists(get_scan_log_path())
 

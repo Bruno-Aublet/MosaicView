@@ -79,7 +79,7 @@ class CbzWriter:
 
 @contextlib.contextmanager
 def write_cbz(path, *, reread=True, check_structure=False, before_write=None, needed=None,
-              **zip_kwargs):
+              trash_replaced=False, source_signature=None, **zip_kwargs):
     """Écrit le CBZ `path` à travers le CbzWriter rendu. Seul écrivain de CBZ
     de l'application : enregistrements des panneaux, Bibliothèque, lots,
     import de métadonnées.
@@ -106,6 +106,11 @@ def write_cbz(path, *, reread=True, check_structure=False, before_write=None, ne
     du processus peut au pire laisser un `.~mosaicview_*.tmp`, supprimé à la
     prochaine écriture dans ce dossier (make_temp_path).
 
+    trash_replaced : le fichier qui porte déjà le nom `path` va à la Corbeille
+    au lieu d'être remplacé (_trash_then_name), une fois le nouveau relu.
+    source_signature : utils.file_signature de ce fichier avant sa lecture ;
+    s'il a changé depuis, SourceChangedError et il reste en place.
+
     Un CBZ incomplet se signale en levant une exception dans le bloc : il ne
     prend alors jamais son nom. Le constater après le bloc obligerait à le
     supprimer par ce nom, qui peut entre-temps désigner le fichier d'un autre
@@ -128,7 +133,14 @@ def write_cbz(path, *, reread=True, check_structure=False, before_write=None, ne
         if reread:
             verify_written_cbz(tmp_path, expected, shown_path=path)
         fsync_file(tmp_path)
-        replace_file_retrying(tmp_path, path)
+        if source_signature is not None:
+            check_source_unchanged(path, source_signature)
+        if trash_replaced:
+            if not reread:
+                raise RuntimeError("write_cbz: trash_replaced requires reread")
+            _trash_then_name(tmp_path, path)
+        else:
+            replace_file_retrying(tmp_path, path)
     except BaseException:
         if not is_kept_temp(tmp_path):
             try:
@@ -139,6 +151,24 @@ def write_cbz(path, *, reread=True, check_structure=False, before_write=None, ne
     finally:
         release_temp_path(tmp_path)
     writer.source_may_be_deleted = reread
+
+
+def _trash_then_name(tmp_path, path):
+    """Met `path` à la Corbeille, puis donne son nom au CBZ `tmp_path`, déjà
+    relu. Corbeille refusée : l'erreur remonte, `path` reste en place. Si le
+    nom ne peut pas être pris ensuite, `tmp_path` est la seule copie du
+    nouveau contenu : ReplacementPendingError la fait garder et dit où elle est."""
+    import time
+    from modules.qt.utils import ReplacementPendingError
+    _remove_source(path, False)
+    for attempt in range(50):
+        try:
+            os.rename(tmp_path, path)
+            return
+        except OSError as e:
+            if attempt == 49:
+                raise ReplacementPendingError(path, tmp_path) from e
+            time.sleep(0.1)
 
 
 def delete_source(written, source, *, permanent=False, source_signature=None):
@@ -264,8 +294,8 @@ def _check_original_unchanged(source, signature, cbz_path):
 
 
 def _remove_source(source, permanent):
-    """Appelée seulement par delete_source et reread_then_delete_source,
-    après la relecture (garde-fou tests/test_check_atomic_file_writes.py)."""
+    """Appelée seulement par delete_source, reread_then_delete_source et
+    _trash_then_name, après la relecture (garde-fou tests/test_check_atomic_file_writes.py)."""
     if permanent:
         os.remove(source)
     else:

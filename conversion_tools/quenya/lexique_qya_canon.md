@@ -84,6 +84,8 @@ Mots du lexique précédent **confirmés** : `latya-` « ouvrir », `hya` « ou 
 | interface | `cendelë` (« visage ») | attesté — sens étendu | |
 | visionneuse | `Cendama` | construit (`cenda-` « lire, observer » + instrumental `-ma`) | `Centuva` |
 | liste, menu | `nyarda` | néo ! (Ellanto : « liste ») | `cilmer`, `menu` |
+| barre de menus | `tië nyardaron` (« ligne de listes ») | construit | |
+| entretien, maintenance | `Vortalë` | néo ! (Tamas Ferencz : « preservation, maintenance ») | |
 | colonne, barre d'icônes | `tarma` (« pilier ») ; `tarma airemmaron` | attesté | |
 | barre de statut | `tië istaléva` (« ligne d'information ») | construit | |
 | barre d'outils de la visionneuse | `tië tammaron` | construit | |
@@ -252,6 +254,9 @@ Mots du lexique précédent **confirmés** : `latya-` « ouvrir », `hya` « ou 
 | environ (valeur approchée) | `menda` | néo ! (Luinyelle) | `os` (« autour ») |
 | suffisant ; pas assez, insuffisant | `fárea` ; `ufárea` | MQ | |
 | rester (inchangé) | `lemya-` | MQ | |
+| dépasser (une limite) ; s'approcher de | `lahta-` ; `analelya-` | attesté ; néo ! (Boris Shapiro) | |
+| encore, déjà ; même, aussi | `tensi` ; `yú` | attesté ; MQ | `en` (déconseillé) ; `yando` (déconseillé) |
+| maximum ; poids maximum ; le plus bas | `ingëa` ; `ingëa lungumë` ; `antumna` | néo ! (Luinyelle) ; construit ; construit (`an-` + `tumna`, `vocab_qya.tsv`) | |
 | morceau, partie | `asta` (pl. `astar`) | attesté (« une de plusieurs parts égales ») | `ranta` (déconseillé, = parcours) |
 | réessayer | `á ricë ata` (« essaie de nouveau ») | `ric-` attesté (impératif `á ricë` attesté) + `ata` MQ | |
 | oui / non / OK | `Ná` / `Lá` / `Ná` | attesté | `Nai` (= peut-être), `Oia` (= éternel) |

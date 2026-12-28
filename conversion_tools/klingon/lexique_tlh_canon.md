@@ -138,6 +138,8 @@ Grammaire : `joq` relie des noms (`JPG, WEBP joq AVIF`), `pagh` relie des propos
 | écran / plein écran | `jIH` / `jIH naQ` | canon / construit | `Hoch SIrgh`, `HaSta naQ` |
 | panneau (split-view) | `vol` | canon (2016 : « panneau, carreau ») | `Hol` (= langue) |
 | menu | `HIDjolev` | canon | |
+| barre de menus | `HIDjolevmey tlhegh` | construit | |
+| entretien, maintenance | `leH` | canon (TKD) | |
 | bouton, touche | `leQ` | canon (TKD : « interrupteur ») | |
 | icône | `Degh` | canon (« emblème, insigne ») | |
 | barre d'icônes | `Deghmey tlhegh` | construit | |
@@ -260,6 +262,8 @@ Grammaire : `joq` relie des noms (`JPG, WEBP joq AVIF`), `pagh` relie des propos
 | rejeter, refuser | `lajQo'` | canon (KGT) | |
 | perdre (être perdu) | `chIl` (`chIllu'`) | canon | |
 | rester | `ratlh` | canon | |
+| dépasser (une limite) ; s'approcher de | `juS` ; `chol` | canon (TKD) | |
+| léger (page, fichier) ; alléger ; long (durée) | `tIS` ; `tISmoH` ; `nI'` | canon (TKD) ; `tISmoH` construit (`-moH`) | `mach` (= petit en dimensions) |
 | utiliser ; être en cours d'utilisation | `lo'` ; `lo'lu'taH` | canon (verbe ; nom `lo'` « mode » ci-dessous) | |
 | peut-être / bientôt (plus tard) | `chaq` / `tugh` (`tugh yInIDqa'` « réessayez plus tard ») | canon (adverbes, en tête de phrase) | |
 
