@@ -1,6 +1,6 @@
 ---
 name: corrupted-images
-description: Localiser ou modifier la détection et le remplacement des images corrompues (is_corrupted/is_too_large au chargement, cadre rouge dans la mosaïque, menu remplacer/supprimer), et les pages altérées (somme de contrôle fausse mais image lisible, image abîmée d'un PDF : cadre orange, AlteredMemberError, create_page_entry, page_damaged, mark_altered/is_altered, question « Pages altérées » avant l'enregistrement). Utiliser dès qu'une tâche touche à entry["is_corrupted"], corruption_reason, _replace_corrupted_image, altered_bytes ou _confirm_altered_pages_qt.
+description: Pages illisibles ou trop grandes (cadre rouge, remplacement) et pages altérées mais lisibles (cadre orange). Utiliser pour is_corrupted, is_too_large, corruption_reason, AlteredMemberError, mark_altered, altered_bytes.
 ---
 
 # Images corrompues — MosaicView

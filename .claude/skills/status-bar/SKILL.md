@@ -1,6 +1,6 @@
 ---
 name: status-bar
-description: Localiser ou modifier la barre de statut en bas de chaque panneau (texte répertoires/fichiers/sélection à gauche, qui défile quand il ne tient pas : _ScrollingTextLabel, _SCROLL_SPEED_PX_S / _SCROLL_PAUSE_S, indicateurs cliquables renumérotation/ZIP/doublons/marque-pages/pages « Supprimée » à droite, indicateur de mémoire en dernier). Utiliser dès qu'une tâche touche à StatusBar, status_bar_qt.py, _update_status_bar, memory_usage.py (mesure de la mémoire de MosaicView et de ses programmes annexes, maintien des programmes annexes entre deux mesures : HelperHold / hold_helper_programs / helper_programs_finished / forget_helper_programs, estimation d'un panneau, pages déjà lues par un chargement en cours : reading_started / reading_finished / pages_read / state.pages_being_read, seuils de couleur), MainWindow._sample_memory / _refresh_memory_indicators / _show_memory ou aux jauges de memory_gauge/ (tools/make_memory_gauges.py, sources icons/Memory_Gauge_00*.png).
+description: Barre de statut de chaque panneau (texte défilant, indicateurs cliquables, mémoire) et tailles affichées. Utiliser pour status_bar_qt.py, memory_usage.py, memory_gauge/, pages_read, format_file_size.
 ---
 
 # Barre de statut — MosaicView
@@ -37,6 +37,11 @@ La barre est un unique `QHBoxLayout` avec, dans l'ordre :
      via `modules/qt/utils.py::format_file_size()` (unités traduites `units.*`,
      séparateur décimal de la langue ; la barre est recalculée au changement de
      langue, `MosaicView._on_language_change`).
+
+     **Règle pour toute l'application** : une taille affichée plus tard, ou dans
+     une fenêtre qui reste ouverte, garde le nombre d'octets et appelle
+     `format_file_size()` au moment de l'affichage, jamais un texte formaté
+     d'avance : il resterait dans l'ancienne langue après un changement de langue.
 
    **Défilement** — `_ScrollingTextLabel(QWidget)` (`status_bar_qt.py`)
    dessine lui-même son texte (`paintEvent`, `QPainter.drawText` : texte
@@ -103,7 +108,7 @@ La barre est un unique `QHBoxLayout` avec, dans l'ordre :
   « Clic gauche pour les désactiver. » / « Clic droit pour les effacer. ».
   Volontairement sans explication du fonctionnement (pose à la fermeture de
   la visionneuse, reprise de lecture…), qui est dans le mode d'emploi
-  (`help.viewer_content`, skill `user-guide`).
+  (section « Marque-pages », `help.bookmarks_content`, skill `user-guide`).
 - Callbacks branchés dans `PanelWidget._build_center_panel` :
   `set_bookmark_click_callback(self._toggle_bookmarks_enabled)` et
   `set_bookmark_right_click_callback(self._show_bookmark_indicator_menu)`. Le

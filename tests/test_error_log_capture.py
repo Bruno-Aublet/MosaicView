@@ -453,6 +453,7 @@ _EXPECTED_CLASSES = {
     "web_import_qt.py": "DownloadTooLargeError", "utils.py": "MissingPageDataError",
     "batch_dialogs_qt.py": "_IncompleteCbz", "comicvine_scraper.py": "ComicVineNetworkError",
     "pdf_unlock_qt.py": "_ProbeFailed", "batch_page_weight_qt.py": "_ComicNotRead",
+    "page_tags.py": "DamagedTagError", "page_tag_removal.py": "UnreadPagesError",
 }
 
 

@@ -22,6 +22,7 @@ batch_dialogs_qt.py importe PySide6 : ses fonctions sont extraites par
 tests/ast_loader.py, les lots remplacés par des faux.
 """
 import ast
+import html
 import os
 import types
 import zipfile
@@ -468,7 +469,7 @@ def test_confirmation_announces_the_recompression_and_its_level():
 
 def test_section_messages_never_end_with_the_directory():
     """Résumé unique : chaque section dit son lot et son compte, jamais
-    « dans le répertoire : » (les dossiers sont listés une fois, en bas)."""
+    « dans le dossier : » (les dossiers sont listés une fois, en bas)."""
     chain = ast_loader.load_methods(MODULE, "_ChainSummaryDialog", {"_section_message"}, _=_tr,
                                     _LOT_RENAMES=LOT_RENAMES)
     lot = {"converted_count": 2, "total": 3, "has_errors": True}
@@ -522,10 +523,12 @@ STEP_KINDS = tuple(kind for kind, _key in STEPS)
 
 def test_every_choice_of_the_window_leads_to_a_treatment():
     """Choix exclusifs : le groupe (« all », avec ses traitements cochés),
-    la compression des pages, l'import de métadonnées et la Bibliothèque ;
+    la compression des pages, la suppression des tags, l'import de
+    métadonnées et la Bibliothèque ;
     chaque traitement du groupe
     se lance aussi seul (dict `single` de show_batch_choice)."""
     assert set(_dict_keys(DROP_HANDLER, "callbacks")) == {"batch_all", "batch_page_weight",
+                                                          "batch_page_tags",
                                                           "batch_metadata", "batch_library"}
     assert set(_dict_keys(DROP_HANDLER, "single")) == set(STEP_KINDS)
     # Les traitements du groupe sont ceux de la conversion complète
@@ -535,10 +538,11 @@ def test_every_choice_of_the_window_leads_to_a_treatment():
     assert chain == set(STEP_KINDS)
 
 
-def test_page_compression_is_never_chosen_in_advance_nor_chained():
+def test_page_compression_and_tag_removal_are_never_chosen_in_advance_nor_chained():
     source = DROP_DIALOG.read_text("utf-8")
-    assert "page_weight" not in STEP_KINDS
-    assert "self._radio_weight" in source and "self._radio_weight.setChecked" not in source
+    for kind, radio in (("page_weight", "self._radio_weight"), ("page_tags", "self._radio_tags")):
+        assert kind not in STEP_KINDS
+        assert radio in source and radio + ".setChecked" not in source
 
 
 def test_group_is_first_and_chosen_by_default_recompression_last():
@@ -547,8 +551,15 @@ def test_group_is_first_and_chosen_by_default_recompression_last():
     assert STEP_KINDS[-1] == "recompress"
     init = source.split("def __init__", 1)[1].split("def _retranslate", 1)[0]
     assert init.index("all_row.addWidget(self._radio_all)") < init.index("sub_layout.addWidget")
-    # Aucun trait dans le groupe : après le groupe, et au-dessus des boutons
-    assert init.count("QFrame.HLine") == 2
+    # Aucun trait dans le groupe : après le groupe, sous « Réduire le poids des
+    # pages des BD », et au-dessus des boutons
+    assert init.count("QFrame.HLine") == 3
+    assert (init.index("layout.addWidget(self._sub_box)")
+            < init.index("layout.addWidget(sep_radios)")
+            < init.index("layout.addWidget(self._radio_weight)")
+            < init.index("layout.addWidget(self._radio_tags)")
+            < init.index("layout.addWidget(sep_weight)")
+            < init.index("in (self._radio_metadata, self._radio_library)"))
     # Note des sous-dossiers sous l'intro, au-dessus de tous les choix
     assert (init.index("layout.addWidget(self._lbl_intro)")
             < init.index("layout.addWidget(self._lbl_note)")
@@ -625,6 +636,47 @@ def test_clicking_the_chosen_group_again_checks_all_its_steps():
     dialog._all_was_checked = True
     dialog._on_group_clicked()
     assert dialog._checked_steps() == STEP_KINDS
+
+
+class _Tip:
+    def set_tracked_html(self, html, widget):
+        self.html = html
+
+    def is_visible_for(self, widget):
+        return False
+
+
+def test_tag_removal_is_greyed_with_its_reason_while_no_tag_is_saved():
+    class Radio:
+        checked, enabled = False, None
+
+        def isChecked(self):
+            return self.checked
+
+        def setEnabled(self, on):
+            self.enabled = on
+
+    tags = []
+    dialog = ast_loader.load_methods(
+        "batch_drop_dialog_qt.py", "BatchDropDialog", {"_update_tags_choice"},
+        list_tags=lambda: tags, html=html, _=lambda key: key)()
+    dialog._radio_tags, dialog._radio_all = Radio(), _Button(False)
+    dialog._overlay_tip = _Tip()
+
+    dialog._update_tags_choice()
+    assert dialog._radio_tags.enabled is False
+    assert "dialogs.page_tags.no_tags" in dialog._overlay_tip.html
+    assert dialog._radio_all.on is False        # un autre choix n'est pas touché
+
+    tags.append("tag")
+    dialog._update_tags_choice()
+    assert dialog._radio_tags.enabled is True and dialog._overlay_tip.html == ""
+
+    # Dernier tag supprimé alors que ce choix était fait
+    dialog._radio_tags.checked = True
+    tags.clear()
+    dialog._update_tags_choice()
+    assert dialog._radio_tags.enabled is False and dialog._radio_all.on is True
 
 
 def test_group_shows_a_partial_selection():

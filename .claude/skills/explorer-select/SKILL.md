@@ -1,6 +1,6 @@
 ---
 name: explorer-select
-description: Ouvrir l'Explorateur Windows avec le focus sur un fichier précis (pas juste ouvrir son dossier) dans MosaicView. Utiliser dès qu'un nouveau bouton/lien "Ouvrir l'emplacement" ou "Afficher dans l'Explorateur" doit être ajouté — ne jamais réimplémenter un appel explorer /select ad hoc.
+description: Ouvrir l'Explorateur sur un fichier sélectionné. Utiliser pour _explorer_select, tout bouton « Ouvrir l'emplacement », jamais un appel explorer /select écrit sur place.
 ---
 
 # Ouvrir l'Explorateur avec focus sur un fichier — MosaicView

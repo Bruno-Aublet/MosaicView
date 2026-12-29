@@ -51,6 +51,8 @@ ALLOWED |= {
     "AZW", "PRC", "mobi", "azw3", "prc", "azw", "res",
     # Documents DjVu : format, sigles, extensions et décodeur (djvu-rs)
     "DjVu", "DJVU", "DJV", "djvu", "djv", "rs",
+    # Fichier des tags exportés (.mvtags)
+    "mvtags",
 }
 
 FORBIDDEN = {

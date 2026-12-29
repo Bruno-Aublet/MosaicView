@@ -1,6 +1,6 @@
 ---
 name: macro-tool
-description: Localiser et modifier l'outil "Macros" de la visionneuse principale (enregistrer/rejouer une séquence d'actions sur une ou plusieurs pages). Utiliser dès qu'une demande porte sur "les macros", "enregistrer une séquence", ou les icônes Enregistrer/Lire de la barre d'outils de la visionneuse.
+description: Outil « Macros » de la visionneuse. Utiliser pour enregistrer, rejouer ou stocker une séquence d'actions sur une ou plusieurs pages.
 ---
 
 # Outil "Macros" — MosaicView

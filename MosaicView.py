@@ -9,7 +9,7 @@ Architecture :
   - modules/          : modules logique métier (state, entries, localization…)
 """
 
-__version__ = "1.12.0"
+__version__ = "1.12.1"
 
 import sys
 import os
@@ -1498,6 +1498,9 @@ def main():
             lib = open_library_window(parent_panel=win._panel)
             if lib:
                 lib._action_open_db(path)
+        elif _ext == '.mvtags':
+            # Panneau actif : sa fenêtre des tags prend le clavier
+            win._active_panel._load_files([path])
         elif _ext in _COMIC_EXTS:
             win._panel._load_files([path])
 

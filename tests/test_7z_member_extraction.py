@@ -130,8 +130,10 @@ def test_folders_are_listed_apart_empty_ones_included(tmp_path):
     archive = tmp_path / "dossiers.cb7"
     subprocess.run([str(SEVEN_ZIP), "a", "-t7z", str(archive), "*"], cwd=src, check=True,
                    capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
-    files, dirs = _ns["_list_7z_members"](str(archive))
+    sizes = {}
+    files, dirs = _ns["_list_7z_members"](str(archive), sizes)
     assert files == ["Ch1/001.jpg"]
+    assert sizes == {"Ch1/001.jpg": (src / "Ch1" / "001.jpg").stat().st_size}
     assert sorted(dirs) == ["Ch1/", "Vide/", "Vide/Sous-vide/"]
 
 

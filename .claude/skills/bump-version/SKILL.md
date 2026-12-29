@@ -1,6 +1,6 @@
 ---
 name: bump-version
-description: Bump le numéro de version de MosaicView dans les 4 fichiers (MosaicView.py, version_info.txt, index.html, CHANGELOG.md), via le script bump_version.py pour les 3 premiers. À invoquer UNIQUEMENT sur demande explicite de l'utilisateur — jamais en réaction à une simple mise à jour du CHANGELOG.
+description: Changer le numéro de version de MosaicView (4 fichiers). UNIQUEMENT sur demande explicite de l'utilisateur, jamais pour une simple mise à jour du CHANGELOG.
 ---
 
 # Bump de version — MosaicView

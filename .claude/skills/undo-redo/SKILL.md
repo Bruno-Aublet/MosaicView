@@ -1,6 +1,6 @@
 ---
 name: undo-redo
-description: Localiser ou modifier le système Annuler/Refaire de MosaicView (historique par panneau, snapshots de state.images_data, fenêtres prévenues quand le document change). Utiliser dès qu'une tâche touche à undo_redo.py, undo_redo_qt.py, save_state_qt, state.history/history_index, add_document_listener/notify_document_changed, ou à une fenêtre non modale qui affiche des données du document.
+description: Annuler/Refaire par panneau, opération en cours, fenêtres qui suivent le document. Utiliser pour undo_redo.py, undo_redo_qt.py, save_state_qt, add_document_listener, operation_running, toute commande qui modifie le document.
 ---
 
 # Annuler / Refaire (undo/redo) — MosaicView

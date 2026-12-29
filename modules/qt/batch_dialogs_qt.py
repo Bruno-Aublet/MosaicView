@@ -60,6 +60,19 @@ def _failure_text(error):
     return exception_text(error)
 
 
+def _name_and_size(path):
+    """Texte de update_filename pour le fichier que le lot commence : fonction
+    () -> str « nom (poids) », poids relevé maintenant et écrit à l'affichage
+    dans la langue courante. Nom seul si le fichier a disparu : l'erreur est
+    signalée à sa lecture."""
+    name = os.path.basename(path)
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return name
+    return lambda: f"{name} ({format_file_size(size)})"
+
+
 def _rename_misnamed(path, real_type, claims, conversion_errors):
     """Fichier d'un lot dont l'extension ne correspond pas au format réel
     `real_type` (ZIP nommé .cbr…) : renommé par la règle commune
@@ -292,7 +305,7 @@ def stop_batches_on_exit(timeout_s: float = 5.0):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class _ThreadSignals(QObject):
-    update_filename   = Signal(str)
+    update_filename   = Signal(object)          # nom, ou fonction () -> str (nom et poids)
     # Textes traduits : fonctions () -> str, résolues par la fenêtre de
     # progression (police et langue courantes, rejouées au changement de
     # langue), jamais dans le thread du lot, qui travaille sous latin_texts()
@@ -646,8 +659,15 @@ def _pil_to_qimage(img, w, h, callbacks):
     """Vignette QImage d'une PIL Image, créée par le thread du lot. Un QPixmap
     ne se crée que sur le thread de l'interface : la conversion est faite par
     _ProgressDialog.set_thumbnail. copy() détache l'image du tampon `data`,
-    libéré à la sortie de la fonction."""
+    libéré à la sortie de la fonction. `img` ne sert qu'à la vignette : une
+    page JPEG pas encore décodée l'est directement en taille réduite."""
     try:
+        if img.format == "JPEG":
+            # Deux fois la vignette, pour une réduction finale nette ; le plus
+            # grand côté dans les deux sens : l'orientation EXIF peut encore
+            # échanger largeur et hauteur
+            side = 2 * max(w, h)
+            img.draft(img.mode, (side, side))
         thumb = callbacks["create_centered_thumbnail"](img, w, h)
         thumb = thumb.convert("RGBA")
         data  = thumb.tobytes("raw", "RGBA")
@@ -870,6 +890,7 @@ class _ProgressDialog(AppWindowMixin, QDialog):
         self._has_page_bar = has_page_bar
         self._running     = True
         # Textes affichés : fonctions () -> str, rejouées par _retranslate
+        self._filename_fn = None
         self._progress_fn = None
         self._page_fn     = None
         # Lu par le thread du lot (_raise_if_batch_stopped) : le lot s'arrête
@@ -929,6 +950,8 @@ class _ProgressDialog(AppWindowMixin, QDialog):
         self.setStyleSheet(f"QDialog {{ background: {theme['bg']}; color: {theme['text']}; }}")
         font = _get_current_font(10)
         self._filename_lbl.setFont(font)
+        if self._filename_fn is not None:
+            self._filename_lbl.setText(self._filename_fn())
         self._progress_lbl.setFont(font)
         if self._progress_fn is not None:
             self._progress_lbl.setText(self._progress_fn())
@@ -953,7 +976,12 @@ class _ProgressDialog(AppWindowMixin, QDialog):
             self._btn_cancel.setEnabled(False)
 
     def set_filename(self, name):
-        self._filename_lbl.setText(name)
+        """Passage au fichier suivant : la vignette du précédent s'efface, la
+        nouvelle n'arrivant qu'une fois sa page lue et décodée. `name` : texte
+        fixe, ou fonction () -> str comme set_progress (nom suivi du poids)."""
+        self._filename_fn = name if callable(name) else (lambda n=name: n)
+        self._filename_lbl.setText(self._filename_fn())
+        self._thumb_lbl.clear()
 
     def set_progress(self, text):
         """`text` : fonction () -> str (texte traduit, résolu ici dans la
@@ -1440,7 +1468,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
         for idx, cbr_path in enumerate(cbr_files):
             handled[0] = idx
             basename = os.path.basename(cbr_path)
-            signals.update_filename.emit(basename)
+            signals.update_filename.emit(_name_and_size(cbr_path))
             signals.update_progress.emit(
                 lambda c=idx + 1, t=total: _("dialogs.batch_cbr.converting_progress").format(current=c, total=t))
             signals.update_page_bar.emit(0.0, "")
@@ -1852,7 +1880,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
         for idx, cb7_path in enumerate(cb7_files):
             handled[0] = idx
             basename = os.path.basename(cb7_path)
-            signals.update_filename.emit(basename)
+            signals.update_filename.emit(_name_and_size(cb7_path))
             signals.update_progress.emit(
                 lambda c=idx + 1, t=total: _("dialogs.batch_cb7.converting_progress").format(current=c, total=t))
             signals.update_page_bar.emit(0.0, "")
@@ -2258,7 +2286,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
         for idx, cbt_path in enumerate(cbt_files):
             handled[0] = idx
             basename = os.path.basename(cbt_path)
-            signals.update_filename.emit(basename)
+            signals.update_filename.emit(_name_and_size(cbt_path))
             signals.update_progress.emit(
                 lambda c=idx + 1, t=total: _("dialogs.batch_cbt.converting_progress").format(current=c, total=t))
             signals.update_page_bar.emit(0.0, "")
@@ -2677,7 +2705,7 @@ def _run_djvu_conversion(parent, djvu_files, directory, directories, callbacks, 
         for idx, djvu_path in enumerate(djvu_files):
             handled[0] = idx
             basename = os.path.basename(djvu_path)
-            signals.update_filename.emit(basename)
+            signals.update_filename.emit(_name_and_size(djvu_path))
             signals.update_progress.emit(
                 lambda c=idx + 1, t=total: _("dialogs.batch_djvu.converting_progress").format(current=c, total=t))
             signals.update_page_bar.emit(0.0, "")
@@ -2999,7 +3027,7 @@ def _run_pdf_conversion(parent, pdf_files, directory, directories, callbacks, is
             if idx and idx % _PDF_FILES_PER_ENGINE == 0:
                 _restart_process()
             basename = os.path.basename(pdf_path)
-            signals.update_filename.emit(basename)
+            signals.update_filename.emit(_name_and_size(pdf_path))
             signals.update_progress.emit(
                 lambda c=idx + 1, t=total: _("dialogs.batch_pdf.converting_progress").format(current=c, total=t))
             signals.update_page_bar.emit(0.0, "")
@@ -3515,7 +3543,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
             sep.setFrameShape(QFrame.HLine)
             layout.addWidget(sep)
             # Titre des liens : les sections ne disent plus « dans le
-            # répertoire : », leurs dossiers étant listés ici une seule fois
+            # dossier : », leurs dossiers étant listés ici une seule fois
             self._dirs_lbl = QLabel()
             self._dirs_lbl.setTextFormat(Qt.PlainText)
             self._dirs_lbl.setAlignment(Qt.AlignCenter)
@@ -3575,7 +3603,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
         """Première ligne d'une section, traduite à l'affichage : le lot et
         son nombre de fichiers faits (« sur {total} » s'il en manque, ou si
         des fichiers ont été seulement renommés). Jamais « dans le
-        répertoire : » des résumés de chaque lot : les dossiers sont listés
+        dossier : » des résumés de chaque lot : les dossiers sont listés
         une seule fois, sous toutes les sections."""
         if kind == "extensions":
             return _("dialogs.batch_all.section_extensions", count=data["checked"])
@@ -3797,7 +3825,7 @@ def _run_img_conversion(parent, img_files, directory, directories, callbacks, is
             base_path, ext = os.path.splitext(img_path)
             ext_lower = ext.lower()
 
-            signals.update_filename.emit(basename)
+            signals.update_filename.emit(_name_and_size(img_path))
             signals.update_progress.emit(
                 lambda c=idx + 1, t=total: _("dialogs.batch_img.converting_progress").format(current=c, total=t))
 
@@ -4071,7 +4099,7 @@ def _run_imgs_to_single_cbz(parent, img_files, directory, callbacks, is_permanen
                     basename  = os.path.basename(img_path)
                     ext_lower = os.path.splitext(img_path)[1].lower()
 
-                    signals.update_filename.emit(basename)
+                    signals.update_filename.emit(_name_and_size(img_path))
                     signals.update_progress.emit(
                         lambda c=idx + 1, t=total: _("dialogs.batch_img.converting_progress").format(current=c, total=t))
 
@@ -4440,7 +4468,7 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
         for idx, path in enumerate(archive_files):
             handled[0] = idx
             basename = os.path.basename(path)
-            signals.update_filename.emit(basename)
+            signals.update_filename.emit(_name_and_size(path))
             signals.update_progress.emit(
                 lambda c=idx + 1, t=total: _("dialogs.batch_recompress.progress").format(current=c, total=t))
 

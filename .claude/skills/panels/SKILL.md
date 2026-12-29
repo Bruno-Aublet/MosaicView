@@ -1,6 +1,6 @@
 ---
 name: panels
-description: Localiser ou modifier la gestion des panneaux de MosaicView (panel1/panel2 en split-view, panneau virtuel de la bibliothèque). Utiliser dès qu'une tâche touche à PanelWidget, _all_panels, _active_panel, Panel2Config, VirtualLibraryPanel, ou doit se comporter selon le panneau.
+description: Double panneau et panneau virtuel de la Bibliothèque. Utiliser pour PanelWidget, _all_panels, _active_panel, Panel2Config, VirtualLibraryPanel, le state d'un panneau.
 ---
 
 # Panneaux — MosaicView

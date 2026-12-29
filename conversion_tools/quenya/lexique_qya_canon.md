@@ -155,6 +155,9 @@ Mots du lexique précédent **confirmés** : `latya-` « ouvrir », `hya` « ou 
 | genre | `nostalë` | néo | |
 | format (de BD) | `canta` (« forme ») | attesté | |
 | tags | `tannar` (« signes ») | attesté | `tehtar` |
+| tag de scanneur (page ajoutée pour signer un scan) | `vératanna` (pl. `vératannar`), « signature » | néo ! (Ellanto) | `tannar` (= mots-clés) |
+| page unie (d'une seule couleur) | `er quilë` | construit (`er` « un seul » + `quilë`) | |
+| strictement identique | `aqua imya` | attesté (`aqua` « entièrement ») | |
 | arc narratif | `lúva quentava` (« courbe du récit ») | attesté | |
 | année / mois / jour | `löa` / `asta` / `aurë` | attesté | |
 | mois (noms) | `Narvinyë`, `Nénimë`, `Súlimë`, `Víressë`, `Lótessë`, `Nárië`, `Cermië`, `Úrimë`, `Yavannië`, `Narquelië`, `Hísimë`, `Ringarë` | attesté (calendrier de l'Appendice D) | |

@@ -348,7 +348,7 @@ BUSY_BLOCKED_COMMANDS = frozenset({
     "reduce_selected_images_size", "deskew_selected", "read_macro_selected",
     "convert_selected_images", "open_merge_window", "split_page",
     "show_animated_gif_dialog", "create_ico_from_selected", "replace_corrupted_image",
-    "set_page_marks",
+    "set_page_marks", "find_page_tags",
     "renumber_pages_auto", "renumber_pages", "flatten_directories", "sort_images",
     "recompress_to_default",
 })
@@ -370,7 +370,7 @@ SUBFOLDER_BLOCKED_COMMANDS = frozenset({
     "reduce_selected_images_size", "deskew_selected", "read_macro_selected",
     "convert_selected_images", "open_merge_window", "split_page",
     "show_animated_gif_dialog", "create_ico_from_selected", "replace_corrupted_image",
-    "set_page_marks",
+    "set_page_marks", "add_page_tags", "find_page_tags",
     "renumber_pages_auto", "renumber_pages", "sort_images",
     "delete_bookmark", "delete_all_bookmarks", "recompress_to_default",
 })
@@ -1025,6 +1025,10 @@ class PanelWidget(QWidget):
         from modules.qt.batch_page_weight_qt import batch_compress_pages
         batch_compress_pages(self, self._get_batch_callbacks())
 
+    def _batch_remove_tags(self):
+        from modules.qt.batch_page_tags_qt import batch_remove_tags
+        batch_remove_tags(self, self._get_batch_callbacks())
+
     def _batch_metadata(self):
         ask_directory(self, "dialogs.batch_metadata.select_directory_title",
                       get_config_manager().get('last_open_dir', ""),
@@ -1538,6 +1542,17 @@ class PanelWidget(QWidget):
                  {"from_drop": False, "rename_collisions_as_copy": False}))
 
     def _load_files(self, paths: list, from_drop: bool = False, rename_collisions_as_copy: bool = False):
+        # Fichiers de tags : proposés à la fenêtre des tags, jamais ajoutés au
+        # document, même occupé
+        from modules.qt.page_tags import TAGS_EXT
+        tag_files = [p for p in paths if p.lower().endswith(TAGS_EXT)]
+        if tag_files:
+            from modules.qt.page_tags_qt import TagSource, show_page_tags_window
+            show_page_tags_window(self, [TagSource(os.path.basename(p), path=p)
+                                         for p in tag_files])
+            paths = [p for p in paths if p not in tag_files]
+            if not paths:
+                return
         # Dépôt, ouverture ou collage de fichiers dans un document en cours de
         # traitement : refusé (BUSY_BLOCKED_COMMANDS).
         if self._state.operation_running():
@@ -2392,6 +2407,28 @@ class PanelWidget(QWidget):
         self._duplicates_window = show_duplicates_window(
             self, self._state, self.save_state, self._canvas.render_mosaic, self._refresh_tabs
         )
+
+    def _show_page_tags(self):
+        from modules.qt.page_tags_qt import show_page_tags_window
+        show_page_tags_window(self)
+
+    def _add_page_tags(self):
+        """Ajoute les pages sélectionnées aux tags à supprimer et les montre
+        dans leur fenêtre. Le document n'est pas modifié."""
+        from modules.qt.comic_info import selected_page_entries
+        from modules.qt.page_tags import page_bytes_as_opened
+        from modules.qt.page_tags_qt import TagSource, show_page_tags_window
+        sources = [TagSource(os.path.basename(e["orig_name"]),
+                             page_bytes_as_opened(self._state, e) or e["bytes"])
+                   for e in selected_page_entries(self._state)
+                   if e.get("bytes") and not e.get("is_corrupted")]
+        if sources:
+            show_page_tags_window(self, sources)
+
+    def _find_page_tags(self):
+        from modules.qt.page_tags_qt import find_tags_in_comic
+        find_tags_in_comic(self, self._state, self.save_state,
+                           self._canvas.render_mosaic, self._refresh_tabs)
 
     def _refresh_duplicates_window_if_open(self):
         from shiboken6 import isValid

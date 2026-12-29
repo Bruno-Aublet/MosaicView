@@ -1,6 +1,6 @@
 ---
 name: adjust-brightness-contrast
-description: Localiser ou modifier la fonction "Luminosité et contraste" de MosaicView. Utiliser dès qu'une tâche touche à settings['brightness'/'contrast'], ImageEnhance.Brightness/Contrast, ou à la barre d'outils flottante de la visionneuse principale en mode brightness.
+description: Outil « Luminosité et contraste » de la visionneuse. Utiliser pour settings['brightness'/'contrast'], ImageEnhance.Brightness/Contrast.
 ---
 
 # Ajustement "Luminosité et contraste" — MosaicView

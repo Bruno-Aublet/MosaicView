@@ -292,6 +292,8 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | démarrer ; dernier ; problème | `iesta-` (néo ! Fiona Jallings) ; `medui` (attesté) ; `press` (néo ! Ellanto : « trouble ») | | |
 | dix / vingt | `pae` / `taphaen` | attesté / néo ! (Elaran, Fiona Jallings) | `caen` (déconseillé) |
 | tags | `pethath` | construit (`peth` + collectif `-ath`) | `teith` (= marque-pages) |
+| tag de scanneur (page ajoutée pour signer un scan) | `palt-ennais` (pl. `pelt-ennais`), « page de signature » | construit (`palt` + `ennais` « signature », néo ! Ellanto) | `pethath` (= mots-clés) |
+| page unie (d'une seule couleur) | `crui er` | construit (`crui` + `er` « un seul ») | |
 | marque-pages (pl.) | `teith` | pluriel de `taith` | |
 | poignée(s) | `manc` (pl. `mainc`) | néo | |
 | clic (nom) | `aphad` | gérondif de `apha-` | |

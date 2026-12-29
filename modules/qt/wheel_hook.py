@@ -2,16 +2,26 @@
 modules/qt/wheel_hook.py
 Hook souris bas niveau Win32 (WH_MOUSE_LL) pour router WM_MOUSEWHEEL
 vers un QComboBox même quand une autre fenêtre Qt est active.
+
+Windows attend la réponse d'un tel hook avant de déplacer le pointeur, dans
+toutes les fenêtres du système, et cette réponse est du Python : un encodage
+d'image qui garde le verrou de Python (GIL) freinerait la souris partout. Le
+hook n'est donc posé que lorsqu'il sert : curseur sur un combo réellement
+visible, dans une fenêtre inactive (WheelHook._update_hook).
 """
 
 import ctypes
 import ctypes.wintypes
 import threading
 
-from PySide6.QtCore import QObject, Signal, QTimer
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import QApplication
 
 WH_MOUSE_LL   = 14
 WM_MOUSEWHEEL = 0x020A
+WM_QUIT       = 0x0012
+WM_APP        = 0x8000   # réveille le thread du hook, voir WheelHook._run
 HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_longlong, ctypes.c_int,
                                ctypes.wintypes.WPARAM, ctypes.wintypes.LPARAM)
 
@@ -38,6 +48,13 @@ _user32.WindowFromPoint.argtypes = [ctypes.wintypes.POINT]
 _user32.GetAncestor.restype      = ctypes.wintypes.HWND
 _user32.GetAncestor.argtypes     = [ctypes.wintypes.HWND, ctypes.wintypes.UINT]
 GA_ROOT = 2
+# Poignée de hook sur 64 bits : tronquée sans ces déclarations
+_SetWindowsHookEx = _user32.SetWindowsHookExW
+_SetWindowsHookEx.restype    = ctypes.c_void_p
+_SetWindowsHookEx.argtypes   = [ctypes.c_int, HOOKPROC, ctypes.wintypes.HINSTANCE,
+                                ctypes.wintypes.DWORD]
+_UnhookWindowsHookEx = _user32.UnhookWindowsHookEx
+_UnhookWindowsHookEx.argtypes = [ctypes.c_void_p]
 
 
 def _root_window_at(gx, gy):
@@ -56,6 +73,8 @@ class WheelHook:
     """
     Hook souris global Win32. Quand WM_MOUSEWHEEL est détecté et que la souris
     est sur l'un des targets enregistrés, simule un wheelEvent Qt sur ce widget.
+    Le thread du hook reste en attente ; le hook n'est posé que tant que
+    _wanted est vrai.
     """
 
     def __init__(self, target):
@@ -63,6 +82,8 @@ class WheelHook:
         self._hook    = None
         self._proc    = None
         self._thread  = None
+        self._ready   = threading.Event()   # le thread peut recevoir des messages
+        self._wanted  = False               # le hook doit être posé
         # File thread-safe pour passer les données au thread Qt
         self._pending = []
         self._lock    = threading.Lock()
@@ -72,7 +93,7 @@ class WheelHook:
         # Timer Qt pour drainer la file dans le thread principal
         self._timer = QTimer()
         self._timer.setInterval(50)
-        self._timer.timeout.connect(self._drain)
+        self._timer.timeout.connect(self._on_timer)
 
     def install(self):
         if self._thread is not None:
@@ -84,9 +105,39 @@ class WheelHook:
     def uninstall(self):
         self._timer.stop()
         if self._thread is not None:
-            ctypes.windll.user32.PostThreadMessageW(
-                self._thread.ident, 0x0012, 0, 0  # WM_QUIT
-            )
+            ctypes.windll.user32.PostThreadMessageW(self._thread.ident, WM_QUIT, 0, 0)
+
+    def _on_timer(self):
+        self._drain()
+        self._update_hook()
+
+    def _update_hook(self):
+        """Pose ou retire le hook selon la place du curseur. Relu à chaque
+        passage du timer plutôt qu'à l'entrée et à la sortie du combo : une
+        fenêtre qui s'ouvre ou se ferme sous un curseur immobile, ou un combo
+        détruit, ne laisse jamais le hook dans un mauvais état."""
+        pos = QCursor.pos()
+        wanted = any(self._needs_hook(target, pos) for target in list(self._targets))
+        if wanted == self._wanted:
+            return
+        self._wanted = wanted
+        # Thread pas encore prêt : il lit _wanted en démarrant
+        if self._ready.is_set():
+            ctypes.windll.user32.PostThreadMessageW(self._thread.ident, WM_APP, 0, 0)
+
+    @staticmethod
+    def _needs_hook(target, gpos):
+        """Vrai si la molette sur `target` a besoin du hook : curseur dessus,
+        aucune autre fenêtre par-dessus, et fenêtre inactive (Qt livre lui-même
+        la molette à la fenêtre active)."""
+        try:
+            if not target.isVisible() or not target.rect().contains(target.mapFromGlobal(gpos)):
+                return False
+            top = target.window()
+            return (top is not QApplication.activeWindow()
+                    and _root_window_at(gpos.x(), gpos.y()) == int(top.winId()))
+        except RuntimeError:
+            return False  # widget C++ déjà détruit
 
     # ── thread du hook — doit être ULTRA rapide ───────────────────────────────
     def _run(self):
@@ -99,20 +150,28 @@ class WheelHook:
             return _CallNextHookEx(self._hook, nCode, wParam, lParam)
 
         self._proc = HOOKPROC(hook_proc)
-        self._hook = ctypes.windll.user32.SetWindowsHookExW(
-            WH_MOUSE_LL, self._proc, None, 0
-        )
-
         msg = ctypes.wintypes.MSG()
+        # Crée la file de messages du thread : PostThreadMessageW échoue sans elle
+        ctypes.windll.user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)
+        self._ready.set()
         while True:
+            self._apply_wanted()
             r = ctypes.windll.user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
             if r == 0 or r == -1:
                 break
             ctypes.windll.user32.TranslateMessage(ctypes.byref(msg))
             ctypes.windll.user32.DispatchMessageW(ctypes.byref(msg))
 
-        if self._hook:
-            ctypes.windll.user32.UnhookWindowsHookEx(self._hook)
+        self._wanted = False
+        self._apply_wanted()
+
+    def _apply_wanted(self):
+        """Pose ou retire le hook, dans son thread : Windows l'appelle depuis
+        la boucle de messages du thread qui l'a posé."""
+        if self._wanted and not self._hook:
+            self._hook = _SetWindowsHookEx(WH_MOUSE_LL, self._proc, None, 0)
+        elif self._hook and not self._wanted:
+            _UnhookWindowsHookEx(self._hook)
             self._hook = None
 
     # ── thread Qt — traite les événements en attente ──────────────────────────
@@ -140,7 +199,6 @@ class WheelHook:
     def _dispatch(self, gx, gy, delta):
         from PySide6.QtCore import QPoint, QPointF, Qt
         from PySide6.QtGui import QWheelEvent
-        from PySide6.QtWidgets import QApplication
         gpos = QPoint(gx, gy)
         # Fenêtre modale ApplicationModal : bloquer tout
         widget_at = QApplication.widgetAt(gpos)

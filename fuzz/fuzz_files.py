@@ -48,6 +48,8 @@ Contrôles, entrée par entrée, comme le fait le chargeur (LoadWorker) :
 - « Réduire le poids des pages des BD » (cible zip, trois CBZ sur dix) :
   compress_cbz_pages refuse l'archive en la laissant intacte, ou la réécrit
   avec tous ses fichiers, lisibles ;
+- « Supprimer les tags dans toutes les BD d'un dossier » (mêmes proportions) : remove_tags laisse l'archive
+  intacte, ou la réécrit sans les seules copies du tag ;
 - archives mal nommées (cible chaine, une entrée sur trois) : archive abîmée
   sous une extension d'archive tirée au hasard ; détection
   (misnamed_real_kind, d'accord avec detect_archive_type), Bibliothèque
@@ -221,6 +223,7 @@ def load_app():
          "ReplacementPendingError", "STALE_TEMP_AGE", "_ERROR_UNABLE_TO_MOVE_REPLACEMENT",
          "_ERROR_UNABLE_TO_MOVE_REPLACEMENT_2", "_REPLACEFILE_IGNORE_MERGE_ERRORS",
          "check_free_space", "DiskSpaceError", "estimate_cbz_size", "file_signature",
+         "replace_file_atomically", "estimate_archive_copy_size",
          # Bibliothèque (library_db) : cible chaine, archives mal nommées
          "safe_join", "walk_without_links", "_is_link_or_junction"],
         os=os, threading=threading, zipfile=zipfile, time=time,
@@ -733,6 +736,26 @@ def _read_like_the_loader(app, data, path, kind):
     return data, f"{count} pages lues"
 
 
+def _check_page_preview(path, data, limit):
+    """Aperçu de la compression : toute page montrée ou refusée proprement,
+    archive intacte."""
+    from modules.qt import error_log
+    from modules.qt.page_preview import ComicPages
+    source = ComicPages(path, lambda dims: (max(dims), {}), lambda: False)
+    try:
+        count, _first = source.open()
+        for index in range(min(count, 3)):
+            source.compress(source.read(index), limit, lambda: False)
+    except MemoryError:
+        return
+    except Exception as e:  # noqa: BLE001
+        if not error_log.is_expected_error(e):
+            raise Finding(f"aperçu({limit}) lève {type(e).__name__}: {e}") from e
+    with open(path, "rb") as f:
+        if f.read() != data:
+            raise Finding("aperçu : archive modifiée")
+
+
 def _check_page_weight(rng, work, data):
     """« Réduire le poids des pages des BD » une archive abîmée : refusée, elle reste
     intacte ; réécrite, elle garde tous ses fichiers et reste lisible."""
@@ -763,9 +786,53 @@ def _check_page_weight(rng, work, data):
         if zf.testzip() is not None:
             raise Finding(f"{what} : CBZ écrit illisible")
     _write(work, ".pages.cbz", data)
+    _check_page_preview(path, data, limit)
     with open_zip(path) as zf:
         if files != sum(1 for i in zf.infolist() if not i.is_dir()):
             raise Finding(f"{what} : fichiers perdus ou en trop")
+
+
+def _check_tag_removal(rng, work, data):
+    """« Supprimer les tags dans toutes les BD d'un dossier » sur une archive abîmée, dont une page tirée au
+    hasard sert de tag : refusée ou sans tag, elle reste intacte ; réécrite, elle
+    ne perd que des copies de ce tag et reste lisible."""
+    from modules.qt import error_log
+    from modules.qt.archive_members import open_archive
+    from modules.qt.converted_cbz import write_cbz
+    from modules.qt.page_tag_removal import remove_tags
+    from modules.qt.page_tags import TagIndex, image_part
+    path = _write(work, ".tags.cbz", data)
+
+    def contents():
+        with open_archive(path, "CBZ") as archive:
+            return [archive.read(m) for m in archive.images()], len(archive.files())
+
+    try:
+        images, files = contents()
+    except Exception:  # noqa: BLE001
+        images, files = [], 0       # refusée par le lecteur, contrôlé ailleurs
+    tag = rng.choice(images) if images else b"Aaaa"
+    try:
+        result = remove_tags(path, "CBZ", TagIndex([tag]), write_cbz, None, None,
+                             permanent=True, zip_kwargs={"compression": 0})
+    except MemoryError:
+        return
+    except Exception as e:  # noqa: BLE001
+        if not error_log.is_expected_error(e):
+            raise Finding(f"remove_tags lève {type(e).__name__}: {e}") from e
+        result = None
+    with open(path, "rb") as f:
+        after = f.read()
+    if result is None or not result.removed:
+        if after != data:
+            raise Finding("remove_tags : archive modifiée sans tag supprimé")
+        return
+    images_after, files_after = contents()
+    kept = [d for d in images if image_part(d) != image_part(tag)]
+    if images_after != kept:
+        raise Finding("remove_tags : pages perdues, ou tags restants")
+    if files_after != files - (len(images) - len(kept)):
+        raise Finding("remove_tags : fichiers perdus ou en trop")
 
 
 def check_zip(app, rng, seeds, work):
@@ -780,6 +847,8 @@ def check_zip(app, rng, seeds, work):
     # En dernier : réécrit l'entrée sur le disque
     if kind == "CBZ" and rng.random() < 0.3:
         _check_page_weight(rng, work, data)
+    if kind == "CBZ" and rng.random() < 0.3:
+        _check_tag_removal(rng, work, data)
     return outcome
 
 

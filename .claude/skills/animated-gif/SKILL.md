@@ -1,6 +1,6 @@
 ---
 name: animated-gif
-description: Localiser ou modifier la création/édition de GIF animé dans MosaicView (assemblage d'images en GIF en arrière-plan, ré-édition par extraction des frames en arrière-plan, suivi du GIF d'origine pendant « Modifier », délai de chaque image et délai commun, boucle, question garder/remplacer après « Modifier », pages trop grandes pour un GIF). Utiliser dès qu'une tâche touche à animated_gif_dialog_qt.py (AnimatedGifDialog, _ThumbWidget, _DelaySpin, _NumberSpin, _GifWorker, _GifExtractWorker, _extract_then_open, _on_document_changed/_follow_edited_gif, GifOriginalDialog), gif_writer.py (build_gif, frame_delay, next_gif_name, pages_left_out, too_large_for_gif, GIF_MAX_SIDE), is_animated_gif/get_gif_frame, aux menus "Créer un GIF animé" / "Modifier le GIF animé", ou à l'icône GIF animé de la colonne d'icônes.
+description: Créer ou modifier un GIF animé (images, délais, boucle, taille maximale). Utiliser pour animated_gif_dialog_qt.py, gif_writer.py, is_animated_gif, get_gif_frame, « Créer / Modifier le GIF animé ».
 ---
 
 # GIF animé — MosaicView

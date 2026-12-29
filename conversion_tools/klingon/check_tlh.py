@@ -50,7 +50,7 @@ Bruno Aublet Claude Anthropic AI Distillat Gemini Flash Wilhelm Wikipedia WAV Ex
 qolqoS Alcarin Sindarin Quenya Vibe Coding CDisplayEx YACReader MB Mo Ko KB GB TB px fps MP bit bits rarfile fitz pip install
 MOBI AZW3 AZW PRC DRM azw res mobi azw3 prc
 DjVu DJVU DJV djvu djv rs
-ico cbz cbr cb7 cbt pdf nfo xml json txt mvdb pywin32 win32print PIL gamma Alpha Plus Minus D L LA P V C X Y Z A I T B G M MA PG R
+ico cbz cbr cb7 cbt pdf nfo xml json txt mvdb mvtags pywin32 win32print PIL gamma Alpha Plus Minus D L LA P V C X Y Z A I T B G M MA PG R
 O Q S W F1 ch
 Assets Releases v
 Program Files Thumbnails MosaicViewThumbnails dll AES

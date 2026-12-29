@@ -1,6 +1,6 @@
 ---
 name: file-picker
-description: Localiser ou modifier la fenêtre de choix d'un fichier ou d'un dossier de MosaicView (non modale, à la place des boîtes de Windows QFileDialog.get*(), interdites) — ouverture, enregistrement, choix de dossier, volet des emplacements et arborescence des dossiers (dépliage jusqu'au dossier affiché, surveillance des dossiers et des lecteurs), Nouveau dossier, Renommer, Supprimer (corbeille), message d'erreur. Utiliser dès qu'une tâche touche à file_picker_qt.py (FilePickerWindow, ask_open_file, ask_open_files, ask_save_file, ask_directory, file_filter, file_filter_text, _FileProxy, _RenameDelegate), file_picker.py (start_location, resolve, with_extension, open_file_under, drive_label, subfolders, path_parts, drive_roots, NavigationHistory…), _reveal_in_places, _sync_children, _sync_drives, aux clés dialogs.file_picker.*, ou à tout nouveau choix de fichier ou de dossier dans l'application.
+description: Fenêtre de choix d'un fichier ou d'un dossier, à la place de QFileDialog (interdit). Utiliser pour file_picker_qt.py, file_picker.py, ask_open_file, ask_save_file, ask_directory, ou tout nouveau choix de fichier ou de dossier.
 ---
 
 # Fenêtre de choix d'un fichier ou d'un dossier — MosaicView

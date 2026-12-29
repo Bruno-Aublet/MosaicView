@@ -59,12 +59,13 @@ def apply_app_theme(app):
     tip_bg     = theme["tooltip_bg"]
     tip_fg     = theme["tooltip_fg"]
     sel_bg     = "#3a7bd5"
+    from modules.qt.font_loader import resource_path
     from modules.qt.font_manager_qt import get_current_font
     cur_font   = get_current_font(9)
     tip_font   = cur_font.family()
     menu_font  = cur_font.family()
 
-    # Palette Qt — contrôle les couleurs natives de Fusion (boutons radio, checkboxes, etc.).
+    # Palette Qt — contrôle les couleurs natives de Fusion.
     # Posée AVANT la feuille de style : setStyleSheet fige la palette alors
     # courante sur les widgets sans couleur dans la feuille (bouton « … » de
     # la barre de menus), qui garderaient sinon les couleurs du thème précédent.
@@ -81,6 +82,12 @@ def apply_app_theme(app):
     palette.setColor(QPalette.HighlightedText, QColor("#ffffff"))
     app.setPalette(palette)
 
+    # Boutons radio et cases à cocher : dessinés ici pour toutes les fenêtres,
+    # ceux de Fusion se voyant à peine en thème sombre. Grisé, un rond non
+    # choisi ou une case non cochée reste creux : plein, il se lirait comme choisi.
+    # Chemin de la coche entre guillemets : sans eux, Qt ne lit pas une url()
+    # qui contient une espace (dossier d'installation).
+    checkmark = resource_path("icons/checkmark_white.png").replace("\\", "/")
     app.setStyleSheet(f"""
         QMainWindow {{ background: {bg}; }}
         #leftPanel  {{ background: {toolbar}; }}
@@ -144,6 +151,47 @@ def apply_app_theme(app):
         }}
         QRadioButton {{
             color: {text};
+            spacing: 6px;
+        }}
+        QRadioButton::indicator {{
+            width: 14px;
+            height: 14px;
+            border: 1px solid {text};
+            border-radius: 8px;
+            background: {bg};
+        }}
+        QRadioButton::indicator:checked {{
+            background: #4a90d9;
+        }}
+        QRadioButton::indicator:disabled {{
+            border: 1px solid {theme["disabled"]};
+        }}
+        QRadioButton::indicator:checked:disabled {{
+            background: {theme["disabled"]};
+        }}
+        QCheckBox {{
+            color: {text};
+            spacing: 6px;
+        }}
+        QCheckBox:disabled {{
+            color: {theme["disabled"]};
+        }}
+        QCheckBox::indicator {{
+            width: 14px;
+            height: 14px;
+            border: 1px solid {text};
+            border-radius: 3px;
+            background: {bg};
+        }}
+        QCheckBox::indicator:checked {{
+            background: #4a90d9;
+            image: url("{checkmark}");
+        }}
+        QCheckBox::indicator:disabled {{
+            border: 1px solid {theme["disabled"]};
+        }}
+        QCheckBox::indicator:checked:disabled {{
+            background: {theme["disabled"]};
         }}
         QScrollBar:vertical {{
             background: {bg};

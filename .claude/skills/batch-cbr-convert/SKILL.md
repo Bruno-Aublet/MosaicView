@@ -1,6 +1,6 @@
 ---
 name: batch-cbr-convert
-description: Localiser ou modifier la conversion par lot CBR→CBZ (dépendance rarfile). Utiliser dès qu'une tâche touche à batch_convert_cbr_to_cbz ou au traitement "Conversion en lot de fichiers CBR en CBZ".
+description: Lot de conversion CBR en CBZ (rarfile). Utiliser pour batch_convert_cbr_to_cbz.
 ---
 
 # Conversion par lot CBR→CBZ — MosaicView

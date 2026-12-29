@@ -1,6 +1,6 @@
 ---
 name: verify-translation
-description: Vérifie la qualité de traductions existantes dans locales/*.json (contamination, exactitude vs le français de référence, cohérence terminologique). Trois modes — "par langue" (défaut, un fichier entier à la fois selon une rotation persistée), "par clés" (une poignée de clés nommées, vérifiées dans toutes les langues) et "langue fictive" (audit complet de tlh.json, sjn.json ou qya.json avec leur lexique de référence). À invoquer sur demande explicite ("vérifie une traduction", "vérifie les clés X, Y", "audit complet du klingon", "/verify-translation"), et d'office en mode "par clés" après chaque ajout ou modification de traductions (skill add-translation), avec correction immédiate des anomalies.
+description: Vérifie des traductions de locales/*.json, par langue, par clés ou langue fictive entière. À invoquer sur demande, et d'office en mode « par clés » après chaque ajout ou modification de traductions, avec correction immédiate.
 ---
 
 # Vérification qualité des traductions — MosaicView
@@ -79,7 +79,7 @@ Pour chaque section top-level (`buttons`, `dialogs`, `messages`, etc.), comparer
 
 ### Cocher les cases du fichier de suivi `audit_traduction_<code>.md`
 
-Quand un groupe est entièrement corrigé, cocher toutes ses cases d'un coup avec **une seule commande `sed` limitée au bloc du groupe** — jamais avec Edit (il faudrait renvoyer tout le bloc deux fois, avant et après : très coûteux en tokens sur les gros groupes), jamais une édition par case. C'est la seule exception à la règle « pas de script shell pour réécrire un fichier » de `CLAUDE.md`.
+Quand un groupe est entièrement corrigé, cocher toutes ses cases d'un coup avec **une seule commande `sed` limitée au bloc du groupe** — jamais avec Edit (il faudrait renvoyer tout le bloc deux fois, avant et après : très coûteux en tokens sur les gros groupes), jamais une édition par case. C'est l'exception 1 à la règle « pas de script pour réécrire un fichier » de `CLAUDE.md` ; la retraduction complète d'une langue fictive (section 6) est l'exception 3.
 
 Le bloc d'un groupe va de son titre `## X —` jusqu'au titre du groupe suivant ; pour le dernier groupe (E), jusqu'à la fin du fichier (`$`) :
 ```bash

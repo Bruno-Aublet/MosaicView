@@ -1,11 +1,11 @@
 ---
 name: duplicate-detection
-description: Localiser ou modifier la détection des pages en double d'une même archive (hash MD5, badge vignette, indicateur statusbar, pastille minimap). Utiliser dès qu'une tâche touche à entry["_hash"], recompute_duplicate_groups, ou à la fenêtre "Doublons".
+description: Pages en double d'une BD (badge, indicateur, fenêtre « Doublons »). Utiliser pour entry["_hash"], recompute_duplicate_groups.
 ---
 
 # Détection des doublons de page — MosaicView
 
-Détecte les pages **strictement identiques** (hash MD5 exact sur `entry["bytes"]`) au sein d'une même archive ouverte. Ne détecte pas les quasi-doublons (recadrage, recompression, résolution différente) — uniquement une correspondance binaire exacte.
+Détecte les pages **strictement identiques** (hash MD5 exact sur `entry["bytes"]`) au sein d'une même archive ouverte. Ne détecte pas les quasi-doublons (recadrage, recompression, résolution différente) — uniquement une correspondance binaire exacte. Même principe, mais entre une BD et les tags enregistrés par l'utilisateur : skill `page-tags`.
 
 ## Cœur du mécanisme — `modules/qt/duplicate_detection_qt.py`
 
@@ -17,7 +17,7 @@ Toute la logique de calcul et la fenêtre de gestion vivent dans ce seul fichier
   - Les entrées non-image ou corrompues (`is_corrupted`) sont explicitement exclues (`_hash = None`, `_is_duplicate = False`) — voir skill `corrupted-images` pour la détection/l'affichage/le remplacement de ces entrées.
 - **`get_duplicate_groups(state)`** : appelle `recompute_duplicate_groups` puis retourne une liste de groupes `[(real_idx, entry), ...]`, chaque groupe trié par `real_idx` croissant, groupes eux-mêmes triés par `real_idx` de leur première page. Utilisé pour peupler la fenêtre de gestion.
 - **`has_any_duplicate(state)`** : recalcule puis retourne `True`/`False` — utilisé partout où on doit juste savoir s'il faut activer/afficher quelque chose (menus, indicateur statusbar), sans construire la liste complète.
-- **`delete_pages(state, pages, save_state, render_mosaic, refresh_tabs=None)`** : supprime ces entrées, retrouvées par identité au moment de l'appel. C'est elle qu'appelle la fenêtre de doublons. Une page déjà retirée est ignorée, et rien n'est ajouté à l'historique si plus aucune n'est présente.
+- **`delete_pages(state, pages, save_state, render_mosaic, refresh_tabs=None)`** : supprime ces entrées, retrouvées par identité au moment de l'appel. Appelée par la fenêtre de doublons et par « Rechercher les tags dans cette BD » (skill `page-tags`). Une page déjà retirée est ignorée, et rien n'est ajouté à l'historique si plus aucune n'est présente.
 - **`delete_entries_by_index(state, indices, save_state, render_mosaic, refresh_tabs=None)`** : suppression par liste d'indices explicite (indépendante de `state.selected_indices`), appelée par `delete_pages`, à positions calculées à l'instant même. Suit le pattern standard : `save_state()` avant, sans `force` (skill `undo-redo`), `sync_pages_in_xml_data`, `save_state(force=True)` après, `render_mosaic`. Sans effet si une opération en arrière-plan tourne sur le document (`state.operation_running()`, skill `undo-redo`) : la fenêtre des doublons est non modale.
 
 ### Cache `_hash` — invalidation obligatoire à toute modification de `entry["bytes"]`
@@ -67,6 +67,7 @@ Dans `_paint_overlays()` : pour chaque entrée avec `_is_duplicate`, dessine `_g
 - **Ajouter une nouvelle surface d'affichage** (ex. un badge dans un autre widget) : lire `entry.get("_is_duplicate")` après un appel à `recompute_duplicate_groups(state)` (ou `has_any_duplicate`/`get_duplicate_groups` qui l'appellent déjà) — ne jamais lire `_is_duplicate` sans être sûr qu'un recalcul a eu lieu depuis la dernière modification de `bytes`.
 - **Icônes** : `icons/Duplicates 8.png` (marge réduite, mosaïque) et `icons/Duplicates 20.png` (marge large, minimap/statusbar) — respecter cette convention de nommage si une variante supplémentaire est ajoutée.
 - Respecter les 9 règles UI Qt obligatoires du CLAUDE.md pour toute modification de `_DuplicatesWindow` (non-modale déjà en place, ne pas régresser).
+- **Mode d'emploi** : les doublons ont leur propre section (`help.duplicates_content`), à tenir à jour si le comportement change — skill `user-guide`.
 
 ## Pièges connus
 

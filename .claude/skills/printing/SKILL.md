@@ -1,6 +1,6 @@
 ---
 name: printing
-description: Localiser ou modifier l'impression Windows de MosaicView (sélection ou BD entière via le PhotoPrintingWizard du Shell). Utiliser dès qu'une tâche touche à printing_qt.py, print_selection/print_all, ou aux boutons/menus "Imprimer".
+description: Impression de la sélection ou de la BD. Utiliser pour printing_qt.py, print_selection, print_all.
 ---
 
 # Impression Windows — MosaicView

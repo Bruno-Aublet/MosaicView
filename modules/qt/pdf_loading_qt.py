@@ -736,6 +736,32 @@ def _pdf_persistent_process(in_queue, out_queue):
         gc.collect()
         out_queue.send(('done',) if found or unreadable else ('no_images',))
 
+    def _batch_page(page_num):
+        """(octets, dégât) d'une page telle que la conversion en lot l'écrit :
+        son image telle quelle si elle est tout son contenu, sinon la page
+        rendue en JPEG. dégât : avertissement de MuPDF sur une image abîmée."""
+        _forget_warnings()
+        page = doc[page_num]
+        image_list = page.get_images(full=True)
+        detected_dpi = 300
+        if image_list:
+            detected_dpi, _real_dpi, best_xref = page_resolution(doc, page, image_list)
+            # Image reprise telle quelle seulement si elle est
+            # tout le contenu de la page (raw_page_image)
+            try:
+                raw_image_bytes = raw_page_image(doc, page, image_list, best_xref)
+            except Exception:
+                raw_image_bytes = None
+            if raw_image_bytes is not None:
+                return raw_image_bytes, _page_damage(page)
+        mat = fitz.Matrix(detected_dpi / 72.0, detected_dpi / 72.0)
+        pix = page.get_pixmap(matrix=mat, alpha=False)
+        img = PILImage.frombytes("RGB", [pix.width, pix.height], pix.samples)
+        pix = None
+        buf = io.BytesIO()
+        _save_page_jpeg(img, buf)
+        return buf.getvalue(), _page_damage(page)
+
     # ── boucle principale du process ──────────────────────────────────────────
     while True:
         try:
@@ -890,49 +916,16 @@ def _pdf_persistent_process(in_queue, out_queue):
                 total_pages = len(doc)
                 for page_num in range(total_pages):
                     try:
-                        _forget_warnings()
-                        page            = doc[page_num]
-                        image_list      = page.get_images(full=True)
-                        raw_image_bytes = None
-
-                        if image_list:
-                            detected_dpi, _real_dpi, best_xref = page_resolution(doc, page, image_list)
-
-                            # Image reprise telle quelle seulement si elle est
-                            # tout le contenu de la page (raw_page_image)
-                            try:
-                                raw_image_bytes = raw_page_image(doc, page, image_list, best_xref)
-                            except Exception:
-                                raw_image_bytes = None
-                        else:
-                            detected_dpi = 300
-
+                        data, damage = _batch_page(page_num)
                         filename = filenames_list[page_num] if page_num < len(filenames_list) else f"{page_num + 1:04d}.jpg"
                         pct = (page_num + 1) / total_pages * 100
-
-                        if raw_image_bytes is not None:
-                            damage = _page_damage(page)
-                            if damage:
-                                out_queue.send(('page_error', page_num, damage[:200]))
-                                continue
-                            out_queue.send(('batch_page', filename, raw_image_bytes, pct, page_num + 1, total_pages))
-                            continue
-
-                        mat = fitz.Matrix(detected_dpi / 72.0, detected_dpi / 72.0)
-                        pix = page.get_pixmap(matrix=mat, alpha=False)
-                        img = PILImage.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                        pix = None
-                        buf = io.BytesIO()
-                        _save_page_jpeg(img, buf)
-                        img = None
                         # Le PDF serait supprimé après la conversion : sa page
                         # abîmée compte comme une erreur, qui le fait conserver.
-                        damage = _page_damage(page)
                         if damage:
                             out_queue.send(('page_error', page_num, damage[:200]))
                             continue
-                        out_queue.send(('batch_page', filename, buf.getvalue(), pct, page_num + 1, total_pages))
-                        buf = None
+                        out_queue.send(('batch_page', filename, data, pct, page_num + 1, total_pages))
+                        data = None
                         if (page_num + 1) % 10 == 0:
                             gc.collect()
                     except Exception as e:
@@ -946,6 +939,43 @@ def _pdf_persistent_process(in_queue, out_queue):
             except Exception as e:
                 _send_request_error(out_queue, e)
             doc = None
+
+        elif kind == 'preview_page':
+            # Une seule page, comme la conversion en lot l'écrirait (aperçu de
+            # la compression). Document refermé avant la réponse : le PDF n'est
+            # pas verrouillé entre deux pages.
+            _, filepath, page_num = msg
+            try:
+                _open_doc(filepath)
+                if doc.needs_pass:
+                    reply = ('password_error',)
+                elif len(doc) == 0:
+                    reply = ('empty_pdf',)
+                else:
+                    sizes = []
+                    for pn in range(len(doc)):
+                        try:
+                            rect = doc[pn].rect
+                            sizes.append((rect.width, rect.height))
+                        except Exception:
+                            sizes.append(None)
+                    try:
+                        data, damage = _batch_page(page_num)
+                    except Exception as e:
+                        # Page que la conversion en lot signalerait aussi
+                        data, damage = None, str(e) or type(e).__name__
+                    reply = (('page_error', page_num, damage[:200]) if damage
+                             else ('preview_page', data, sizes))
+                doc.close()
+                doc = None
+                gc.collect()
+                out_queue.send(reply)
+                reply = data = None
+            except _CHANNEL_CLOSED:
+                return  # arrêt demandé par l'application, voir _CHANNEL_CLOSED
+            except Exception as e:
+                _send_request_error(out_queue, e)
+                doc = None
 
         elif kind == 'discard':
             if doc is not None:

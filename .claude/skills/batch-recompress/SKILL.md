@@ -1,6 +1,6 @@
 ---
 name: batch-recompress
-description: Localiser ou modifier la recompression ZIP en lot des CBZ (réécrit chaque CBZ au niveau de compression configuré, sans conversion ni suppression). Utiliser dès qu'une tâche touche à batch_recompress_cbz, recompress_files, batch_recompress_cbz_confirm, _run_recompress (lancé seul ou comme dernière étape de la conversion complète) ou au traitement "Réenregistrer les CBZ au taux ZIP par défaut".
+description: Lot « Réenregistrer les CBZ au taux ZIP par défaut ». Utiliser pour batch_recompress_cbz, recompress_files, _run_recompress.
 ---
 
 # Recompression ZIP en lot — MosaicView

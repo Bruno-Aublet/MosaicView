@@ -1,6 +1,6 @@
 ---
 name: rotate-flip
-description: Localiser ou modifier la rotation 90° gauche/droite et le miroir horizontal/vertical des images sélectionnées de la mosaïque. Utiliser dès qu'une tâche touche à rotate_entry_data/flip_entry_data (image_ops.py) ou image_transforms_qt.py.
+description: Rotation à 90° et miroir des pages sélectionnées. Utiliser pour image_transforms_qt.py, rotate_entry_data, flip_entry_data.
 ---
 
 # Rotation et miroir — MosaicView

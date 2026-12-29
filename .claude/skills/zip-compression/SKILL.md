@@ -1,6 +1,6 @@
 ---
 name: zip-compression
-description: Localiser ou modifier le choix du mode/niveau de compression ZIP (STORED vs DEFLATED) à l'écriture des CBZ. Utiliser dès qu'une tâche touche à zip_compression_level, zip_compression_kwargs, ou à l'indicateur ZIP de la statusbar.
+description: Niveau de compression ZIP des CBZ et son indicateur. Utiliser pour zip_compression_level, zip_compression_kwargs.
 ---
 
 # Compression ZIP des CBZ — MosaicView

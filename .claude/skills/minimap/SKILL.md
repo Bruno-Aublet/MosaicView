@@ -1,6 +1,6 @@
 ---
 name: minimap
-description: Localiser ou modifier la minimap de MosaicView (panneau latéral droit, aperçu réduit de la grille avec rectangle de zone visible navigable, style VS Code ; mêmes badges et cadres que la mosaïque, pages « Supprimée » comprises : badge, grisé si la visionneuse les saute). Utiliser dès qu'une tâche touche à minimap_widget_qt.py, MinimapWidget, _paint_overlays, au chevron minimap de la barre de menu, ou à une nouvelle marque de vignette à reproduire dans la minimap.
+description: Minimap (aperçu réduit de la grille à droite, mêmes badges et cadres que la mosaïque). Utiliser pour minimap_widget_qt.py, MinimapWidget, son chevron, ou toute nouvelle marque de vignette.
 ---
 
 # Minimap — MosaicView

@@ -1,6 +1,6 @@
 ---
 name: batch-pdf-convert
-description: Localiser ou modifier la conversion par lot PDF→CBZ de MosaicView (process PyMuPDF dédié au lot, détection DPI, owner-password). Utiliser dès qu'une tâche touche à batch_convert_pdf_to_cbz ou au traitement "Conversion en lot de fichiers PDF en CBZ".
+description: Lot de conversion PDF en CBZ (process PyMuPDF dédié, DPI). Utiliser pour batch_convert_pdf_to_cbz.
 ---
 
 # Conversion par lot PDF→CBZ — MosaicView

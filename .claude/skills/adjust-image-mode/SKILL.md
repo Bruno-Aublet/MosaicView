@@ -1,6 +1,6 @@
 ---
 name: adjust-image-mode
-description: Localiser ou modifier la fonction "Mode d'image" (RGB/RGBA/L/LA/CMYK/1 bit/P), migrée dans la barre d'outils de la visionneuse principale (image_mode_tool_qt.py). Utiliser dès qu'une tâche touche à settings['image_mode'], image_mode_tool_qt.py, ou aux radios de mode d'image de la barre d'outils.
+description: Outil « Mode d'image » de la visionneuse (RGB/RGBA/L/LA/CMYK/1 bit/P). Utiliser pour image_mode_tool_qt.py, settings['image_mode'].
 ---
 
 # Ajustement "Mode d'image" — MosaicView

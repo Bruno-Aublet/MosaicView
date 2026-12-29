@@ -1,6 +1,6 @@
 ---
 name: page-merge
-description: Localiser ou modifier la fusion/jointure de pages (assemblage d'images sélectionnées en une planche, disposition 2D par glisser-déposer, ajustement de taille, jointure d'images animées frame par frame). Utiliser dès qu'une tâche touche à merge_dialog_qt.py, MergeDialog, merge_images_2d, merge_animated_2d, animations_joinable, ou open_merge_window.
+description: Joindre plusieurs pages, animées comprises, en une seule (disposition 2D). Utiliser pour merge_dialog_qt.py, MergeDialog, merge_images_2d, merge_animated_2d.
 ---
 
 # Fusion / jointure de pages — MosaicView

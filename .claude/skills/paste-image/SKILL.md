@@ -1,6 +1,6 @@
 ---
 name: paste-image
-description: Localiser ou modifier l'outil "Coller une image" de la barre d'outils flottante de la visionneuse principale — collage depuis le presse-papiers système, glisser-déposer depuis une mosaïque ou l'Explorateur Windows, Ctrl+C/Ctrl+V dédiés à la visionneuse. Utiliser dès qu'une tâche touche à paste_image_tool_qt.py, à l'icône "paste_image" de la barre, au grisage live selon le contenu du presse-papiers, ou au refus du collage sur une page à plusieurs images (_paste_image_refused_on_current_page).
+description: Outil « Coller une image » sur la page affichée dans la visionneuse (presse-papiers, glisser-déposer, Ctrl+C/V de la visionneuse). Utiliser pour paste_image_tool_qt.py.
 ---
 
 # Coller une image — MosaicView

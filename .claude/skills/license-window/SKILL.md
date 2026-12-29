@@ -1,6 +1,6 @@
 ---
 name: license-window
-description: Localiser ou modifier la fenêtre de licence de MosaicView (résumé cliqué depuis le copyright, accès aux licences complètes GPL/UnRAR/7-Zip/miniz/djvu-rs/pIqaD/Tengwar). Utiliser dès qu'une tâche touche à license_dialog_qt.py ou au copyright "© Bruno Aublet 2025-2026" cliquable.
+description: Fenêtre des licences (MosaicView et composants embarqués), ouverte par le copyright. Utiliser pour license_dialog_qt.py, licenses/, une nouvelle bibliothèque embarquée.
 ---
 
 # Fenêtre de licence — MosaicView

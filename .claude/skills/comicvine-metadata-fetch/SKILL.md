@@ -1,6 +1,6 @@
 ---
 name: comicvine-metadata-fetch
-description: Localiser ou modifier la récupération de métadonnées en ligne depuis l'API ComicVine (recherche de série, choix d'issue, URL directe, clé API, couvertures décodées par Pillow seulement : _bytes_to_pixmap). Utiliser dès qu'une tâche touche à comicvine_scraper.py, comicvine_dialog_qt.py, ou write_comic_metadata_from_scraper.
+description: Métadonnées en ligne depuis l'API ComicVine (recherche, numéro, URL directe, clé API, couvertures). Utiliser pour comicvine_scraper.py, comicvine_dialog_qt.py, write_comic_metadata_from_scraper.
 ---
 
 # Récupération de métadonnées ComicVine — MosaicView

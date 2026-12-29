@@ -1,6 +1,6 @@
 ---
 name: recent-items
-description: Localiser ou modifier les fichiers récents et bases de bibliothèque récentes de MosaicView. Utiliser dès qu'une tâche touche à recent_files.py, recent_dbs.py, ou aux sous-menus "Fichiers récents"/"Bases de données récentes".
+description: Fichiers récents et bases de données récentes. Utiliser pour recent_files.py, recent_dbs.py.
 ---
 
 # Fichiers récents et bases récentes — MosaicView

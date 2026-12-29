@@ -1,6 +1,6 @@
 ---
 name: wilhelm-scream-easter-egg
-description: Localiser ou modifier l'easter egg sonore du cri de Wilhelm (erreurs système rares et graves uniquement, jamais une validation utilisateur) et son export depuis l'aide. Utiliser dès qu'une tâche touche à easter_eggs_qt.py, play_wilhelm_scream, ou ErrorDialog(play_sound=...).
+description: Cri de Wilhelm, réservé aux erreurs système rares et graves. Utiliser pour easter_eggs_qt.py, play_wilhelm_scream, ErrorDialog(play_sound=...).
 ---
 
 # Easter egg — le cri de Wilhelm — MosaicView
@@ -57,8 +57,9 @@ Le son est joué **à la construction du dialogue**, avant même l'affichage —
 
 ### Sites d'appel actuels (`play_sound=True`)
 
-16 sites répartis dans 5 fichiers (grep `play_sound=True` pour revérifier la liste avant de s'y fier) :
-- **`file_operations_qt.py`** (le plus grand nombre, 11 sites — échecs de sauvegarde/écriture CBZ, opérations fichier qui échouent de façon système).
+16 sites répartis dans 6 fichiers (grep `play_sound=True` pour revérifier la liste avant de s'y fier) :
+- **`page_tags_qt.py`** — échec de l'enregistrement d'un tag (disque plein, dossier protégé ; skill `page-tags`).
+- **`file_operations_qt.py`** (le plus grand nombre, 10 sites — échecs de sauvegarde/écriture CBZ, opérations fichier qui échouent de façon système).
 - **`printing_qt.py`** — erreur d'impression (2 sites).
 - **`clipboard_qt.py`** — échec de copie d'archive complète vers le presse-papiers système.
 - **`comicvine_update_check_qt.py`** — erreur lors de la vérification de mise à jour de métadonnées ComicVine.

@@ -1,6 +1,6 @@
 ---
 name: nfo-editor
-description: Localiser ou modifier la création/édition de fichiers .nfo (fenêtre non-modale unique pour les deux modes ; édition par double-clic sur un .nfo ou par la commande "Modifier le fichier NFO"). Utiliser dès qu'une tâche touche à nfo_dialog_qt.py, show_nfo_dialog, _open_nfo_for_edit, au callback edit_nfo, ou aux commandes "Créer un fichier NFO" / "Modifier le fichier NFO".
+description: Créer ou modifier un fichier .nfo de la BD. Utiliser pour nfo_dialog_qt.py, show_nfo_dialog, _open_nfo_for_edit, edit_nfo.
 ---
 
 # Éditeur de fichier NFO — MosaicView

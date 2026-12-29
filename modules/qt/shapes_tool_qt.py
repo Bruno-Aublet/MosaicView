@@ -576,7 +576,7 @@ class _ShapeOptionsPanel(QWidget):
             f"background: {theme['bg']}; }} "
             f"QCheckBox::indicator:checked {{ background: #555555; "
             f"border: 1px solid {theme['text']}; "
-            f"image: url({checkmark_path}); }} "
+            f'image: url("{checkmark_path}"); }} '
             f"QCheckBox::indicator:disabled {{ border: 1px solid {theme['separator']}; "
             f"background: {theme['separator']}; }}"
         )

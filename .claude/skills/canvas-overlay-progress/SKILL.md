@@ -1,6 +1,6 @@
 ---
 name: canvas-overlay-progress
-description: Localiser ou modifier le label rouge de progression en surimpression ("Chargement en cours..."). Mécanisme central obligatoire pour TOUT indicateur de ce type, jamais réinventer. Utiliser dès qu'une tâche touche à canvas_overlay_qt.py ou show_canvas_text/hide_canvas_text.
+description: Texte rouge de progression sur la mosaïque, mécanisme obligatoire pour tout indicateur de ce type. Utiliser pour canvas_overlay_qt.py, show_canvas_text, hide_canvas_text.
 ---
 
 # Overlay de progression (label rouge) — MosaicView

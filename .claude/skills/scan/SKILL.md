@@ -1,6 +1,6 @@
 ---
 name: scan
-description: Localiser ou modifier la numérisation d'images depuis un scanner physique (WIA), l'ajout du résultat à la mosaïque, ou le dialogue de paramètres de scan. Utiliser dès qu'une tâche touche à scan_wia.py, scan_dialog_qt.py, ScanDialog, ou à la numérisation WIA.
+description: Numérisation depuis un scanner (WIA). Utiliser pour scan_wia.py, scan_dialog_qt.py, ScanDialog.
 ---
 
 # Numérisation (scan) — MosaicView

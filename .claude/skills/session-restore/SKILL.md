@@ -1,6 +1,6 @@
 ---
 name: session-restore
-description: Localiser ou modifier la restauration de session au démarrage de MosaicView (géométrie, thème, sidebar/minimap, reset aux valeurs par défaut). Utiliser dès qu'une tâche touche à session_restore_qt.py, restore_session/save_session, ou au comportement juste après le lancement.
+description: État de la fenêtre retrouvé au démarrage, et remise aux valeurs par défaut. Utiliser pour session_restore_qt.py, restore_session, save_session.
 ---
 
 # Restauration de session — MosaicView

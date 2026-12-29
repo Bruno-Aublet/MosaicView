@@ -114,7 +114,7 @@ def _check_names_size(size):
             f"name too long in the archive: names larger than {MAX_NAMES_SIZE} bytes in total")
 
 
-def _list_7z_members(archive_path):
+def _list_7z_members(archive_path, sizes=None):
     """(fichiers, dossiers) d'une archive 7z, chemins complets séparés par
     « / » ; chaque dossier, vide ou non, terminé par « / » (comme dans un ZIP
     ou un RAR). Une seule lecture de la liste par 7z.exe. Lève une exception
@@ -123,6 +123,10 @@ def _list_7z_members(archive_path):
     ses avertissements (données après la fin de l'archive, en-tête retrouvé)
     sortant en 0, et une conversion qui accepterait une liste douteuse
     supprimerait ensuite la source.
+
+    sizes : dictionnaire rempli, s'il est donné, avec la taille annoncée de
+    chaque fichier (la plus grande pour des homonymes ; absente si 7z ne
+    l'indique pas).
 
     La liste est lue ligne par ligne, jamais capturée d'un coup, et refusée
     (ArchiveListRefusedError, 7z arrêté) au-delà de _LIST_7Z_MAX_BYTES, d'une
@@ -148,13 +152,16 @@ def _list_7z_members(archive_path):
     dirs = []
     names_size = 0
 
-    def _end_of_block(path, attributes):
+    def _end_of_block(path, attributes, size):
         nonlocal names_size
         if path is not None:
             names_size += len(path.encode("utf-16-le", errors="surrogatepass"))
             _check_names_size(names_size)
         if _is_7z_file_block(path, attributes):
-            names.append(path.replace('\\', '/'))
+            name = path.replace('\\', '/')
+            names.append(name)
+            if sizes is not None and size.isdecimal():
+                sizes[name] = max(int(size), sizes.get(name, 0))
         elif _is_7z_dir_block(path, attributes):
             folder = path.replace('\\', '/').strip('/')
             if folder:
@@ -163,6 +170,7 @@ def _list_7z_members(archive_path):
 
     current_path = None
     current_attr = None
+    current_size = ""
     total = 0
     try:
         while True:
@@ -179,13 +187,16 @@ def _list_7z_members(archive_path):
             line = raw.decode("utf-8", errors="replace").strip()
             if not line:
                 # Fin d'un bloc : fichier ou dossier
-                _end_of_block(current_path, current_attr)
+                _end_of_block(current_path, current_attr, current_size)
                 current_path = None
                 current_attr = None
+                current_size = ""
             elif line.startswith("Path = "):
                 current_path = line[7:]
             elif line.startswith("Attributes = "):
                 current_attr = line[13:]
+            elif line.startswith("Size = "):
+                current_size = line[7:]
     except BaseException:
         proc.kill()
         raise
@@ -197,7 +208,7 @@ def _list_7z_members(archive_path):
     if proc.returncode != 0:
         raise ArchiveRefusedError(f"7z returncode {proc.returncode}: not a valid 7z archive")
     # Dernier bloc sans ligne vide finale
-    _end_of_block(current_path, current_attr)
+    _end_of_block(current_path, current_attr, current_size)
     return names, dirs
 
 
@@ -669,6 +680,19 @@ class ArchiveReader:
             return self._handle.read(member.ref)
         return _tar_info_read(self._handle, member.ref)
 
+    def read_start(self, member, size):
+        """Les `size` premiers octets du fichier `member` (moins s'il est plus
+        court), somme de contrôle non vérifiée ; None pour un format dont les
+        fichiers ne se lisent qu'en entier (CBR, CB7, MOBI, DjVu)."""
+        if self.kind in ("CBZ", "EPUB"):
+            from modules.qt.archive_names import check_zip_member_in_file
+            check_zip_member_in_file(self._handle, member.ref)
+            with open_zip_member(self._handle, member.ref) as src:
+                return src.read(size)
+        if self.kind == "CBT":
+            with self._handle.extractfile(member.ref) as src:
+                return src.read(size)
+        return None
 
     def _read_rar_homonym(self, info):
         """Octets d'un fichier du CBR dont le nom est porté par plusieurs

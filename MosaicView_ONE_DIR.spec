@@ -102,6 +102,8 @@ hiddenimports = [
     'modules.qt.target_size',
     'modules.qt.page_weight',
     'modules.qt.page_weight_field_qt',
+    'modules.qt.page_preview',
+    'modules.qt.page_preview_qt',
     'modules.qt.batch_page_weight_qt',
     'modules.qt.menubar_callbacks_qt',
     'modules.qt.animated_gif_dialog_qt',

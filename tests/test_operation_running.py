@@ -145,12 +145,15 @@ FREE_WHILE_BUSY = {
     "lots : fichiers du disque, pas les pages du document ouvert": {
         "batch_convert_cb7_to_cbz", "batch_convert_cbr_to_cbz", "batch_convert_cbt_to_cbz",
         "batch_convert_djvu_to_cbz", "batch_convert_img_to_cbz", "batch_convert_pdf_to_cbz",
-        "batch_metadata", "batch_recompress_cbz", "batch_compress_pages"},
+        "batch_metadata", "batch_recompress_cbz", "batch_compress_pages",
+        "batch_remove_tags"},
     "vérification des extensions, seule ou en tête de la conversion complète en CBZ : "
     "renomme des fichiers, jamais celui d'un panneau en pleine opération "
     "(_files_in_use_except_documents)": {"batch_check_extensions", "batch_convert_all_to_cbz"},
     "fenêtre qui se protège elle-même (delete_entries_by_index relit operation_running)": {
         "show_duplicates_window"},
+    "tags à supprimer, communs à toutes les BD : lisent les pages sans les modifier": {
+        "add_page_tags", "show_page_tags"},
     "réglages, aide, liens, fichiers de l'application hors document": {
         "change_apikey", "check_for_updates", "clear_clipboard_files", "clear_config_file",
         "clear_recent_files", "clear_recent_files_about", "clear_temp_files",

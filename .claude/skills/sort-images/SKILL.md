@@ -1,6 +1,6 @@
 ---
 name: sort-images
-description: Localiser ou modifier le tri des images de la mosaïque (nom, type, poids, largeur, hauteur, résolution, DPI, croissant/décroissant). Utiliser dès qu'une tâche touche à sort_images, sorting.py/sorting_qt.py, ou à un des points d'entrée UI du tri (icône, menu Archives).
+description: Tri des pages (nom, type, poids, dimensions, DPI). Utiliser pour sort_images, sorting.py, sorting_qt.py.
 ---
 
 # Tri des images de la mosaïque — MosaicView

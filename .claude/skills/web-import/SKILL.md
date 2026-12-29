@@ -1,6 +1,6 @@
 ---
 name: web-import
-description: Localiser ou modifier l'import d'images depuis le web (saisie manuelle d'URL, drop d'un lien depuis un navigateur, drop d'un fichier .url/.webloc). Utiliser dès qu'une tâche touche à web_import_qt.py, WebImportDialog, ou _resolve_and_download.
+description: Import d'images depuis le web (URL saisie, lien ou fichier .url/.webloc déposé). Utiliser pour web_import_qt.py, WebImportDialog, _resolve_and_download.
 ---
 
 # Import web — MosaicView

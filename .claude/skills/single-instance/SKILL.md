@@ -1,6 +1,6 @@
 ---
 name: single-instance
-description: Localiser ou modifier le mécanisme single instance de MosaicView (redirection des lancements suivants via named pipe, ouverture des fichiers double-cliqués dans l'instance existante). Utiliser dès qu'une tâche touche à single_instance_qt.py, process_owner.py (compte Windows propriétaire du process qui tient le canal : process_belongs_to_current_user) ou au lancement d'une seconde instance.
+description: Instance unique (un second lancement ou un double-clic ouvre le fichier dans la fenêtre existante). Utiliser pour single_instance_qt.py, process_owner.py.
 ---
 
 # Single instance — MosaicView
@@ -37,6 +37,7 @@ Le suffixe `%USERNAME%` isole les sessions Windows d'une même machine.
 2. Aiguille le chemin via `_open_associated_path(path)`, **le même** que celui du démarrage à froid :
    - chemin vide ou fichier inexistant → rien (simple remontée au premier plan) ;
    - `.mvdb` → `open_library_window(parent_panel=win._panel)` + `lib._action_open_db(path)` — voir skill `library` (la fenêtre Bibliothèque est un singleton jamais détruit, `open_library_window` gère déjà le re-affichage/raise ; `_action_open_db` ferme proprement la base courante avant d'ouvrir la nouvelle) ;
+   - `.mvtags` → `win._active_panel._load_files([path])`, qui ouvre la fenêtre « Tags à supprimer » — voir skill `page-tags` ;
    - extension dans `_COMIC_EXTS` (CBZ/CBR/CB7/CBT/EPUB/PDF, livres MOBI/AZW3 `.mobi`/`.azw`/`.azw3`/`.prc`, documents DjVu `.djvu`/`.djv`, images) → `win._panel._load_files([path])` sur **panel1** — voir skills `archive-image-loading` (routeur `_load_files`) et `panels`. Comportement identique à un drop : si une archive est déjà ouverte, la fusion est proposée (`import_merge_qt`).
 
 Au démarrage à froid (pas d'instance existante), le même `_open_associated_path` est appelé différé de 200 ms (`QTimer.singleShot`) après la construction de la fenêtre.
@@ -72,6 +73,6 @@ Modèle de menace : le pipe créé par MosaicView garde les droits par défaut d
 
 ## Ce qui n'est PAS géré ici
 
-- L'**enregistrement** de l'association de fichiers Windows (`.mvdb` → MosaicView.exe) : le choix par défaut (`UserChoice`) reste un geste manuel de l'utilisateur (« Ouvrir avec »), verrouillé par Windows. En revanche, l'appli **se déclare** elle-même dans le registre au démarrage pour être visible dans la liste « Ouvrir avec » (`app_registration_qt.py`, appelé dans `main()` juste **après** le check single instance — l'ordre compte : un processus redirigé qui va mourir ne doit pas écrire le registre) — voir skill `app-registration`.
+- L'**enregistrement** de l'association de fichiers Windows (`.mvdb`, `.mvtags`… → MosaicView.exe) : le choix par défaut (`UserChoice`) reste un geste manuel de l'utilisateur (« Ouvrir avec »), verrouillé par Windows. En revanche, l'appli **se déclare** elle-même dans le registre au démarrage pour être visible dans la liste « Ouvrir avec » (`app_registration_qt.py`, appelé dans `main()` juste **après** le check single instance — l'ordre compte : un processus redirigé qui va mourir ne doit pas écrire le registre) — voir skill `app-registration`.
 - Le comportement d'ouverture proprement dit (Bibliothèque, chargement d'archive, fusion) : voir skills `library` et `archive-image-loading` — ce skill s'arrête à l'aiguillage.
 - Le process fils PDF (multiprocess, voir mémoire `project_pdf_support.md`) n'est pas concerné : les enfants `spawn` ne ré-exécutent pas `main()` (protégé par `freeze_support()` et `__name__ == "__main__"`).

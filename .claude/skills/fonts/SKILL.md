@@ -1,6 +1,6 @@
 ---
 name: fonts
-description: Localiser ou modifier la gestion des polices de MosaicView (police par défaut, polices pIqaD/Tengwar des langues fictives, offset de taille global). Utiliser dès qu'une tâche touche à font_manager_qt.py, get_current_font, ou au rendu klingon/sindarin/quenya CSUR.
+description: Polices et taille des textes, pIqaD et tengwar compris. Utiliser pour font_manager_qt.py, get_current_font.
 ---
 
 # Polices — MosaicView

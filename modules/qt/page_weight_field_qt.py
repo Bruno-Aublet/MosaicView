@@ -5,6 +5,7 @@ nombre et son unité (Ko ou Mo). Commun à « Convertir ou compresser »
 (batch_page_weight_qt).
 """
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QComboBox, QDoubleSpinBox
 from PySide6.QtGui import QValidator
 
@@ -50,7 +51,11 @@ class _WeightSpin(QDoubleSpinBox):
 
 class PageWeightField(QWidget):
     """Poids d'une page : nombre et unité, 1 Mo au départ. La fenêtre qui le
-    contient appelle retranslate(theme) dans sa propre retraduction."""
+    contient appelle retranslate(theme) dans sa propre retraduction. changed :
+    émis quand le poids change (pas quand il est seulement écrit dans une autre
+    unité)."""
+
+    changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -69,12 +74,21 @@ class PageWeightField(QWidget):
         self._weight = 1024 * 1024
         self._on_unit_changed()
         self._spin.valueChanged.connect(self._on_weight_changed)
+        self._spin.valueChanged.connect(lambda _value: self.changed.emit())
         self._unit.currentIndexChanged.connect(self._on_unit_changed)
 
     def weight(self):
         """Poids choisi, en octets, saisie en cours comprise."""
         self._spin.interpretText()
         return round(self._weight)
+
+    def copy_from(self, other):
+        """Prend le poids et l'unité d'un autre champ."""
+        self._unit.blockSignals(True)
+        self._unit.setCurrentIndex(other._unit.currentIndex())
+        self._unit.blockSignals(False)
+        self._weight = other.weight()
+        self._on_unit_changed()
 
     def _on_weight_changed(self, value):
         self._weight = value * _WEIGHT_UNITS[self._unit.currentIndex()][1]

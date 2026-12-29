@@ -1,6 +1,6 @@
 ---
 name: keyboard-navigation
-description: Localiser ou modifier la navigation clavier TAB/Shift+TAB entre zones (colonne d'icônes, menu, onglets, canvas), y compris la bascule vers le second panneau en split-view. Utiliser dès qu'une tâche touche à keyboard_nav_qt.py, ZoneTabNavigator, ou à la touche TAB.
+description: Touche TAB entre les zones et les panneaux. Utiliser pour keyboard_nav_qt.py, ZoneTabNavigator.
 ---
 
 # Navigation clavier TAB entre zones — MosaicView

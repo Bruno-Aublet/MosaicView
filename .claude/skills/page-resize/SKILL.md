@@ -1,6 +1,6 @@
 ---
 name: page-resize
-description: Localiser ou modifier le redimensionnement des pages de MosaicView (dimensions personnalisées/pourcentages, case « Dissocier largeur et hauteur » et conservation des proportions, détection des pages multiples par clustering, fenêtre des dimensions aberrantes, fenêtre qui suit les pages tant qu'elle est ouverte). Utiliser dès qu'une tâche touche à resize_dialog_qt.py, ResizeDialog, _refresh_from_pages, _current_selection, _selection_summary, _pages_changed_since, _size_text, OutlierDialog, _outlier_pages_to_ask, _outlier_dims_at_target, _free_ratio_cb / free_ratio, ou aux clés dialogs.reduce_size.*.
+description: Redimensionner les pages (dimensions, pourcentages, proportions, pages multiples, dimensions aberrantes). Utiliser pour resize_dialog_qt.py, ResizeDialog, OutlierDialog, clés dialogs.reduce_size.*.
 ---
 
 # Redimensionnement des pages — MosaicView

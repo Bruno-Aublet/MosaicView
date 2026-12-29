@@ -1,6 +1,6 @@
 ---
 name: adjust-saturation
-description: Localiser ou modifier la fonction "Saturation" (formule PIL), migrée dans la barre d'outils de la visionneuse principale (saturation_tool_qt.py). Utiliser dès qu'une tâche touche à settings['saturation'], ImageEnhance.Color, ou à la réglette de saturation.
+description: Outil « Saturation » de la visionneuse. Utiliser pour saturation_tool_qt.py, settings['saturation'], ImageEnhance.Color.
 ---
 
 # Ajustement "Saturation" — MosaicView

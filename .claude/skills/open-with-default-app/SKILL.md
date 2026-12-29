@@ -1,6 +1,6 @@
 ---
 name: open-with-default-app
-description: Localiser ou modifier l'ouverture d'un fichier non-image avec l'application Windows par défaut (double-clic dans la mosaïque, surveillance des modifications externes). Utiliser dès qu'une tâche touche à open_with_default_app_qt.py, open_file_with_default_app, openable_temp_name, ou _OPENABLE_EXTS (liste blanche des types ouverts).
+description: Ouvrir un fichier non-image de la BD avec l'application Windows par défaut (liste blanche, suivi des modifications). Utiliser pour open_with_default_app_qt.py, openable_temp_name, _OPENABLE_EXTS.
 ---
 
 # Ouvrir avec l'application par défaut — MosaicView

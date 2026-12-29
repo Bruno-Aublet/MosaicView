@@ -80,7 +80,8 @@ WRITER_CHECKS = {
 BATCH_WRITER = "_interruptible_zip_writer"
 # Écrivains qui relisent le CBZ avant de lui donner son nom -> mot-clé qui
 # désactive cette relecture
-# (open_writer : l'un des deux, reçu en paramètre par page_weight.compress_cbz_pages)
+# (open_writer : l'un des deux, reçu en paramètre par page_weight.compress_cbz_pages
+# et page_tag_removal.remove_tags)
 VERIFYING_WRITERS = {BATCH_WRITER: "verify", "write_cbz": "reread", "open_writer": "verify"}
 
 
@@ -401,6 +402,7 @@ SOURCE_DELETERS = {
     "batch_dialogs_qt.py": 6,       # six lots, un delete_source chacun
     "batch_metadata_dialog_qt.py": 1,   # un delete_source
     "page_weight.py": 1,            # BD d'un autre format allégée en CBZ
+    "page_tag_removal.py": 1,       # BD d'un autre format débarrassée de ses tags, en CBZ
 }
 TRASH_CALLS = ("_safe_delete", "safe_delete", "send_to_trash")
 # Suppressions par converted_cbz : delete_source exige que son premier argument

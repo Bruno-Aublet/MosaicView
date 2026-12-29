@@ -115,6 +115,9 @@ Grammaire : `joq` relie des noms (`JPG, WEBP joq AVIF`), `pagh` relie des propos
 | équipes | `ghommey` | canon | |
 | lieux | `Daqmey` | canon | |
 | étiquettes (tags) | `permey` | canon (TKD : « étiquette ») | |
+| tag de scanneur (page ajoutée pour signer un scan) ; tags à supprimer | `per` (pl. `permey`) ; `permey teqlu'bogh` | canon | |
+| signer (une œuvre) | `tlhI'` | canon (« signer un autographe ») | |
+| strictement identique | `nIbchu'` | canon (`nIb` + `-chu'`) | |
 | notes | `QInHommey` | canon (« commentaire ») | |
 | note de la communauté | `yuvwan noHghach` | construit (`yuvwan` canon 2023 « communauté », `noH` « juger ») | |
 | critique | `noHghach` | construit | |

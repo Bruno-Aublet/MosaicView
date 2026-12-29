@@ -1,6 +1,6 @@
 ---
 name: clone-zone
-description: Localiser ou modifier le tampon de clonage (Ctrl+clic pour définir la zone source, peinture au clic maintenu pour dupliquer des pixels, ligne droite au Shift+clic), outil "clone" de la barre d'outils flottante de la visionneuse principale. Utiliser dès qu'une tâche touche à clone_tool_qt.py, CloneCanvasMixin, CloneViewerMixin, _CloneOptionsPanel, ou au bouton/menu "Clonage de zone".
+description: Outil « Clonage de zone » de la visionneuse (tampon de clonage, source au Ctrl+clic). Utiliser pour clone_tool_qt.py, CloneCanvasMixin, CloneViewerMixin.
 ---
 
 # Tampon de clonage — MosaicView
@@ -134,9 +134,9 @@ Le marqueur visuel de la source (`_clone_marker_widget`, dérivé de `_clone_sou
 
 ## Traductions
 
-`locales/fr.json`, section `clone_zone_viewer` : `title` (clé orpheline, non résolue nulle part — à vérifier si elle est encore utilisée avant de la supprimer), `instruction` (réutilisée en tooltip enrichi de l'icône Clonage de la barre d'outils, voir skill `viewers` — 3e segment `Shift : ligne droite`), `mode_label`/`mode_fixed`/`mode_relative`, `brush_size_label` — toutes réutilisées telles quelles par `_CloneOptionsPanel`. Également : `viewer.toolbar_clone_tooltip`, `messages.errors.clone_failed.title`/`.message`, plus la puce "Clonage" de `help.viewer_content` — propagées aux 45 fichiers de langue cibles (42 naturelles/latines dont tlh/sjn/qya + 3 CSUR), calquées sur le vocabulaire déjà attesté pour "clonage" dans `dialogs.clone_zone_viewer` de chaque fichier fictif (tlh `voyghach`, du verbe canon `voy` « cloner » ; sjn `Echad adu` « faire un double », qya `tatyalë` « fait de doubler », de `tatya-`) plutôt qu'improvisées. Le raccourci Shift/ligne droite réutilise dans ces 3 langues le même vocabulaire "maintenir"/"ligne droite" que le tampon de flou (sjn `Hebo`=maintenir, `lîr taer`=ligne droite, cliquer=`Apho` ; qya `Harya`=maintenir, `téra tië`=ligne droite, cliquer=`Toca` ; tlh `'uch`=maintenir, `yamtaw wan`=ligne droite, cliquer=`'uy` — voir skill `blur-stamp` et les lexiques `conversion_tools/klingon/lexique_tlh_canon.md`, `conversion_tools/sindarin/lexique_sjn_canon.md` et `conversion_tools/quenya/lexique_qya_canon.md`). Voir skill `add-translation`.
+`locales/fr.json`, section `clone_zone_viewer` : `title` (clé orpheline, non résolue nulle part — à vérifier si elle est encore utilisée avant de la supprimer), `instruction` (réutilisée en tooltip enrichi de l'icône Clonage de la barre d'outils, voir skill `viewers` — 3e segment `Shift : ligne droite`), `mode_label`/`mode_fixed`/`mode_relative`, `brush_size_label` — toutes réutilisées telles quelles par `_CloneOptionsPanel`. Également : `viewer.toolbar_clone_tooltip`, `messages.errors.clone_failed.title`/`.message`, plus la puce "Clonage" de `help.viewer_tools_content` — propagées aux 45 fichiers de langue cibles (42 naturelles/latines dont tlh/sjn/qya + 3 CSUR), calquées sur le vocabulaire déjà attesté pour "clonage" dans `dialogs.clone_zone_viewer` de chaque fichier fictif (tlh `voyghach`, du verbe canon `voy` « cloner » ; sjn `Echad adu` « faire un double », qya `tatyalë` « fait de doubler », de `tatya-`) plutôt qu'improvisées. Le raccourci Shift/ligne droite réutilise dans ces 3 langues le même vocabulaire "maintenir"/"ligne droite" que le tampon de flou (sjn `Hebo`=maintenir, `lîr taer`=ligne droite, cliquer=`Apho` ; qya `Harya`=maintenir, `téra tië`=ligne droite, cliquer=`Toca` ; tlh `'uch`=maintenir, `yamtaw wan`=ligne droite, cliquer=`'uy` — voir skill `blur-stamp` et les lexiques `conversion_tools/klingon/lexique_tlh_canon.md`, `conversion_tools/sindarin/lexique_sjn_canon.md` et `conversion_tools/quenya/lexique_qya_canon.md`). Voir skill `add-translation`.
 
-Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section "Visionneuse" (`help.viewer_content`, pas de section dédiée), avec la barre d'outils flottante et les autres outils — voir skill `user-guide`.
+Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section "Outils de la visionneuse" (`help.viewer_tools_content`, pas de section dédiée), avec la barre d'outils flottante et les autres outils — voir skill `user-guide`.
 
 ## Comment étendre
 
@@ -158,7 +158,7 @@ Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section "Vis
 - **Curseur du panneau flottant** — `_CloneOptionsPanel` doit réinitialiser le curseur posé par `clone_update_cursor` sur le canvas (`enterEvent`/`_check_really_left`), sinon il reste affiché par-dessus le panneau au survol.
 - **Marqueur de source à resynchroniser après pan, zoom, ET redimensionnement** — géré en tête de `paint_clone_marker`, appelée automatiquement par Qt via `paintEvent` dans les trois cas ; ne pas dupliquer l'appel dans chaque handler séparément.
 - **`_VALIDATE_KEYS` n'a pas d'entrée `"clone"`** — ne pas en ajouter une par réflexe en copiant le pattern crop/straighten : cet outil n'a jamais besoin du bouton "Valider" flottant, l'application est immédiate.
-- **Pas de section dédiée dans le mode d'emploi** — documenté comme une puce parmi d'autres dans la section "Visionneuse" (`help.viewer_content`), pas dans une `_CollapsibleSection` à part.
+- **Pas de section dédiée dans le mode d'emploi** — documenté comme une puce parmi d'autres dans la section "Outils de la visionneuse" (`help.viewer_tools_content`), pas dans une `_CollapsibleSection` à part.
 - **Pas de point d'entrée depuis la mosaïque** (menu contextuel, barre de menu, colonne d'icônes) — ne pas chercher `PanelWidget._clone_selected_image()`, elle n'existe pas ; le clonage ne s'atteint que depuis l'intérieur de la visionneuse déjà ouverte.
 - **Ligne droite Shift+clic** : le point de départ (`_clone_last_point_img`) est celui du dernier point réellement peint, pas une notion séparée à maintenir à la main ; ne concerne que la branche "peindre" de `clone_mouse_press`, jamais Ctrl+clic (définition de la source) — voir section dédiée.
 
@@ -173,5 +173,5 @@ Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section "Vis
 - `undo-redo` — mécanique de l'historique global de l'appli, unique niveau depuis la migration (plus d'historique interne séparé).
 - `comicinfo-metadata-editor` — mise à jour des attributs de page dans `ComicInfo.xml` après un stroke.
 - `add-translation` — procédure complète de traduction, vocabulaire fictif "clonage" déjà établi (tlh `voyghach`, sjn `Echad adu`, qya `tatyalë`) et réutilisé pour les nouvelles clés de la barre d'outils.
-- `user-guide` — structure des sections du mode d'emploi ; ce tampon est documenté dans la section "Visionneuse", pas dans une section dédiée.
+- `user-guide` — structure des sections du mode d'emploi ; ce tampon est documenté dans la section "Outils de la visionneuse", pas dans une section dédiée.
 - `adjust-color-depth` / `adjust-image-mode` — consommateurs de `BlockableRadioButton` (hébergé ici, voir section dédiée), pour griser leurs radios incompatibles avec le format d'origine.

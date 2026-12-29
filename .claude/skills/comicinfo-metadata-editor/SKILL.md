@@ -1,6 +1,6 @@
 ---
 name: comicinfo-metadata-editor
-description: Localiser ou modifier l'édition/sérialisation du fichier ComicInfo.xml de MosaicView (formulaire complet, synchronisation des balises Pages, règle « un seul ComicInfo.xml par BD », à la racine ou dans le dossier des pages, et nommage ComicInfo_0002.xml des suivants ; ComicInfo.xml abîmé lu réparé et original gardé en annexe ; type de page et double page : set_page_marks, PAGE_TYPES). Utiliser dès qu'une tâche touche à comic_info.py, comicinfo_dialog_qt.py, parse_comic_info_xml, sync_pages_in_xml_data, pages_section_numbers_each_page, comic_info_member_index/comic_info_member/comic_info_entry/comic_info_entry_in, is_comic_info_name/is_comic_info_entry, name_incoming_comic_infos, sync_comic_metadata, _comic_tree/_repaired_comic_xml/comic_info_strictly_readable, replace_comic_info_bytes, repair_comic_info_on_open, comic_info_repaired, comic_info_backup_signal, métadonnées ComicBookInfo du commentaire d'archive (comicbookinfo_meta, document_comicbookinfo, write_comic_metadata_from_comicbookinfo, _write_comic_fields), à une écriture du ComicInfo.xml d'un document, ou à un nouveau point d'arrivée de fichiers dans un document.
+description: ComicInfo.xml (lecture, réparation, écriture, formulaire, balises Pages, un seul par BD) et ComicBookInfo. Utiliser pour comic_info.py, comicinfo_dialog_qt.py, sync_pages_in_xml_data, ou toute nouvelle arrivée de fichiers dans un document.
 ---
 
 # Édition des métadonnées ComicInfo.xml — MosaicView
@@ -103,6 +103,8 @@ Resynchronise la section `<Pages>` du XML avec l'état courant de `images_data`,
 **`update_page_entries_in_xml_data(state, entries_with_idx)`** — variante plus ciblée : met à jour uniquement `ImageWidth`/`ImageHeight`/`ImageSize` pour une liste explicite de `(page_image_index, entry)` déjà modifiées (ex. après un crop/resize sur une sélection), sans reconstruire toute la section `<Pages>`. À préférer à `sync_pages_in_xml_data` complet quand seul le contenu de quelques pages a changé, pas leur ordre/nombre — voir skill `apply-image-operation` pour le pattern général d'invalidation après modification de `entry["bytes"]`. Appelée notamment par `apply_image_adjustments()` (`image_processing_qt.py`) après chaque commit d'un outil d'ajustement de la barre d'outils de la visionneuse (skill `viewers`), et séparément par `perform_transparency()` (`transparency_tool_qt.py`, skill `adjust-transparency`) qui a son propre chemin d'application hors de `apply_image_adjustments()`.
 
 **`comic_info_with_page_weights(data, weights)`** — sans document ouvert (lot « Réduire le poids des pages des BD », skill `batch-processing`) : rend le ComicInfo.xml `data` avec les `ImageSize` déjà écrits mis au nouveau poids des pages (`weights` : position → octets). Rendu à l'identique s'il n'y a rien à changer, ou si le fichier n'est lisible que réparé.
+
+**`comic_info_without_pages(data, removed, page_count)`** — sans document ouvert (lot de suppression des tags, skill `page-tags`) : rend le ComicInfo.xml `data` mis à jour après le retrait des pages aux positions `removed`.
 
 **`get_page_image_index(state, entry)`** — traduit une `entry` en son index `<Page Image="N">` (position parmi les images réelles, hors dossiers et hors ComicInfo.xml) — nécessaire pour appeler `update_page_entries_in_xml_data` correctement.
 

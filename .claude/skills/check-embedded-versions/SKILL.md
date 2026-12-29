@@ -1,6 +1,6 @@
 ---
 name: check-embedded-versions
-description: Vérifier les versions des logiciels embarqués dans MosaicView (7-Zip, UnRAR, PyMuPDF, Pillow, lxml, PySide6/Qt, djvu-rs) face aux dernières publiées (retard de sécurité). À invoquer sur demande explicite ou avant une compilation PyInstaller destinée à être distribuée.
+description: Comparer les logiciels embarqués (7-Zip, UnRAR, PyMuPDF, Pillow, Qt…) aux dernières versions publiées. Sur demande, ou avant une compilation à distribuer.
 ---
 
 # Vérification des versions des logiciels externes embarqués — MosaicView

@@ -1,6 +1,6 @@
 ---
 name: update-checker
-description: Localiser ou modifier la vérification de mise à jour de MosaicView depuis GitHub Releases (bandeau au démarrage, vérification manuelle du menu À propos). Utiliser dès qu'une tâche touche à update_checker_qt.py, check_for_updates_on_startup, ou à la comparaison de version.
+description: Recherche d'une nouvelle version sur GitHub (bandeau, menu À propos). Utiliser pour update_checker_qt.py, check_for_updates_on_startup.
 ---
 
 # Vérification de mise à jour de l'application — MosaicView

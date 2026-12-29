@@ -1,6 +1,6 @@
 ---
 name: page-split
-description: Localiser ou modifier la scission d'une page de MosaicView (découpe d'une image sélectionnée en N parties égales, horizontale ou verticale). Question « garder ou supprimer la page d'origine » après la découpe. Utiliser dès qu'une tâche touche à split_dialog_qt.py, SplitDialog, SplitOriginalDialog, _delete_split_original, split_page, ou aux clés dialogs.split.*.
+description: Scinder une page en N parties égales, puis garder ou supprimer l'originale. Utiliser pour split_dialog_qt.py, SplitDialog, SplitOriginalDialog, split_page, clés dialogs.split.*.
 ---
 
 # Scission de page — MosaicView

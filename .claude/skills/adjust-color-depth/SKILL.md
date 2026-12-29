@@ -1,6 +1,6 @@
 ---
 name: adjust-color-depth
-description: Localiser ou modifier la fonction "Profondeur de couleur" (32/24/8/1 bit), migrée dans la barre d'outils de la visionneuse principale (color_depth_tool_qt.py). Utiliser dès qu'une tâche touche à settings['color_depth'], color_depth_tool_qt.py, ou aux radios de profondeur de couleur de la barre d'outils.
+description: Outil « Profondeur de couleur » (32/24/8/1 bit) de la visionneuse. Utiliser pour color_depth_tool_qt.py, settings['color_depth'].
 ---
 
 # Ajustement "Profondeur de couleur" — MosaicView

@@ -1,6 +1,6 @@
 ---
 name: adjust-remove-colors
-description: Localiser ou modifier la fonction "Suppression des couleurs" (effet manga/BD noir et blanc contrasté, distinct du niveau de gris simple), migrée dans la barre d'outils de la visionneuse principale (remove_colors_tool_qt.py). Utiliser dès qu'une tâche touche à settings['remove_colors_intensity'] ou à la réglette "Suppression des couleurs"/"Intensité".
+description: Outil « Suppression des couleurs » de la visionneuse (noir et blanc contrasté, distinct du niveau de gris). Utiliser pour remove_colors_tool_qt.py, settings['remove_colors_intensity'].
 ---
 
 # Ajustement "Suppression des couleurs" — MosaicView

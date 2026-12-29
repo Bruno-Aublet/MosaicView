@@ -1,6 +1,6 @@
 ---
 name: mosaic-thumbnails
-description: Localiser ou modifier la mosaïque (grille de vignettes) de MosaicView — rendu QGraphicsScene, 3 tailles de vignettes, cache pixmap, badges et cadres d'une vignette (page « Supprimée » : badge, grisé si la visionneuse la saute). Utiliser dès qu'une tâche touche à render_mosaic, ThumbnailItem, THUMB_SIZES, à la réglette de taille des vignettes, ou aux marques des pages « Supprimée » (paint_deleted_page_badge, deleted_pages_skipped, _grayed_pixmap, DELETED_PAGE_OPACITY, PanelWidget._repaint_deleted_page_marks).
+description: Mosaïque (grille de vignettes, tailles, cache, badges, cadres, pages « Supprimée »). Utiliser pour render_mosaic, ThumbnailItem, THUMB_SIZES, paint_deleted_page_badge.
 ---
 
 # Mosaïque et vignettes — MosaicView

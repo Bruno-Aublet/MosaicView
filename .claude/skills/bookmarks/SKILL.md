@@ -1,6 +1,6 @@
 ---
 name: bookmarks
-description: Localiser ou modifier le marque-page de MosaicView (mode marque-pages on/off par panneau, sauvegarde auto de la page en cours, popup "reprendre la lecture ?", icône ruban sur la vignette, indicateur de la barre de statut). Utiliser dès qu'une tâche touche à cfg.get_bookmark/set_bookmark, get_bookmarks_enabled, _BookmarkPopup ou _bookmark_indicator.
+description: Marque-page (activation par panneau, page mémorisée, « reprendre la lecture ? », ruban, indicateur). Utiliser pour get_bookmark, set_bookmark, get_bookmarks_enabled, _BookmarkPopup, _bookmark_indicator.
 ---
 
 # Marque-pages (bookmarks) — MosaicView
@@ -97,6 +97,10 @@ Deux actions (libellés `context_menu.canvas_with_file.delete_bookmark` « Effac
 - **Effacer tous les marque-pages** (`delete_all_bookmarks` → `_delete_all_bookmarks`) : actif seulement si `cfg.has_any_bookmark()`. Après `cfg.clear_bookmarks()`, rafraîchit l'overlay sur **tous les panneaux ouverts sans condition** (chaque marque-page en config étant effacé, peu importe quel comics est ouvert dans quel panneau).
 
 Ces commandes ne dépendent pas du mode marque-pages. Call sites de la logique d'activation/désactivation (dupliquée trois fois, à garder synchronisée si le comportement change) : `menubar_qt.py` (`_populate_archives_menu`), `context_menus_qt.py` (`show_image_context_menu` pour l'effacement de cette BD, `show_bookmark_indicator_menu`).
+
+## Mode d'emploi
+
+Les marque-pages ont leur propre section (`help.bookmarks`, `help.bookmarks_content`), à tenir à jour si le comportement change — skill `user-guide`.
 
 ## Pièges connus
 

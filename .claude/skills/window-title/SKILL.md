@@ -1,6 +1,6 @@
 ---
 name: window-title
-description: Localiser ou modifier les barres de titre dessinées par Qt — celle de la fenêtre principale de MosaicView (un titre par panneau, séparateur au-dessus de la séparation des panneaux, boutons réduire/agrandir/fermer, menu de la fenêtre au clic droit et Alt+Espace) et celle des autres fenêtres (FramedWindowMixin, set_window_title, couleurs de Windows 10) — et le titre de la barre des tâches. Utiliser dès qu'une tâche touche à window_title_qt.py, update_window_title, title_bar_qt.py (TitleBar, _CaptionButton), title_bar_layout.py (layout_titles, panel_kinds), framed_window_qt.py (FramedWindowMixin, _CaptionBar, _setup_title_bar, set_window_title), app_window_qt.py (code commun de toutes les fenêtres : AppWindowMixin, QuestionWindowMixin, _setup_window, _connect_language, set_center_widget, set_without_focus, show_nonmodal, Échap ; fenêtre ouverte depuis l'autre panneau affichée sans prendre le clavier ni fermer les menus : shows_without_focus, _panel_of, _panel_in_use, _show_as_tool_window, _caption_type, Qt.Tool, WA_ShowWithoutActivating), window_frame_qt.py (cadre Windows, WM_NCCALCSIZE, WM_NCHITTEST, caption_buttons, hit_test_code), MainWindow.nativeEvent / _title_panels_geometry / _show_caption_menu, à la conversion d'une fenêtre (QDialog, fenêtre secondaire) à la barre dessinée par Qt, à la section title_bar des locales, ou à app_baseline.
+description: Barres de titre dessinées par Qt et code commun des fenêtres (AppWindowMixin, show_nonmodal). Utiliser pour toute nouvelle fenêtre, app_window_qt.py, framed_window_qt.py, title_bar_qt.py, window_frame_qt.py, window_title_qt.py.
 ---
 
 # Barre de titre de la fenêtre principale — MosaicView
@@ -140,6 +140,16 @@ Fenêtres concernées (toutes par `AppWindowMixin` ou `QuestionWindowMixin`) : l
 - **Infobulles** : une `OverlayTooltip` posée sur la fenêtre (skill `qt-tooltips`). **Langue, thème, police** : `language_signal`, gestionnaire en lambda débranché par `disconnect_on_destroy`.
 - **Widgets posés à la main sur la fenêtre** (enfants de la fenêtre placés par `move`, hors de son layout) : la marge haute ne les décale pas. Ils se placent sous la barre par `contentsMargins().top()` (0 en plein écran, barre masquée) et sont replacés dans le `resizeEvent` de la fenêtre — exemple : `ImageViewer._overlay_top` (libellés du zoom et du mode de lecture, bouton lecture/pause, skill `viewers`). Un widget enfant d'un widget du layout (canvas) est déjà sous la barre.
 - **Garde-fou** : `tests/test_check_framed_windows.py` (scan AST de `modules/qt/` et `MosaicView.py`) vérifie que toute fenêtre de premier niveau — sous-classe de `QDialog` ou `QMainWindow`, directement ou par une classe du projet, ou widget marqué `Qt.Window`/`Qt.Dialog` par `setWindowFlags` — hérite d'`AppWindowMixin` (directement ou par `QuestionWindowMixin`) placé avant la classe Qt — `FramedWindowMixin` n'étant employé directement que par `AppWindowMixin` —, appelle dans son `__init__` `_setup_window()` (qui appelle lui-même `_setup_title_bar`) et pose son titre par `set_window_title`/`set_window_title_text` ; et que `setWindowTitle` n'est appelé que par `framed_window_qt.py`, `window_title_qt.py` et `MosaicView.py`. Exceptions déclarées dans `EXCEPTIONS`, avec leur raison : `MainWindow` seule (sa `TitleBar`). Règle UI n° 9 de `CLAUDE.md`.
+
+## Texte venu d'un fichier externe dans un `QLabel` (CLAUDE.md, Sécurité n° 3)
+
+Concerne les métadonnées, les noms de pages et tout message qui cite un membre d'archive.
+
+- **Danger** : en détection automatique du format, une balise n'importe où dans la première ligne (`Qt::mightBeRichText`) fait rendre le texte en HTML, et une `<img src="\\serveur\…">` fait envoyer par Windows le hash NTLM du compte, au simple affichage. Un préfixe (« • ») ne protège pas.
+- **Tout label qui reçoit un texte variable déclare son format, avant le premier `setText`** : `Qt.PlainText`, ou `Qt.RichText` pour un lien voulu, dont chaque valeur passe par `html.escape(valeur, quote=True)`, attribut `href` compris. Jamais `QLabel(f"…{valeur}…")` ni `QLabel(str(…))`.
+- **Fenêtres de message de `dialogs_qt.py`** : elles imposent le texte brut, leur message reçoit donc un nom tel quel, jamais échappé. Seul `InfoDialog(..., rich_text=True)` affiche du HTML : l'appelant échappe alors toute valeur.
+- **Garde-fou** : `tests/test_check_plain_text_labels.py`. Exceptions à déclarer avec leur raison dans `ALLOWED_FSTRING_LABELS` (label construit par une f-string) et `ALLOWED_RICH_INFO_DIALOGS` (appel avec `rich_text=True`).
+- **Modèle** : `tabs_qt._SelectableLabel` (skill `tabs`).
 
 ## Points d'appel
 

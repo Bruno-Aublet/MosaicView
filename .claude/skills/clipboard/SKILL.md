@@ -1,6 +1,6 @@
 ---
 name: clipboard
-description: Localiser ou modifier le copier/couper/coller vers/depuis le presse-papiers système Windows (CF_HDROP fichiers, CF_DIB bitmap), pages sélectionnées ou archive complète, et la place d'une page collée (juste après sa source si elle est encore dans le document, sinon à la fin). Utiliser dès qu'une tâche touche à clipboard_qt.py (copied_page_token, _copied_pages), paste_placement.py (place_pasted_pages, is_copy_name), PanelWidget._pasted_page_sources / _ImageLoadWorker._mark_pasted_copy, ou aux raccourcis Ctrl+C/X/V.
+description: Copier, couper, coller des pages ou l'archive par le presse-papiers Windows (Ctrl+C/X/V), et place d'une page collée. Utiliser pour clipboard_qt.py, paste_placement.py.
 ---
 
 # Copier / Couper / Coller — MosaicView

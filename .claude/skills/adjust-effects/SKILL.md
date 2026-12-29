@@ -1,6 +1,6 @@
 ---
 name: adjust-effects
-description: Localiser ou modifier la fonction "Effets" (Noir et blanc / Sépia / Inversion de couleurs), migrée dans la barre d'outils de la visionneuse principale (effects_tool_qt.py). Utiliser dès qu'une tâche touche à settings['effect'], effects_tool_qt.py, ou aux radios d'effets de la barre d'outils.
+description: Outil « Effets » de la visionneuse (noir et blanc, sépia, inversion). Utiliser pour effects_tool_qt.py, settings['effect'].
 ---
 
 # Ajustement "Effets" — MosaicView

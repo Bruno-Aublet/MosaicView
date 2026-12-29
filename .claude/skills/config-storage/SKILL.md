@@ -1,6 +1,6 @@
 ---
 name: config-storage
-description: Localiser ou modifier la configuration persistante de MosaicView (fenêtre, thème, langue, récents, marque-pages, clé API chiffrée) dans %APPDATA%\MosaicView\.mosaicview_config.json, et le journal des erreurs (%APPDATA%\MosaicView\errors\errors.log, error_log.py, error_log_dialog_qt.py, sys.excepthook / threading.excepthook / sys.unraisablehook / faulthandler, messages de Qt : _install_qt_message_handler / log_qt_message, fermeture forcée : log_forced_exit / running_qthread_names, configuration en tête d'entrée : _environment_line, dernières actions : record_action / _trail_text / AppState.panel_number, erreur rattrapée dans un worker ou un process enfant : log_exception / log_if_unexpected / is_expected_error / expected_error, logged_child_process, pass_titles_to_children, secrets masqués : _redact, fichiers de secours des plantages natifs, collect_crash_buffers, verrou entre process, localization.latin_texts, fenêtre « Journal d'erreurs », envoi par mail). Utiliser dès qu'une tâche touche à ConfigManager, config_manager.py, default_config_dir, au journal des erreurs, ou à un réglage à persister.
+description: Configuration persistante (.mosaicview_config.json) et journal des erreurs (errors.log). Utiliser pour config_manager.py, ConfigManager, un réglage à persister, error_log.py, error_log_dialog_qt.py, excepthook, faulthandler, log_if_unexpected, record_action.
 ---
 
 # Fichiers de configuration — MosaicView
@@ -13,7 +13,7 @@ Deux fichiers y vivent :
 - `.mosaicview_config.json` — la config principale (voir `ConfigManager.CONFIG_FILENAME`, [modules/qt/config_manager.py](../../../modules/qt/config_manager.py))
 - `.mosaicview_icon_toolbar.json` — config séparée de la barre d'icônes, volontairement non effacée par "reset aux valeurs par défaut" (voir section dédiée plus bas)
 
-Le sous-dossier `errors\` contient le journal des erreurs inattendues (section dédiée plus bas) ; il n'est pas touché par « Effacer le fichier de configuration ».
+Le sous-dossier `errors\` contient le journal des erreurs inattendues (section dédiée plus bas) ; il n'est pas touché par « Effacer le fichier de configuration ». Le sous-dossier `tags\` contient les tags à supprimer, copiés à l'octet près (skill `page-tags`) ; il n'est pas touché non plus.
 
 **Pourquoi pas `%TEMP%`** : Windows purge périodiquement `%TEMP%` (Nettoyage de disque, Storage Sense), ce qui effacerait silencieusement toute la config — y compris les marque-pages — sans avertissement. `%APPDATA%` est fait pour survivre indéfiniment, contrairement à `%TEMP%`.
 
@@ -131,6 +131,7 @@ Garde la trace des erreurs : exception Python non interceptée (y compris dans u
 ## Référencements croisés
 
 - **`session-restore`** — lit/écrit la config via `ConfigManager` pour restaurer la fenêtre au démarrage, et `reset_to_defaults` qui remet une partie des réglages à leur valeur par défaut.
+- **`page-tags`** — le sous-dossier `tags\` : nom des fichiers, lecture, ajout, suppression.
 - **`temp-files`** — les vrais fichiers temporaires, dans `%TEMP%\MosaicViewTemp\`.
 - **`bookmarks`** — les marque-pages (`get_bookmark()`/`set_bookmark()`, dict commun aux deux panneaux) et le mode marque-pages on/off (`bookmarks_enabled` / `bookmarks_enabled_panel2`, un par panneau) sont stockés dans la config.
 - **`comicvine-metadata-fetch`** — utilise `get_comicvine_api_key()`/`set_comicvine_api_key()`.

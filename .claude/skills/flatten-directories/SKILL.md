@@ -1,6 +1,6 @@
 ---
 name: flatten-directories
-description: Localiser ou modifier l'aplatissement de l'arborescence des répertoires (fusion des entrées en sous-dossiers dans un seul niveau plat), et la règle des sous-dossiers (on n'y peut que remonter, descendre ou aplatir : SUBFOLDER_BLOCKED_COMMANDS, MosaicCanvas._in_subfolder, MainWindow._on_comic, getter in_subfolder de la colonne d'icônes). Utiliser dès qu'une tâche touche à flatten_directories_qt.py, au bouton/menu "Aplatir l'arborescence", à state.current_directory ou à ce qui reste possible dans un sous-dossier.
+description: « Aplatir l'arborescence » et commandes permises dans un sous-dossier de la BD. Utiliser pour flatten_directories_qt.py, state.current_directory, SUBFOLDER_BLOCKED_COMMANDS, _in_subfolder.
 ---
 
 # Aplatissement des répertoires — MosaicView

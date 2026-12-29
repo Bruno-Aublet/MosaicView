@@ -1,6 +1,6 @@
 ---
 name: renumbering
-description: Localiser ou modifier la renumérotation des pages (noms de fichiers) dans MosaicView — 3 modes OFF/auto/simple, détection des pages doubles/triples, repositionnement des non-images. Utiliser dès qu'une tâche touche à renumber_mode, renumber_pages_auto, ou page_detection.py.
+description: Renumérotation des pages (non, auto, simple) et détection des pages doubles. Utiliser pour renumber_mode, renumber_pages_auto, page_detection.py.
 ---
 
 # Renumérotation des pages — MosaicView

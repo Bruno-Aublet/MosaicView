@@ -36,13 +36,13 @@ import pytest
 from PIL import Image, ImageFilter
 
 from modules.qt import converted_cbz, page_weight, utils
-from modules.qt.archive_members import open_archive
+from modules.qt.archive_members import _list_7z_members, open_archive
 from modules.qt.archive_names import IMAGE_EXTS, natural_key
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.batch_claims import BatchClaims, free_name_candidates
 from modules.qt.comic_info import comic_info_with_page_weights
 from modules.qt.converted_cbz import SourceChangedError, write_cbz
-from modules.qt.page_weight import Original, compress_cbz_pages
+from modules.qt.page_weight import CompressedCbz, Original, compress_cbz_pages
 from modules.qt.target_size import ABOVE
 from modules.qt.temp_files import exception_text, log_text, unique_log_path
 
@@ -139,9 +139,10 @@ def test_double_page_has_twice_the_weight(tmp_path, trash):
     assert len(pages["01.jpg"]) <= LIMIT < len(pages["05.jpg"]) <= 2 * LIMIT
 
 
-def test_nothing_to_do_leaves_the_file_alone(tmp_path, trash):
+def test_nothing_to_do_leaves_the_file_alone(tmp_path, trash, monkeypatch):
     path = make(tmp_path, [("01.png", LIGHT_PNG), ("02.jpg", LIGHT_JPG)])
     before = utils.file_signature(path)
+    monkeypatch.setattr(page_weight, "_read", None)     # l'index suffit : aucune page lue
     result = run(path)
     assert utils.file_signature(path) == before and result.compressed == 0 and trash == []
 
@@ -191,13 +192,44 @@ def test_two_pages_with_the_same_name_are_both_kept(tmp_path, trash):
         path = make(tmp_path, [("01.png", HEAVY_PNG), ("01.png", LIGHT_PNG)])
     run(path)
     pages = read(path)
-    assert set(pages) == {"01.jpg", "01.png"} and pages["01.png"] == LIGHT_PNG
+    assert set(pages) == {"01.jpg", "01_2.png"} and pages["01_2.png"] == LIGHT_PNG
 
 
 def test_new_name_already_taken_keeps_both_pages_in_their_order(tmp_path, trash):
     path = make(tmp_path, [("Ch1/01.jpg", LIGHT_JPG), ("Ch1/01.png", HEAVY_PNG), ("Ch1/02.jpg", LIGHT_JPG)])
     run(path)
     assert sorted(read(path), key=natural_key) == ["Ch1/01.jpg", "Ch1/01_2.jpg", "Ch1/02.jpg"]
+
+
+TIFF = encoded(noisy(seed=5), "TIFF")
+GIF = encoded(noisy(seed=6), "GIF")
+LIGHT_WEBP = encoded(Image.new("RGB", (300, 450), "red"), "WEBP")
+
+
+@pytest.mark.parametrize("backwards", (False, True))
+@pytest.mark.parametrize("members, expected", (
+    ([("01.png", LIGHT_PNG), ("01.tif", TIFF)], ["01.png", "01_2.jpg"]),
+    ([("01.png", LIGHT_PNG), ("01.tif", TIFF), ("01.webp", LIGHT_WEBP), ("02.png", LIGHT_PNG)],
+     ["01.png", "01_2.jpg", "01_3.webp", "02.png"]),
+    ([("01.gif", GIF), ("01.jpg", LIGHT_JPG)], ["01.jpg", "01_2.jpg"]),
+    ([("01.jpg", LIGHT_JPG), ("01.png", HEAVY_PNG), ("01.webp", LIGHT_WEBP)],
+     ["01.jpg", "01_2.jpg", "01_3.webp"]),
+    # Des pages portent déjà les noms numérotés
+    ([("01.png", LIGHT_PNG), ("01.tif", TIFF), ("01_2.jpg", LIGHT_JPG)],
+     ["01.png", "01_1_2.jpg", "01_2.jpg"]),
+    # « 1 » et « 01 » ont le même rang
+    ([("1.png", LIGHT_PNG), ("01.tif", TIFF)], ["1.png", "01_2.jpg"]),
+    # Ordre jamais menacé : aucun autre nom changé
+    ([("01.bmp", encoded(noisy(seed=7), "BMP")), ("01.png", LIGHT_PNG)], ["01.jpg", "01.png"]),
+))
+def test_pages_with_the_same_name_keep_their_order(tmp_path, trash, members, expected, backwards):
+    path = make(tmp_path, members[::-1] if backwards else members)
+    run(path)
+    pages = read(path)
+    assert sorted(pages, key=natural_key) == expected
+    for (name, data), new_name in zip(members, expected):
+        if len(data) <= LIMIT:
+            assert pages[new_name] == data, name
 
 
 def test_comic_info_follows_the_new_weights(tmp_path, trash):
@@ -318,7 +350,7 @@ class _Progress:
         self.names = []
 
     def set_filename(self, name):
-        self.names.append(name)
+        self.names.append(name() if callable(name) else name)
 
     def show_nonmodal(self): pass
     def set_progress(self, text): text()
@@ -358,16 +390,17 @@ def lot(tmp_path, trash, monkeypatch):
          "_BatchInterrupted", "_BatchCancelled", "_raise_if_batch_stopped",
          "_interruptible_zip_writer", "_start_batch_thread", "_claim_file", "log_line", "log_title",
          "_copy_pages_to_cbz", "_flat_names", "_unique_flat_name", "_normalized_page_bytes",
-         "_PDF_FILES_PER_ENGINE"},
-        os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
+         "_PDF_FILES_PER_ENGINE", "_name_and_size"},
+        format_file_size=lambda n: f"{n} o", os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
         contextlib=contextlib, exception_text=exception_text, _=_tr, _wt=_tr)
     ns = ast_loader.load(
         "batch_page_weight_qt.py",
         {"_run_compress_pages", "_write_log", "_comics_of", "_ComicNotRead", "_incomplete",
-         "_PdfEngine", "_copy_archive", "_compress_comic", "_COMIC_EXTS", "_BOOK_EXTS",
+         "_PdfEngine", "_all_light", "_copy_archive", "_compress_comic", "_COMIC_EXTS", "_BOOK_EXTS",
          "_KEPT_BOOK", "_KEPT_NOT_LIGHTER", "_KEPT_PROTECTED"},
         os=os, io=io, gc=gc, time=time, tempfile=tempfile, Image=Image, _=_tr,
         log_if_unexpected=lambda e: None, natural_key=natural_key, open_archive=open_archive, Original=Original,
+        CompressedCbz=CompressedCbz, _list_7z_members=_list_7z_members,
         free_name_candidates=free_name_candidates, file_signature=utils.file_signature,
         estimate_archive_copy_size=utils.estimate_archive_copy_size,
         walk_without_links=utils.walk_without_links,
@@ -387,7 +420,7 @@ def lot(tmp_path, trash, monkeypatch):
                                  "_batch_shutdown", "_raise_if_batch_stopped", "_claim_file",
                                  "_interruptible_zip_writer", "_start_batch_thread",
                                  "log_line", "log_title", "_copy_pages_to_cbz",
-                                 "_PDF_FILES_PER_ENGINE")})
+                                 "_PDF_FILES_PER_ENGINE", "_name_and_size")})
 
     def run_lot(limit=LIMIT, permanent=False):
         files, books = ns["_comics_of"]([str(tmp_path)])
@@ -420,7 +453,7 @@ def test_lot_counts_each_file_and_lists_what_remains(tmp_path, lot, trash):
     (tmp_path / "d.cbz").write_bytes(b"Rar!\x1a\x07\x00" + b"\0" * 100)
     data, log = lot.run()
     assert (data["total"], data["compressed_count"], data["pages_count"], data["unchanged_count"],
-            data["errors_count"]) == (4, 1, 2, 1, 3)
+            data["errors_count"], data["light_count"]) == (4, 1, 2, 1, 3, 1)
     assert 0 < data["after"] < data["before"]
     assert [name for name, _bytes in trash] == ["a.cbz"]
     assert "a.cbz: 03.jpg unreadable JPEG" in log and "c.cbz: " in log and "d.cbz: " in log
@@ -445,7 +478,7 @@ def test_lot_cancelled_keeps_the_current_file_and_still_shows_its_summary(tmp_pa
     before = (tmp_path / "b.cbz").read_bytes()
 
     def cancel_at_b(name):
-        if name == "b.cbz":
+        if name() == f"b.cbz ({len(before)} o)":    # nom suivi du poids de la BD
             lot.prog.cancel_event.set()
     lot.prog.set_filename = cancel_at_b
     data, _log = lot.run()
@@ -490,11 +523,26 @@ def test_other_archive_becomes_a_cbz_and_its_original_leaves(tmp_path, lot, tras
     assert all(len(p) <= LIMIT for p in pages.values())
 
 
-def test_other_archive_without_heavy_page_keeps_its_format(tmp_path, lot, trash):
+def test_other_archive_without_heavy_page_keeps_its_format(tmp_path, lot, trash, monkeypatch):
     tar_file(tmp_path / "a.cbt", [("01.jpg", LIGHT_JPG)])
+    monkeypatch.setitem(lot.ns, "_copy_pages_to_cbz", None)     # l'index suffit : aucune page lue
     data, _log = lot.run()
     assert data["unchanged_count"] == 1 and data["log_path"] is None and trash == []
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.cbt", "logs"]
+
+
+def test_light_is_decided_on_the_listed_weights(lot, monkeypatch):
+    def member(size):
+        return types.SimpleNamespace(name="01.jpg", size=size)
+    light = lot.ns["_all_light"]
+    assert light("a.cbr", "CBR", [member(5), member(10)], 10)
+    assert not light("a.cbr", "CBR", [member(5), member(11)], 10)
+    assert not light("a.djvu", "DJVU", [member(None)], 10)
+    # CB7 : poids lus à part, le lecteur commun ne les donne pas
+    for listed, expected in (({"01.jpg": 10}, True), ({"01.jpg": 11}, False), ({}, False)):
+        monkeypatch.setitem(lot.ns, "_list_7z_members",
+                            lambda _path, sizes, found=listed: sizes.update(found))
+        assert light("a.cb7", "CB7", [member(None)], 10) == expected
 
 
 def test_light_page_is_copied_byte_for_byte(tmp_path, lot, trash):
@@ -640,4 +688,5 @@ def test_pdf_failures_leave_it_alone_and_do_not_reach_the_next_one(tmp_path, lot
     assert sorted(p.name for p in tmp_path.iterdir() if p.is_file()) == [
         "a.pdf", "b.pdf", "c.pdf", "d.pdf", "e.cbz", "f.pdf"]
     assert "f.pdf: dialogs.batch_page_weight.kept_not_lighter" in log
+    assert (data["light_count"], data["not_lighter_count"]) == (0, 1)
     assert len(pdf.started) == 3 and pdf.killed == pdf.started

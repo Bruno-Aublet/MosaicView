@@ -36,6 +36,8 @@ from modules.qt.target_size import (
     convert_page_to_target, page_count, reference_size,
 )
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
+from modules.qt.page_preview import PageQuality
+from modules.qt.page_preview_qt import DocumentSetting, preview_document
 from modules.qt.page_weight_field_qt import PageWeightField
 from modules.qt.undo_redo import entry_key
 
@@ -54,7 +56,18 @@ def _btn_style(theme):
 
 
 def _radio_style(theme):
-    return f"QRadioButton {{ background: {theme['bg']}; color: {theme['text']}; }}"
+    """Textes seulement : le rond vient de la feuille de style de l'application
+    (toggle_theme_qt.apply_app_theme)."""
+    return (f"QRadioButton {{ background: {theme['bg']}; color: {theme['text']}; }} "
+            f"QRadioButton:disabled {{ color: {theme['disabled']}; }}")
+
+
+def _checkbox_style(theme):
+    """Couleurs du texte ; la case vient du thème général (apply_app_theme)."""
+    return (
+        f"QCheckBox {{ background: {theme['bg']}; color: {theme['text']}; }} "
+        f"QCheckBox:disabled {{ color: {theme['disabled']}; }}"
+    )
 
 
 def _slider_style(theme):
@@ -559,6 +572,11 @@ class _QualityDialog(AppWindowMixin, QDialog):
         # Boutons
         btn_row = QHBoxLayout()
         btn_row.addStretch()
+        self._preview_btn = QPushButton()
+        self._preview_btn.setAutoDefault(False)
+        self._preview_btn.clicked.connect(self._on_preview)
+        self._preview_btn.setMinimumWidth(120)
+        btn_row.addWidget(self._preview_btn)
         self._convert_btn = QPushButton()
         self._convert_btn.setFixedWidth(120)
         self._convert_btn.setDefault(True)
@@ -581,6 +599,7 @@ class _QualityDialog(AppWindowMixin, QDialog):
         page, rien à convertir."""
         self._selected_entries = _pages_in_document(self._page_keys, self._state.images_data)
         self._convert_btn.setEnabled(bool(self._selected_entries))
+        self._preview_btn.setEnabled(bool(self._selected_entries))
         _show_files_info(self._files_info_lbl, self._selected_entries, self._state)
 
     # ── slots ─────────────────────────────────────────────────────────────────
@@ -627,7 +646,7 @@ class _QualityDialog(AppWindowMixin, QDialog):
         """Seuls les réglages du choix en cours sont actifs ; en WebP sans
         perte, la qualité ne s'applique plus."""
         by_quality = self._quality_radio.isChecked()
-        lossless = self._lossless_cb is not None and self._lossless_cb.isChecked()
+        lossless = self._lossless_chosen()
         quality_on = by_quality and not lossless
         for rb in self._radios:
             rb.setEnabled(quality_on)
@@ -637,6 +656,32 @@ class _QualityDialog(AppWindowMixin, QDialog):
             self._lossless_cb.setEnabled(by_quality)
         self._target_field.setEnabled(not by_quality)
         self._retranslate()
+
+    def _on_preview(self, _checked=False):
+        """Pages de la commande, avant et après, au réglage choisi."""
+        setting = DocumentSetting(
+            PageQuality(self._quality_value, self._lossless_chosen()), self._target_format,
+            self._target_field, self._quality_radio.isChecked())
+        preview_document(
+            self, setting, self._use_preview_setting, self._state, self._target_format,
+            lambda: _pages_in_document(self._page_keys, self._state.images_data),
+            _document_reference_size)
+
+    def _use_preview_setting(self, setting):
+        """Réglage choisi dans l'aperçu : repris ici, avec son mode.
+        L'autre réglage garde sa valeur."""
+        chosen = setting.value()
+        if not isinstance(chosen, PageQuality):
+            self._target_field.copy_from(setting.weight)
+            self._target_radio.setChecked(True)
+            return
+        self._slider.setValue(chosen.quality)
+        if self._lossless_cb is not None:
+            self._lossless_cb.setChecked(chosen.lossless)
+        self._quality_radio.setChecked(True)
+
+    def _lossless_chosen(self):
+        return self._lossless_cb is not None and self._lossless_cb.isChecked()
 
     def _chosen_target(self):
         """Poids visé par page simple, en octets ; None si la qualité est choisie."""
@@ -650,7 +695,7 @@ class _QualityDialog(AppWindowMixin, QDialog):
         if not pages:
             return
         quality = self._quality_value
-        lossless = self._lossless_cb is not None and self._lossless_cb.isChecked()
+        lossless = self._lossless_chosen()
         target_bytes = self._chosen_target()
         self.close()
         self._callbacks['perform_conversion'](self._target_format, quality, pages, lossless,
@@ -678,12 +723,7 @@ class _QualityDialog(AppWindowMixin, QDialog):
         for rb in self._radios:
             rb.setText(_(rb._key))
             rb.setFont(font)
-            if rb.isEnabled():
-                rb.setStyleSheet(_radio_style(theme))
-            else:
-                rb.setStyleSheet(
-                    f"QRadioButton {{ background: {theme['bg']}; color: {disabled_color}; }}"
-                )
+            rb.setStyleSheet(_radio_style(theme))
 
         self._slider_lbl.setText(
             _("dialogs.convert.quality_custom", value=self._slider.value())
@@ -700,9 +740,7 @@ class _QualityDialog(AppWindowMixin, QDialog):
         if self._lossless_cb is not None:
             self._lossless_cb.setText(_("dialogs.convert.lossless"))
             self._lossless_cb.setFont(font)
-            self._lossless_cb.setStyleSheet(
-                f"QCheckBox {{ background: {theme['bg']}; color: {theme['text']}; }} "
-                f"QCheckBox:disabled {{ color: {disabled_color}; }}")
+            self._lossless_cb.setStyleSheet(_checkbox_style(theme))
 
         for rb, key in ((self._quality_radio, "dialogs.convert.mode_quality"),
                         (self._target_radio, "dialogs.convert.mode_target_size")):
@@ -718,6 +756,10 @@ class _QualityDialog(AppWindowMixin, QDialog):
         self._target_note_lbl.setMinimumHeight(self._target_note_lbl.heightForWidth(620 - 40))
 
         style = _btn_style(theme)
+        self._preview_btn.setText(_("dialogs.page_preview.open_button"))
+        self._preview_btn.setFont(font)
+        self._preview_btn.setStyleSheet(
+            style + f" QPushButton:disabled {{ color: {disabled_color}; }}")
         self._convert_btn.setText(_("buttons.convert_button"))
         self._convert_btn.setFont(font)
         self._convert_btn.setStyleSheet(style)
@@ -895,16 +937,10 @@ class _ConvertFormatDialog(AppWindowMixin, QDialog):
         self._info_lbl.setText(_("dialogs.convert.info"))
         self._info_lbl.setFont(font_sm)
 
-        disabled_color = theme.get("disabled", "#aaaaaa")
         for rb in self._radios:
             rb.setText(_(rb._key))
             rb.setFont(font)
-            if rb.isEnabled():
-                rb.setStyleSheet(_radio_style(theme))
-            else:
-                rb.setStyleSheet(
-                    f"QRadioButton {{ background: {theme['bg']}; color: {disabled_color}; }}"
-                )
+            rb.setStyleSheet(_radio_style(theme))
 
         style = _btn_style(theme)
         self._convert_btn.setText(_("buttons.convert_button"))

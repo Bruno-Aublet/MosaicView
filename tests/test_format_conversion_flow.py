@@ -480,7 +480,8 @@ FormatBase = ast_loader.load_methods(
     "conversion_dialogs_qt.py", "_ConvertFormatDialog", {"_refresh_from_pages", "_on_convert"},
     _pages_in_document=follow["_pages_in_document"], show_quality_dialog=_show_quality)
 QualityBase = ast_loader.load_methods(
-    "conversion_dialogs_qt.py", "_QualityDialog", {"_refresh_from_pages", "_on_convert"},
+    "conversion_dialogs_qt.py", "_QualityDialog",
+    {"_refresh_from_pages", "_on_convert", "_lossless_chosen"},
     _pages_in_document=follow["_pages_in_document"], _show_files_info=lambda *args: None)
 
 
@@ -515,7 +516,7 @@ class WindowParts:
         self._state = doc.state
         self._page_keys = [entry_key(e) for e in pages]
         self._selected_entries = list(pages)
-        self._convert_btn = FakeButton()
+        self._convert_btn, self._preview_btn = FakeButton(), FakeButton()
         self.conversions, self.closed = [], False
         self._callbacks = {
             "state": doc.state,
@@ -594,11 +595,13 @@ def test_without_any_page_the_button_is_greyed_and_the_window_stays(window_class
     doc.state.images_data.remove(doc.a)
     window._refresh_from_pages()
     assert window._convert_btn.enabled is False
+    if window_class is QualityWindow:
+        assert window._preview_btn.enabled is False
     window._on_convert()
     assert window.conversions == [] and not window.closed
     doc.state.images_data.insert(0, doc.a)                    # Annuler
     window._refresh_from_pages()
-    assert window._convert_btn.enabled is True
+    assert window._convert_btn.enabled is True and window._preview_btn.enabled is True
 
 
 def test_pages_are_converted_in_the_document_order():

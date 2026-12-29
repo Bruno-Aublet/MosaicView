@@ -1,6 +1,6 @@
 ---
 name: add-text-to-image
-description: Localiser ou modifier l'ajout de texte sur une image (blocs de texte riche superposés, positionnables, aplatis sur l'image PIL à l'application). Utiliser dès qu'une tâche touche à text_tool_qt.py, rich_text_safety.py (safe_rich_text, HTML collé ou rejoué filtré), l'outil "text" de la barre d'outils flottante de la visionneuse principale, ou le bouton/menu "Insertion de texte".
+description: Ajout de texte sur une page (« Insertion de texte »), outil de la visionneuse, et filtrage du HTML donné à Qt. Utiliser pour text_tool_qt.py, rich_text_safety.py (safe_rich_text).
 ---
 
 # Ajout de texte sur une image — MosaicView
@@ -19,6 +19,13 @@ Comme `crop_tool_qt.py`/`straighten_tool_qt.py`/`clone_tool_qt.py`, deux mixins 
 - **`_TextOptionsPanel`** (`QWidget`) — panneau flottant de formatage (police/taille/gras/italique/souligné/couleur), même mécanisme que `_StraightenAnglePanel`/`_CloneOptionsPanel` (skill `viewers`), instancié dans `_ViewerToolbar.__init__` (`viewer_toolbar_qt.py`) et accessible via `self._toolbar._text_panel`.
 - **`TextCanvasMixin`** — état + interactions souris, hérité par `_ViewerCanvas`.
 - **`TextViewerMixin`** — rendu final, validation, persistance par page, hérité par `ImageViewer`.
+
+## HTML donné à Qt, dans toute l'application — `rich_text_safety.py` (CLAUDE.md, Sécurité n° 8)
+
+- **Danger** : un `QTextEdit`/`QTextDocument` lit lui-même les fichiers que désigne un HTML (`<img src>`, `<link>`, `@import`, `background`, `url(...)`), y compris pendant l'analyse. `file://serveur/x.png` devient un chemin réseau, et Windows envoie au serveur le hash NTLM du compte, sans clic (passage d'une page web piégée collé, macro piégée).
+- **Tout `setHtml` / `insertHtml` reçoit directement `safe_rich_text(html)`** : liste blanche de balises et d'attributs de mise en forme, le reste en texte échappé. Seule exception : les documents de l'application elle-même, affichés en lecture seule (changelog, licences, mode d'emploi).
+- **Tout champ de saisie `QTextEdit`** fait `setAcceptRichText(False)`, ou filtre lui-même ce qu'on y colle : `insertFromMimeData` par `safe_rich_text`, et `loadResource` qui ne charge rien (modèle : `_RichTextOverlay`, ci-dessus).
+- **Garde-fou** : `tests/test_rich_text_safety.py`, exceptions par module dans `ALLOWED_FIXED_HTML`, avec leur raison.
 
 ## Placer, déplacer, activer un bloc — `TextCanvasMixin`
 
@@ -127,7 +134,7 @@ Trois crashs distincts rencontrés et corrigés en conditions réelles, tous dia
 
 `locales/*.json` : section `dialogs.text_viewer` — `instruction`, `size_label`/`color_label`, `bold_btn`/`italic_btn`/`underline_btn` (labels courts "G"/"I"/"S"), `pick_color_title` (titre de la fenêtre, posé par `set_window_title`). Section `dialogs.color_picker` (6 clés, pour `_ColorPickerDialog`) : `basic_colors_label`/`hex_label`/`red_label`/`green_label`/`blue_label`/`alpha_label`. `buttons.validate_text` (bouton flottant). `viewer.toolbar_text_tooltip` (icône barre d'outils). `messages.warnings.no_text_block`/`messages.errors.text_failed` (validation). Toutes propagées aux 45 langues (39 naturelles + tlh/sjn/qya latin + 3 CSUR) — voir skill `add-translation`.
 
-Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section « Visionneuse » (`help.viewer_content`, puce « Texte », skill `user-guide`).
+Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section « Outils de la visionneuse » (`help.viewer_tools_content`, puce « Texte », skill `user-guide`).
 
 ## Comment étendre
 

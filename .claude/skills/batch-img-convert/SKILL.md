@@ -1,6 +1,6 @@
 ---
 name: batch-img-convert
-description: Localiser ou modifier la conversion par lot d'images isolées en CBZ (un CBZ par image ou toutes en un seul, rejet des ICO et multi-frames, photos MPO acceptées). Utiliser dès qu'une tâche touche à batch_convert_img_to_cbz ou au traitement "Conversion en lot d'images isolées en CBZ".
+description: Lot de conversion d'images isolées en CBZ (un par image ou un seul). Utiliser pour batch_convert_img_to_cbz.
 ---
 
 # Conversion par lot d'images isolées en CBZ — MosaicView

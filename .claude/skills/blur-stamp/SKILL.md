@@ -1,6 +1,6 @@
 ---
 name: blur-stamp
-description: Localiser ou modifier le tampon de flou (peinture au clic maintenu pour flouter des pixels, taille et puissance réglables séparément, ligne droite au Shift+clic), outil "blur" de la barre d'outils flottante de la visionneuse principale. Utiliser dès qu'une tâche touche à blur_tool_qt.py, BlurCanvasMixin, BlurViewerMixin, _BlurOptionsPanel, ou au bouton/menu "Tampon de flou".
+description: Outil « Tampon de flou » de la visionneuse (peinture au clic maintenu, taille et puissance). Utiliser pour blur_tool_qt.py, BlurCanvasMixin, BlurViewerMixin.
 ---
 
 # Tampon de flou — MosaicView
@@ -104,9 +104,9 @@ Le curseur en cercle (`make_blur_brush_cursor`) est reconstruit dynamiquement à
 
 ## Traductions
 
-`locales/fr.json` : `viewer.toolbar_blur_tooltip`/`toolbar_blur_instruction`, `viewer.blur_brush_size_label`/`blur_strength_label`, `messages.errors.blur_failed.title`/`.message`, `macro.step_blur`, plus la puce "Tampon de flou" de `help.viewer_content` — propagées aux 45 fichiers de langue cibles (42 naturelles/latines dont tlh/sjn/qya + 3 CSUR). "Flou" : tlh `tlhoD` (canon « être brouillé, estompé »), flouter = `tlhoDmoH`, tampon = `toqwIn` (canon) ; sjn `hîth` (attesté « brume »), tampon de flou = `Carf hîth` ; qya `hísië` (attesté « brume »), tampon de flou = `Tehta hísiëo`. Le raccourci Shift/ligne droite (`_blur_last_point_img`, voir section dédiée) réutilise dans ces 3 langues un vocabulaire "maintenir"/"ligne droite"/"droit" déjà confirmé ailleurs dans chaque fichier : sjn `Hebo`=maintenir, `lîr taer`=ligne droite ; qya `Harya`=maintenir, `téra tië`=ligne droite ; tlh `'uch`=maintenir (canon), `yamtaw wan`=ligne droite — voir les lexiques `conversion_tools/klingon/lexique_tlh_canon.md`, `conversion_tools/sindarin/lexique_sjn_canon.md` et `conversion_tools/quenya/lexique_qya_canon.md`. Voir skill `add-translation`.
+`locales/fr.json` : `viewer.toolbar_blur_tooltip`/`toolbar_blur_instruction`, `viewer.blur_brush_size_label`/`blur_strength_label`, `messages.errors.blur_failed.title`/`.message`, `macro.step_blur`, plus la puce "Tampon de flou" de `help.viewer_tools_content` — propagées aux 45 fichiers de langue cibles (42 naturelles/latines dont tlh/sjn/qya + 3 CSUR). "Flou" : tlh `tlhoD` (canon « être brouillé, estompé »), flouter = `tlhoDmoH`, tampon = `toqwIn` (canon) ; sjn `hîth` (attesté « brume »), tampon de flou = `Carf hîth` ; qya `hísië` (attesté « brume »), tampon de flou = `Tehta hísiëo`. Le raccourci Shift/ligne droite (`_blur_last_point_img`, voir section dédiée) réutilise dans ces 3 langues un vocabulaire "maintenir"/"ligne droite"/"droit" déjà confirmé ailleurs dans chaque fichier : sjn `Hebo`=maintenir, `lîr taer`=ligne droite ; qya `Harya`=maintenir, `téra tië`=ligne droite ; tlh `'uch`=maintenir (canon), `yamtaw wan`=ligne droite — voir les lexiques `conversion_tools/klingon/lexique_tlh_canon.md`, `conversion_tools/sindarin/lexique_sjn_canon.md` et `conversion_tools/quenya/lexique_qya_canon.md`. Voir skill `add-translation`.
 
-Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section "Visionneuse" (`help.viewer_content`, pas de section dédiée), avec la barre d'outils flottante et les autres outils — voir skill `user-guide`.
+Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section "Outils de la visionneuse" (`help.viewer_tools_content`, pas de section dédiée), avec la barre d'outils flottante et les autres outils — voir skill `user-guide`.
 
 ## Comment étendre
 
@@ -124,7 +124,7 @@ Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section "Vis
 - **Cercle plein sans dégradé — décision assumée**, ne pas "améliorer" en ajoutant un flou de bord sans confirmation explicite (voir intro).
 - **Le flou s'accumule volontairement** — repasser sur une zone déjà floutée l'assombrit davantage ; ce n'est pas un bug à corriger.
 - **`_VALIDATE_KEYS` n'a pas d'entrée `"blur"`** — ne pas en ajouter une par réflexe en copiant le pattern crop/straighten : cet outil n'a jamais besoin du bouton "Valider" flottant.
-- **Pas de section dédiée dans le mode d'emploi** — documenté comme une puce parmi d'autres dans la section "Visionneuse" (`help.viewer_content`), pas dans une `_CollapsibleSection` à part.
+- **Pas de section dédiée dans le mode d'emploi** — documenté comme une puce parmi d'autres dans la section "Outils de la visionneuse" (`help.viewer_tools_content`), pas dans une `_CollapsibleSection` à part.
 - **Pas de point d'entrée depuis la mosaïque.**
 - **Ligne droite Shift+clic** : le point de départ (`_blur_last_point_img`) est celui du dernier flou réellement appliqué, pas une notion séparée à maintenir à la main — ne pas réintroduire un état parallèle en modifiant ce mécanisme.
 
@@ -137,4 +137,4 @@ Documenté dans le mode d'emploi (`user_guide_qt.py`) au sein de la section "Vis
 - `macro-tool` — moteur d'enregistrement/lecture de macros, `perform_blur_step` en est un consommateur.
 - `comicinfo-metadata-editor` — mise à jour des attributs de page dans `ComicInfo.xml` après un stroke.
 - `add-translation` — procédure complète de traduction, néologismes "flou" construits pour tlh/sjn/qya.
-- `user-guide` — structure des sections du mode d'emploi ; ce tampon est documenté dans la section "Visionneuse", pas dans une section dédiée.
+- `user-guide` — structure des sections du mode d'emploi ; ce tampon est documenté dans la section "Outils de la visionneuse", pas dans une section dédiée.

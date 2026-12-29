@@ -67,7 +67,7 @@ def _load_pdf_batch(spawned):
     names = {"_run_pdf_conversion", "_start_batch_thread", "_claim_file", "_raise_if_batch_stopped",
              "_BatchInterrupted", "_BatchCancelled", "_batch_shutdown", "_batch_local",
              "_batch_threads", "_batch_thread_parents", "log_line", "log_title", "_failure_text",
-             "_interruptible_zip_writer", "_IncompleteCbz", "_PDF_FILES_PER_ENGINE",
+             "_name_and_size", "_interruptible_zip_writer", "_IncompleteCbz", "_PDF_FILES_PER_ENGINE",
              "_is_disk_full", "_stop_for_disk_full", "_disk_full_lines", "_finish_batch",
              "_end_batch", "_chained_lot_data", "_refused_batch", "BATCH_REFUSED"}
     fake_pdf = types.ModuleType("modules.qt.pdf_loading_qt")
@@ -126,7 +126,7 @@ def test_dead_pdf_process_is_reported_and_the_batch_finishes(tmp_path, monkeypat
         os=os, gc=gc, io=io, threading=threading, contextlib=contextlib, Image=Image,
         unique_log_path=unique_log_path, log_text=log_text, exception_text=exception_text,
         free_name_candidates=free_name_candidates, WrittenFileCheckError=WrittenFileCheckError,
-        _=_tr, _wt=_tr, QApplication=types.SimpleNamespace(processEvents=lambda: None),
+        _=_tr, _wt=_tr, format_file_size=lambda n: f"{n} o", QApplication=types.SimpleNamespace(processEvents=lambda: None),
         _start_batch_claims=lambda parent, files: BatchClaims.start(files),
         _ProgressDialog=make_progress, _ThreadSignals=_Signals,
         _register_batch=lambda *a: None, _unregister_batch=lambda *a: None,

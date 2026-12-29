@@ -11,15 +11,19 @@ Aucune dépendance Qt. Règles :
   - une image animée ou un TIFF de plusieurs pages reste tel quel : le JPEG
     n'en garderait que la première image ;
   - une page illisible reste telle quelle, et elle est signalée ;
-  - une BD dont aucune page ne change n'est pas réécrite ;
+  - une BD dont aucune page ne change n'est pas réécrite ; si les poids
+    annoncés par l'archive sont tous sous le maximum, ses pages ne sont pas lues ;
   - une BD d'un autre format est lue dans une copie CBZ de travail, et son
     original (Original) n'est remplacé par un CBZ que si celui-ci est plus
     léger.
 
 Fonctions publiques :
   compress_cbz_pages(path, target_bytes, find_reference, open_writer, ...)
+  examine_page(name, data)            format visé, dimensions, images multiples
+  lighten_page(name, data, ...)       une page (lot et aperçu)
 """
 
+import copy
 import os
 import posixpath
 import zipfile
@@ -76,7 +80,7 @@ class _Page:
     several_images: bool = False
 
 
-def _examine(name, data):
+def examine_page(name, data):
     """_Page d'après l'en-tête de l'image, sans la décoder."""
     try:
         with open_checked_image(data) as img:
@@ -86,6 +90,21 @@ def _examine(name, data):
                          _has_several_images(img))
     except Exception:
         return _Page()  # repli : dimensions inconnues, la page sera signalée si elle est trop lourde
+
+
+def lighten_page(name, data, target_format, limit, quality=START_QUALITY, should_stop=None):
+    """Allège une page trop lourde (`limit` : son poids maximum en octets) ;
+    rend ce que rend target_size.convert_page_to_target. La nouvelle page est
+    None si elle ne serait pas plus légère, ou si l'image est illisible."""
+    entry = create_entry(name, data, IMAGE_EXTS)
+    entry.pop("_checked_thumb", None)
+    if entry["is_corrupted"]:
+        return None, {"kind": "unreadable", "name": name}, None, quality
+    new_entry, failure, outcome, quality = convert_page_to_target(
+        entry, target_format, limit, quality, should_stop)
+    if new_entry is not None and len(new_entry["bytes"]) >= len(data):
+        new_entry = None
+    return new_entry, failure, outcome, quality
 
 
 def _free_name(name, old_name, taken):
@@ -101,6 +120,46 @@ def _free_name(name, old_name, taken):
         n += 1
     taken[name.lower()] += 1
     return name
+
+
+def _stems_keeping_order(images, pages, heavy):
+    """{id(info): nom sans extension} des pages à renommer pour garder leur place.
+
+    Deux pages de même nom (01.png et 01.tif) ne sont départagées que par leur
+    extension : passée en .jpg, la seconde se classerait avant la première.
+    Celles qui suivent la première prennent alors un numéro (01.png, 01_2.jpg),
+    compressées ou non. `images` : pages dans l'ordre de lecture."""
+    groups = []
+    for info in images:
+        key = natural_key(info.filename)[0]
+        if not groups or groups[-1][0] != key:
+            groups.append((key, []))
+        groups[-1][1].append(info)
+
+    def extensions(info):
+        """Extensions possibles à l'arrivée : la page peut rester telle quelle."""
+        found = {posixpath.splitext(info.filename)[1].lower()}
+        if id(info) in heavy:
+            fmt = pages[id(info)].target_format
+            found.add(".jpg" if fmt == "JPEG" else f".{fmt.lower()}")
+        return found
+
+    stems = {}
+    for n, (_key, group) in enumerate(groups):
+        if all(max(extensions(a)) < min(extensions(b)) for a, b in zip(group, group[1:])):
+            continue
+        if not any(id(info) in heavy for info in group):
+            continue
+        following = groups[n + 1][0] if n + 1 < len(groups) else None
+        for mark in ("_", "_1_", "_0_"):
+            new = {id(info): f"{posixpath.splitext(info.filename)[0]}{mark}{rank}"
+                   for rank, info in enumerate(group[1:], 2)}
+            # Sinon une autre page porte déjà un nom de ce genre (01_2.jpg)
+            if following is None or all(natural_key(s + ".jpg")[0] < following
+                                        for s in new.values()):
+                break
+        stems.update(new)
+    return stems
 
 
 def _read(archive, info):
@@ -138,11 +197,16 @@ def compress_cbz_pages(path, target_bytes, find_reference, open_writer, *, perma
         images = [i for i in infos if posixpath.splitext(i.filename)[1].lower() in IMAGE_EXTS]
         # Dans l'ordre d'ouverture : <Page Image="N"> du ComicInfo.xml
         images.sort(key=lambda i: natural_key(i.filename))
+        # L'index suffit quand aucune page ne dépasse le poids d'une page
+        # simple : une double page a droit à plus, jamais à moins
+        if all(i.file_size <= target_bytes for i in images):
+            result.after = result.before
+            return result
         pages = {}
         for info in images:
             if should_stop is not None and should_stop():
                 return result
-            pages[id(info)] = _examine(info.filename, _read(source, info))
+            pages[id(info)] = examine_page(info.filename, _read(source, info))
         ref_size = reference_size([p.size for p in pages.values() if p.size], find_reference)
 
         def limit_of(info):
@@ -218,6 +282,27 @@ def _write_pages(source, target, pages, heavy, images, comic_info, limit_of, zip
     by_offset = {i.header_offset: i for i in images}
     taken = Counter(i.filename.lower() for i in members)
     image_index = {i.header_offset: n for n, i in enumerate(images)}
+    stems = _stems_keeping_order(images, pages, heavy)
+
+    def in_place(page, name):
+        """`name`, ou le nom qui garde sa place à `page`, avec la même extension."""
+        stem = stems.get(id(page))
+        return name if stem is None else stem + posixpath.splitext(name)[1]
+
+    # Le nom qu'une page va quitter est libre pour celle qui la précède
+    for page in images:
+        taken[page.filename.lower()] -= 1
+        taken[in_place(page, page.filename).lower()] += 1
+
+    def name_of(page, name):
+        return _free_name(in_place(page, name), in_place(page, page.filename), taken)
+
+    def write_unchanged(info, data, page):
+        if page is not None and id(page) in stems:
+            info = copy.copy(info)
+            info.filename = name_of(page, page.filename)
+        target.writestr(info, data, **options)
+
     weights = {}
     quality = START_QUALITY
     done = 0
@@ -233,27 +318,19 @@ def _write_pages(source, target, pages, heavy, images, comic_info, limit_of, zip
             if on_page is not None:
                 on_page(done, len(images))
         if page is None or id(page) not in heavy:
-            target.writestr(info, data, **options)
+            write_unchanged(info, data, page)
             continue
         target_format = pages[id(page)].target_format
-        entry = create_entry(info.filename, data, IMAGE_EXTS)
-        entry.pop("_checked_thumb", None)
-        if entry["is_corrupted"]:
-            result.failures.append({"kind": "unreadable", "name": info.filename,
-                                    "format": target_format})
-            target.writestr(info, data, **options)
-            continue
-        new_entry, failure, outcome, quality = convert_page_to_target(
-            entry, target_format, limit_of(page), quality, should_stop)
+        new_entry, failure, outcome, quality = lighten_page(
+            info.filename, data, target_format, limit_of(page), quality, should_stop)
         if failure is not None:
             result.failures.append(dict(failure, name=info.filename, format=target_format))
         if outcome == ABOVE:
             result.above.append(info.filename)
-        if new_entry is None or len(new_entry["bytes"]) >= len(data):
-            target.writestr(info, data, **options)
+        if new_entry is None:
+            write_unchanged(info, data, page)
             continue
-        new_info = zipfile.ZipInfo(_free_name(new_entry["orig_name"], info.filename, taken),
-                                   info.date_time)
+        new_info = zipfile.ZipInfo(name_of(page, new_entry["orig_name"]), info.date_time)
         new_info.external_attr = info.external_attr
         target.writestr(new_info, new_entry["bytes"], **options)
         weights[image_index[info.header_offset]] = len(new_entry["bytes"])

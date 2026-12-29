@@ -57,6 +57,7 @@ HELPERS = {"_start_batch_thread", "_claim_file", "_raise_if_batch_stopped", "_Ba
            "_emit_djvu_thumbnail", "_DJVU_RENAMES", "_LOT_RENAMES",
            "_BatchCancelled", "_batch_shutdown", "_batch_local", "_batch_threads",
            "_batch_thread_parents", "log_line", "log_title", "_failure_text", "_rename_misnamed",
+           "_name_and_size",
            "count_ignored_files",
            "_copy_pages_to_cbz", "_flat_names", "_unique_flat_name", "_normalized_page_bytes",
            "_emit_first_page_thumbnail",
@@ -271,9 +272,12 @@ class _Progress:
     def __init__(self, *_args, **_kwargs):
         self.cancel_event = threading.Event()
         self.closed = False
+        self.names = []
+
+    def set_filename(self, name):
+        self.names.append(name() if callable(name) else name)
 
     def show_nonmodal(self): pass
-    def set_filename(self, *_a): pass
     def set_progress(self, *_a): pass
     def set_page_progress(self, *_a): pass
     def set_thumbnail(self, *_a): pass
@@ -353,7 +357,7 @@ def batch(tmp_path, monkeypatch):
         free_name_candidates=free_name_candidates, IMAGE_EXTS=IMAGE_EXTS, open_zip=open_zip,
         read_zip_member=read_zip_member, open_archive=loader.open_archive, _check_member_size=loader._check_member_size,
         unique_log_path=unique_log_path, log_text=log_text,
-        exception_text=exception_text, _=_tr, _wt=_tr,
+        exception_text=exception_text, _=_tr, _wt=_tr, format_file_size=lambda n: f"{n} o",
         QApplication=types.SimpleNamespace(processEvents=lambda: None),
         _start_batch_claims=lambda parent, files: BatchClaims.start(files),
         _ProgressDialog=make_progress, _ThreadSignals=_Signals,
@@ -552,6 +556,7 @@ def test_zip_named_cbt_is_only_renamed(batch):
     assert (batch.folder / "Aaaa.cbz").read_bytes() == before
     assert batch.trashed == []
     assert summary["renamed_cbz"] == 1 and summary["converted_count"] == 0
+    assert batch.progress[-1].names == [f"Aaaa.cbt ({len(before)} o)"]    # nom et poids affichés
 
 
 @pytest.mark.parametrize("ext, loop", [(".cbr", "_run_cbr_conversion"),
@@ -1371,6 +1376,47 @@ def test_cancelled_recompression_counts_only_the_files_it_processed(batch, monke
     monkeypatch.setitem(batch.ns["_run_recompress"].__globals__, "_pil_to_qimage", thumbnail)
     summary = run_recompress(batch, [first, second, third], level=0)
     assert summary["total"] == 1 and summary["recompressed_count"] == 1
+
+
+def test_the_previous_cover_leaves_with_the_previous_name():
+    window_class = ast_loader.load_methods("batch_dialogs_qt.py", "_ProgressDialog", ["set_filename"])
+    shown = {"name": "Aaaa.cbz", "cover": "Aaaa"}
+    window = types.SimpleNamespace(
+        _filename_lbl=types.SimpleNamespace(setText=lambda t: shown.update(name=t)),
+        _thumb_lbl=types.SimpleNamespace(clear=lambda: shown.update(cover=None)))
+    window_class.set_filename(window, "Bbbb.cbz")
+    assert shown == {"name": "Bbbb.cbz", "cover": None}
+    window_class.set_filename(window, lambda: "Cccc.cbz (1 o)")
+    assert shown["name"] == "Cccc.cbz (1 o)"
+
+
+@pytest.mark.parametrize("fmt, reduced", [("JPEG", True), ("PNG", False)])
+def test_a_jpeg_cover_is_decoded_at_a_reduced_size(fmt, reduced):
+    class FakeQImage:
+        Format_RGBA8888 = None
+
+        def __init__(self, _data, width, height, _format):
+            self.size = (width, height)
+
+        def copy(self):
+            return self
+
+    from modules.qt import entries
+
+    ns = ast_loader.load("batch_dialogs_qt.py", ["_pil_to_qimage"], QImage=FakeQImage)
+    data = io.BytesIO()
+    Image.new("RGB", (2000, 3000), "red").save(data, fmt)
+    decoded = []
+
+    def thumbnail(img, w, h):
+        decoded.append(img.size)
+        return entries.create_centered_thumbnail(img, w, h)
+
+    cover = ns["_pil_to_qimage"](Image.open(data), 150, 210,
+                                 {"create_centered_thumbnail": thumbnail})
+    assert cover.size == (150, 210)
+    assert (decoded[0][0] < 2000) == reduced
+    assert decoded[0][0] >= 300
 
 
 def test_only_rewritten_files_are_reported_to_the_panels(batch):

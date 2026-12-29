@@ -1,6 +1,6 @@
 ---
 name: adjust-sharpness
-description: Localiser ou modifier les fonctions "Netteté" et "Netteté adaptative" (Unsharp Mask) de MosaicView. Utiliser dès qu'une tâche touche à settings['sharpness'], settings['unsharp_radius'/'unsharp_percent'/'unsharp_threshold'], ImageFilter.UnsharpMask, ou la barre d'outils flottante de la visionneuse principale en mode sharpness/unsharp.
+description: Outils « Netteté » et « Netteté adaptative » (Unsharp Mask) de la visionneuse. Utiliser pour settings['sharpness'], les réglages unsharp_*, ImageFilter.UnsharpMask.
 ---
 
 # Ajustements "Netteté" et "Netteté adaptative" — MosaicView

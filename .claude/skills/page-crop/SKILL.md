@@ -1,6 +1,6 @@
 ---
 name: page-crop
-description: Localiser ou modifier le recadrage (crop) d'une page (rectangle rouge interactif dans la visionneuse principale, validation par bouton ou double-clic), y compris son mode bi-mode "masque de découpe" (mémoriser/rappeler un rectangle d'une page à l'autre). Utiliser dès qu'une tâche touche à _ViewerCanvas, ImageViewer.perform_crop, _CropMaskPanel, ou au bouton/menu "Recadrer".
+description: Outil « Recadrer » de la visionneuse, avec son masque de découpe mémorisé d'une page à l'autre. Utiliser pour crop_tool_qt.py, perform_crop, _CropMaskPanel.
 ---
 
 # Recadrage d'une page — MosaicView
@@ -101,7 +101,7 @@ Callbacks utilisés par `perform_crop` (`self.callbacks`, transmis à la constru
 
 `locales/fr.json` : `buttons.validate_crop` (`"Valider la découpe"`, texte du bouton flottant, réutilisé nulle part ailleurs — distinct de `dialogs.ico_creator.btn_validate_crop` qui sert un mécanisme différent), `messages.errors.crop_invalid`/`crop_failed`. Mode masque de découpe : `buttons.save_crop_mask`/`recall_crop_mask`/`forget_crop_mask` (3 boutons du panneau), `dialogs.crop_mask.label` (titre du panneau), `tooltip.crop_mode_0`/`crop_mode_1` (tooltip bi-mode de l'icône), `viewer.toolbar_crop_tooltip` (préfixe gras, partagé avec le tooltip du mode normal). Voir skill `add-translation`.
 
-**N'a pas de section dédiée dans le mode d'emploi** (skill `user-guide`) : décrit dans `help.viewer_content`, au même titre que les autres outils de la barre (y compris le mode masque de découpe) — contrairement à `page-resize`, qui a sa propre section.
+**N'a pas de section dédiée dans le mode d'emploi** (skill `user-guide`) : décrit dans la section « Outils de la visionneuse » (`help.viewer_tools_content`), au même titre que les autres outils de la barre (y compris le mode masque de découpe) — contrairement à `page-resize`, qui a sa propre section.
 
 ## Comment étendre
 
@@ -126,7 +126,7 @@ Callbacks utilisés par `perform_crop` (`self.callbacks`, transmis à la constru
 
 ## Références croisées
 
-- `viewers` — `ImageViewer` est la visionneuse principale de lecture, l'une des visionneuses plein-écran du projet ; le crop y est une fonctionnalité intégrée plutôt qu'une visionneuse séparée, comme le redressage manuel. Voir en particulier sa section "Fusion progressive en une seule visionneuse — barre d'outils flottante" : le crop et le redressage sont deux des outils migrés dans `_ViewerToolbar`, qui pilote leur sélection/désélection, leur couleur, leur persistance entre pages, et un bouton "Valider" flottant partagé entre eux (résumé dans la section dédiée ci-dessus, détail complet dans `viewers`).
+- `viewers` — `ImageViewer` est la visionneuse principale de lecture, l'une des visionneuses plein-écran du projet ; le crop y est une fonctionnalité intégrée plutôt qu'une visionneuse séparée, comme le redressage manuel. Voir en particulier sa section "Barre d'outils flottante — vue d'ensemble" : le crop et le redressage sont deux des outils migrés dans `_ViewerToolbar`, qui pilote leur sélection/désélection, leur couleur, leur persistance entre pages, et un bouton "Valider" flottant partagé entre eux (résumé dans la section dédiée ci-dessus, détail complet dans `viewers`).
 - `page-straighten` — modèle direct du mécanisme bi-mode répliqué pour le masque de découpe (`state.crop_mode`, bascule par clic droit sur l'icône, tooltip dynamique — voir en particulier sa section "Icône Redressage de la barre d'outils — bi-mode manuel/auto" pour le détail du pattern) ; suit aussi le même pattern que `perform_crop` pour `save_state` (deux appels sans `force=True`).
 - `apply-image-operation` — pattern général d'invalidation de cache ; `perform_crop` suit la variante (A) complète.
 - `page-resize` — même optimisation de précalcul explicite de la vignette Qt (`build_qimage_for_entry`) avant `refresh_thumbnail`.

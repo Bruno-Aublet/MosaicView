@@ -1,6 +1,6 @@
 ---
 name: batch-metadata-import
-description: Localiser ou modifier l'import de métadonnées ComicVine en lot (ouverture séquentielle de la fenêtre ComicVine pour chaque fichier d'un dossier). Utiliser dès qu'une tâche touche à batch_metadata_dialog_qt.py, _BatchMetadataOrchestrator, _save_state_for_file (noms et taille des membres recopiés), à une archive mal nommée pendant l'import (_on_misnamed, _apply_misnamed_choice, _misnamed_choice, _renamed, format réel du manifeste « _kind »), ou au traitement "Import des métadonnées en lot".
+description: Import des métadonnées ComicVine en lot, fichier par fichier, archives mal nommées comprises. Utiliser pour batch_metadata_dialog_qt.py, _BatchMetadataOrchestrator, _save_state_for_file.
 ---
 
 # Import de métadonnées en lot — MosaicView

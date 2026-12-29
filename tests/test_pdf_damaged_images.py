@@ -394,3 +394,19 @@ def test_request_error_without_text_gives_its_type():
     ns = ast_loader.load("pdf_loading_qt.py", {"_send_request_error"})
     ns["_send_request_error"](sent, MemoryError())
     assert sent.sent == [("error", "MemoryError")]
+
+
+def test_preview_page_is_the_one_the_batch_writes(tmp_path, run_engine):
+    """Aperçu de la compression : même page que la conversion en lot, image
+    reprise telle quelle ou page rendue, et PDF refermé entre deux pages."""
+    path = write_pdf(tmp_path / "a.pdf", [good_image(), BAD_IMAGE, good_image()])
+    drawn = write_pdf(tmp_path / "b.pdf", [good_image()], draw=b"0 0 50 50 re f")
+    for pdf, page_num in ((path, 0), (path, 2), (drawn, 0)):
+        batch = run_engine(("batch_open", pdf), ("batch_convert", ["1.jpg", "2.jpg", "3.jpg"]))
+        written = {m[4] - 1: m[2] for m in batch if m[0] == "batch_page"}
+        (kind, data, sizes), = run_engine(("preview_page", pdf, page_num))
+        assert (kind, data) == ("preview_page", written[page_num])
+        assert set(sizes) == {(200.0, 300.0)}
+    (kind, page_num, _error), = run_engine(("preview_page", path, 1))
+    assert (kind, page_num) == ("page_error", 1)
+    (tmp_path / "a.pdf").rename(tmp_path / "c.pdf")

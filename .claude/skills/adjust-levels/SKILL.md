@@ -1,6 +1,6 @@
 ---
 name: adjust-levels
-description: Localiser ou modifier la logique PIL de la fonction "Niveaux noir/blanc" (seuil, point noir, gamma, point blanc, auto) — moteur de calcul dans image_processing_qt.py, consommé par l'outil "levels" de la barre d'outils de la visionneuse principale. Utiliser dès qu'une tâche touche à settings['threshold']/'black_point'/'gamma'/'white_point'/compute_auto_levels(), ou à la LUT/formule de binarisation elles-mêmes.
+description: Calcul des « Niveaux noir/blanc » (seuil, point noir, gamma, point blanc, auto) dans image_processing_qt.py. Utiliser pour l'outil "levels" de la visionneuse, compute_auto_levels, la LUT ou la binarisation.
 ---
 
 # Ajustement "Niveaux noir/blanc" — MosaicView

@@ -1,6 +1,6 @@
 ---
 name: batch-cbt-convert
-description: Localiser ou modifier la conversion par lot CBT→CBZ (tarfile stdlib par archive_names.open_tar et le lecteur commun, sans dépendance externe). Utiliser dès qu'une tâche touche à batch_convert_cbt_to_cbz ou au traitement "Conversion en lot de fichiers CBT en CBZ".
+description: Lot de conversion CBT en CBZ (tarfile). Utiliser pour batch_convert_cbt_to_cbz.
 ---
 
 # Conversion par lot CBT→CBZ — MosaicView

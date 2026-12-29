@@ -5,16 +5,21 @@ plusieurs dossiers (dépôt d'un dossier, ou menu Fichier > Batch >
 Règles UI Qt : thème, langue à la volée, police courante.
 """
 
+import html
+import os
+
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QButtonGroup, QRadioButton, QCheckBox, QFrame, QWidget,
     QStyle, QStyleOptionButton,
 )
 from PySide6.QtCore import Qt, QRectF
-from PySide6.QtGui import QPainter, QPalette
+from PySide6.QtGui import QPainter
 
 from modules.qt.app_window_qt import AppWindowMixin
 from modules.qt.localization import _
+from modules.qt.overlay_tooltip_qt import OverlayTooltip
+from modules.qt.page_tags import list_tags
 from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 
@@ -41,8 +46,8 @@ class _PartialRadio(QRadioButton):
     """Bouton radio qui montre une sélection partielle, comme une case à
     cocher à trois états : choisi alors que seule une partie de ses
     traitements est cochée, son rond porte un tiret au lieu du point.
-    Qt n'a pas d'état partiel pour un bouton radio : le point dessiné par le
-    style est recouvert de la couleur de fond du rond, puis le tiret tracé."""
+    Qt n'a pas d'état partiel pour un bouton radio : le tiret est tracé en
+    blanc sur le rond bleu du bouton choisi (toggle_theme_qt.apply_app_theme)."""
 
     def __init__(self):
         super().__init__()
@@ -60,18 +65,14 @@ class _PartialRadio(QRadioButton):
         opt = QStyleOptionButton()
         self.initStyleOption(opt)
         rect = QRectF(self.style().subElementRect(QStyle.SE_RadioButtonIndicator, opt, self))
-        inner = rect.adjusted(rect.width() * 0.22, rect.height() * 0.22,
-                              -rect.width() * 0.22, -rect.height() * 0.22)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setPen(Qt.NoPen)
-        painter.setBrush(self.palette().color(QPalette.Base))
-        painter.drawEllipse(inner)
         dash_h = max(2.0, rect.height() * 0.16)
         dash = QRectF(rect.center().x() - rect.width() * 0.24,
                       rect.center().y() - dash_h / 2,
                       rect.width() * 0.48, dash_h)
-        painter.setBrush(self.palette().color(QPalette.WindowText))
+        painter.setBrush(Qt.white)
         painter.drawRoundedRect(dash, dash_h / 2, dash_h / 2)
         painter.end()
 
@@ -81,22 +82,25 @@ class BatchDropDialog(AppWindowMixin, QDialog):
     Fenêtre de choix du traitement par lot des dossiers `dirs`.
     Supporte : thème courant, changement de langue à la volée, police courante.
 
-    Quatre choix exclusifs (boutons radio) : en tête « Convertir les
-    BD en CBZ » (choisi par défaut), puis « Réduire le poids des
-    pages des BD » (hors du groupe : jamais choisi d'avance, jamais enchaîné),
-    l'import de métadonnées et la Bibliothèque. La flèche de la ligne de tête déplie ou replie les
-    traitements du groupe, des cases à cocher (STEPS) : une seule cochée
-    lance ce traitement seul, plusieurs les enchaînent (conversion complète).
+    Cinq choix exclusifs (boutons radio) : en tête « Convertir les BD en
+    CBZ » (choisi par défaut), puis « Réduire le poids des pages des BD » et
+    « Supprimer les tags dans toutes les BD d'un dossier » (hors du groupe :
+    jamais choisis d'avance, jamais enchaînés ; le second grisé tant qu'aucun
+    tag n'est enregistré), l'import de métadonnées et la Bibliothèque. La
+    flèche de la ligne de tête déplie ou replie les traitements du groupe, des
+    cases à cocher (STEPS) : une seule cochée lance ce traitement seul,
+    plusieurs les enchaînent (conversion complète).
     Cases retenues jusqu'à la fermeture de l'application (_session_checked),
     toutes cochées au lancement ; groupe replié à chaque ouverture ; la
     hauteur de la fenêtre suit le dépliage (_fit_height).
 
-    Résultat : chosen ('all', 'page_weight', 'metadata', 'library', None si annulé) et,
+    Résultat : chosen ('all', 'page_weight', 'page_tags', 'metadata', 'library', None si annulé) et,
     pour 'all', steps (types cochés, dans l'ordre de STEP_KINDS).
     from_menu : ouverte depuis le menu (dossier choisi, pas déposé).
     """
 
     _WIDTH = 480
+    _MAX_DIRS = 5       # chemins affichés ; au-delà, leur nombre seulement
 
     def __init__(self, parent, dirs: list[str], from_menu=False):
         super().__init__(parent)
@@ -120,12 +124,38 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         self._lbl_intro.setAlignment(Qt.AlignCenter)
         layout.addWidget(self._lbl_intro)
 
-        # Note récursivité, sous l'intro : elle vaut pour tous les choix
+        # Chemins des dossiers (liens qui les ouvrent), et nombre des autres
+        # au-delà de _MAX_DIRS : la fenêtre reste plus petite que l'écran.
+        # Import ici : batch_dialogs_qt est lourd et importe d'autres fenêtres
+        from modules.qt.batch_dialogs_qt import _add_dir_links
+        dirs_layout = QVBoxLayout()
+        dirs_layout.setContentsMargins(0, 0, 0, 0)
+        dirs_layout.setSpacing(2)
+        _add_dir_links(dirs_layout, {
+            "directories": [os.path.normpath(d) for d in dirs[:self._MAX_DIRS]]})
+        self._dir_links = [dirs_layout.itemAt(i).widget()
+                           for i in range(dirs_layout.count())]
+        layout.addLayout(dirs_layout)
+        self._lbl_more = QLabel()
+        self._lbl_more.setTextFormat(Qt.PlainText)
+        self._lbl_more.setWordWrap(True)
+        self._lbl_more.setAlignment(Qt.AlignCenter)
+        self._lbl_more.setVisible(self._count > self._MAX_DIRS)
+        layout.addWidget(self._lbl_more)
+
+        # Note récursivité, sous les dossiers : elle vaut pour tous les choix
         self._lbl_note = QLabel()
         self._lbl_note.setTextFormat(Qt.PlainText)
         self._lbl_note.setWordWrap(True)
         self._lbl_note.setAlignment(Qt.AlignCenter)
         layout.addWidget(self._lbl_note)
+
+        # Question, juste au-dessus des choix
+        self._lbl_question = QLabel()
+        self._lbl_question.setTextFormat(Qt.PlainText)
+        self._lbl_question.setWordWrap(True)
+        self._lbl_question.setAlignment(Qt.AlignCenter)
+        layout.addWidget(self._lbl_question)
 
         layout.addSpacing(8)
 
@@ -133,9 +163,11 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         self._btn_group = QButtonGroup(self)
         self._radio_all      = _PartialRadio()
         self._radio_weight   = QRadioButton()
+        self._radio_tags     = QRadioButton()
         self._radio_metadata = QRadioButton()
         self._radio_library  = QRadioButton()
         self._choices = {self._radio_all: "all", self._radio_weight: "page_weight",
+                         self._radio_tags: "page_tags",
                          self._radio_metadata: "metadata",
                          self._radio_library: "library"}
         for rb in self._choices:
@@ -189,7 +221,18 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         layout.addWidget(sep_radios)
         layout.addSpacing(4)
 
-        for rb in (self._radio_weight, self._radio_metadata, self._radio_library):
+        layout.addWidget(self._radio_weight)
+        layout.addWidget(self._radio_tags)
+
+        layout.addSpacing(4)
+        sep_weight = QFrame()
+        sep_weight.setFrameShape(QFrame.HLine)
+        sep_weight.setFrameShadow(QFrame.Sunken)
+        self._sep_weight = sep_weight
+        layout.addWidget(sep_weight)
+        layout.addSpacing(4)
+
+        for rb in (self._radio_metadata, self._radio_library):
             layout.addWidget(rb)
 
         layout.addSpacing(4)
@@ -220,7 +263,15 @@ class BatchDropDialog(AppWindowMixin, QDialog):
 
         self.rejected.connect(self._on_cancel)
         self._update_ok()
+        self._overlay_tip = OverlayTooltip(self)
+        self._overlay_tip.track(self._radio_tags)
+        # Import ici : la fenêtre des tags en importe beaucoup d'autres.
+        # Méthode de la fenêtre : Qt la débranche à sa destruction
+        from modules.qt.page_tags_qt import tags_signal
+        tags_signal.changed.connect(self._update_tags_choice)
         self._connect_language()
+        # Les liens des dossiers prendraient sinon le clavier à l'ouverture
+        self._btn_expand.setFocus()
 
     # ── Traduction / thème / police ───────────────────────────────────────────
 
@@ -234,10 +285,12 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         self.setStyleSheet(
             f"QDialog {{ background: {bg}; color: {fg}; }}"
             f"QRadioButton {{ background: {bg}; color: {fg}; }}"
+            f"QRadioButton:disabled {{ color: {theme['disabled']}; }}"
             f"QCheckBox {{ background: {bg}; color: {fg}; }}"
             f"QFrame[frameShape='4'] {{ color: {sep}; }}"  # HLine = 4
         )
         self._sep_radios.setStyleSheet(f"color: {sep};")
+        self._sep_weight.setStyleSheet(f"color: {sep};")
 
         font10 = _get_current_font(10)
         font11 = _get_current_font(11)
@@ -257,6 +310,16 @@ class BatchDropDialog(AppWindowMixin, QDialog):
             intro = _("dialogs.batch_drop.intro_multiple").format(count=self._count)
         self._lbl_intro.setText(intro)
         self._lbl_intro.setFont(font11)
+        for link in self._dir_links:
+            link.setFont(font10)
+        others = self._count - self._MAX_DIRS
+        if others == 1:
+            self._lbl_more.setText(_("dialogs.batch_drop.more_dirs_single"))
+        elif others > 1:
+            self._lbl_more.setText(_("dialogs.batch_drop.more_dirs_multiple").format(count=others))
+        self._lbl_more.setFont(font10)
+        self._lbl_question.setText(_("dialogs.batch_drop.question"))
+        self._lbl_question.setFont(font11)
 
         self._radio_all.setText(_("dialogs.batch_drop.all_to_cbz"))
         self._radio_all.setFont(font10)
@@ -272,6 +335,8 @@ class BatchDropDialog(AppWindowMixin, QDialog):
             self._step_checks[kind].setFont(font10)
         self._radio_weight.setText(_radio_label("batch_page_weight"))
         self._radio_weight.setFont(font10)
+        self._radio_tags.setText(_radio_label("batch_page_tags"))
+        self._radio_tags.setFont(font10)
         self._radio_metadata.setText(_radio_label("batch_metadata"))
         self._radio_metadata.setFont(font10)
         self._radio_library.setText(_radio_label("batch_library"))
@@ -286,6 +351,8 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         self._btn_cancel.setText(_("buttons.cancel"))
         self._btn_cancel.setFont(font10)
         self._btn_cancel.setStyleSheet(btn_style)
+        self._overlay_tip.apply_theme()
+        self._update_tags_choice()
         # Textes et police changés : hauteur recalculée
         self._fit_height()
 
@@ -344,6 +411,22 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         self._radio_all.set_partial(0 < len(checked) < len(STEP_KINDS))
         self._btn_ok.setEnabled(not (self._radio_all.isChecked() and not checked))
 
+    def _update_tags_choice(self):
+        """Suppression des tags grisée tant qu'aucun tag n'est enregistré, avec
+        une info-bulle qui le dit. Rejoué dès qu'un tag est ajouté ou supprimé
+        (tags_signal) : choisie puis grisée, elle rend le choix au groupe."""
+        has_tags = bool(list_tags())
+        if not has_tags and self._radio_tags.isChecked():
+            self._radio_all.setChecked(True)
+        self._radio_tags.setEnabled(has_tags)
+        self._overlay_tip.set_tracked_html(
+            "" if has_tags else
+            '<table style="max-width:360px;white-space:normal;"><tr><td>'
+            f'{html.escape(_("dialogs.page_tags.no_tags"))}</td></tr></table>',
+            self._radio_tags)
+        if has_tags and self._overlay_tip.is_visible_for(self._radio_tags):
+            self._overlay_tip.hide_tooltip()
+
     def _on_ok(self):
         self.chosen = self._choices[self._btn_group.checkedButton()]
         self.steps = self._checked_steps() if self.chosen == "all" else ()
@@ -365,7 +448,7 @@ def show_batch_drop_dialog(parent, dirs: list[str], callbacks: dict, from_menu=F
     Affiche la fenêtre de choix du traitement par lot des dossiers `dirs`.
 
     callbacks : 'batch_all' (appelé avec les types cochés), 'batch_page_weight',
-    'batch_metadata', 'batch_library' (sans argument).
+    'batch_page_tags', 'batch_metadata', 'batch_library' (sans argument).
     """
     dlg = BatchDropDialog(parent, dirs, from_menu=from_menu)
 

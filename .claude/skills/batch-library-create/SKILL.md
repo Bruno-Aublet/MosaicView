@@ -1,6 +1,6 @@
 ---
 name: batch-library-create
-description: Localiser ou modifier la création d'une Bibliothèque à partir de dossiers (fenêtre de choix des traitements par lot : dépôt d'un dossier, ou menu Fichier > Batch > « Convertir les BD en CBZ » ; pré-remplit la nouvelle base .mvdb et lance le scan). Utiliser dès qu'une tâche touche à _make_batch_library (drop_handler_qt.py) ou NewDbDialog avec preset_dir.
+description: Création d'une Bibliothèque (.mvdb) depuis la fenêtre des traitements par lot (dossier déposé ou « Convertir les BD en CBZ »). Utiliser pour _make_batch_library, NewDbDialog avec preset_dir.
 ---
 
 # Création de bibliothèque en lot — MosaicView
@@ -9,7 +9,7 @@ Un des 8 traitements par lot du projet (skill `batch-processing`, **à lire en p
 
 ## Seul des 8 traitements sans entrée de menu propre
 
-`batch-processing` le documente déjà : contrairement aux 5 conversions + recompression + import métadonnées (chacune ayant une entrée dans le menu Fichier > Batch, `menubar_qt.py`), **la Bibliothèque n'a aucune entrée de menu équivalente** — `panel_widget.py` n'a pas de méthode `_batch_library` (grep `_batch_library` dans `panel_widget.py` : aucun résultat). On l'atteint uniquement par la fenêtre de choix `BatchDropDialog` (choix "Créer une bibliothèque à partir du(des) dossier(s)"), ouverte au dépôt d'un ou plusieurs dossiers sur l'application, ou par le menu Fichier > Batch > « Convertir les BD en CBZ », qui demande un dossier puis ouvre cette même fenêtre (`show_batch_choice(..., from_menu=True)`). Cohérent avec la nature de l'action : créer une bibliothèque à partir d'un dossier précis n'a pas vraiment de sens comme commande de menu générale (qui demanderait alors un dossier via la fenêtre de choix `file_picker_qt.ask_directory`, un pas suffisamment différent de "Nouvelle bibliothèque" déjà existant dans le menu Bibliothèque pour ne pas dupliquer une fonctionnalité).
+`batch-processing` le documente déjà : contrairement aux 5 conversions + recompression + import métadonnées (chacune ayant une entrée dans le menu Fichier > Batch, `menubar_qt.py`), **la Bibliothèque n'a aucune entrée de menu équivalente** — `panel_widget.py` n'a pas de méthode `_batch_library` (grep `_batch_library` dans `panel_widget.py` : aucun résultat). On l'atteint uniquement par la fenêtre de choix `BatchDropDialog` (choix "Créer une bibliothèque à partir du ou des dossiers"), ouverte au dépôt d'un ou plusieurs dossiers sur l'application, ou par le menu Fichier > Batch > « Convertir les BD en CBZ », qui demande un dossier puis ouvre cette même fenêtre (`show_batch_choice(..., from_menu=True)`). Cohérent avec la nature de l'action : créer une bibliothèque à partir d'un dossier précis n'a pas vraiment de sens comme commande de menu générale (qui demanderait alors un dossier via la fenêtre de choix `file_picker_qt.ask_directory`, un pas suffisamment différent de "Nouvelle bibliothèque" déjà existant dans le menu Bibliothèque pour ne pas dupliquer une fonctionnalité).
 
 ## Aucun scan de fichiers, aucune confirmation, aucune progression propre
 

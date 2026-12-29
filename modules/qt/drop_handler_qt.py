@@ -238,6 +238,10 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
         from modules.qt.batch_page_weight_qt import compress_pages_in
         compress_pages_in(parent, dirs, batch_callbacks)
 
+    def _make_batch_page_tags():
+        from modules.qt.batch_page_tags_qt import remove_tags_in
+        remove_tags_in(parent, dirs, batch_callbacks)
+
     # Traitement du groupe coché seul : lancé seul, avec sa propre fenêtre
     # de confirmation, son résumé et son journal
     single = {
@@ -263,6 +267,7 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
     callbacks = {
         'batch_all':         _make_batch_all,
         'batch_page_weight': _make_batch_page_weight,
+        'batch_page_tags':   _make_batch_page_tags,
         'batch_metadata':    _make_batch_metadata,
         'batch_library':     _make_batch_library,
     }

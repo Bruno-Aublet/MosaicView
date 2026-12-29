@@ -1,6 +1,6 @@
 ---
 name: add-translation
-description: Ajoute ou modifie des clés de traduction dans les locales de MosaicView (locales/*.json, ~47 fichiers dont 6 langues fictives) ou dans le bloc JS d'index.html. À invoquer pour traduire de nouvelles clés dans toutes les langues du projet.
+description: Ajouter ou modifier des traductions dans toutes les langues, fictives comprises. Utiliser pour toute clé de locales/*.json ou texte du bloc JS d'index.html.
 ---
 
 # Ajout de traductions — MosaicView

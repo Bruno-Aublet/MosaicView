@@ -23,12 +23,13 @@ PRESERVE_RE = re.compile(
     # cités par le mode d'emploi. Avant MosaicView et 7z, qui l'emporteraient dans l'alternative.
     r'|C:\\Program Files\\MosaicView\\Thumbnails|MosaicViewThumbnails\.dll|7z\.dll|AES-256'
     r'|MosaicView|mosaicview'                          # nom de l'appli
-    r'|Log_[A-Za-z0-9_]+'                              # noms des fichiers journaux (Log_scan.txt, Log_pdftocbz_…)
+    r'|Log_[A-Za-z0-9_]*'                              # noms des fichiers journaux (Log_scan.txt), ou leur début seul (Log_…)
     r'|config|json'                                    # mots techniques dans noms de fichiers
     r'|CBZ|CBR|CB7|CBT|PDF|GIF|MP|DPI'                # acronymes formats/tech
     r'|cbz|cbr|cb7|cbt|pdf|gif|epub|EPUB'             # idem minuscules (+ EPUB majuscule, extension isolée)
     r'|\.azw\.res|\bMOBI\b|\bAZW3\b|\bAZW\b|\bPRC\b|\bDRM\b'  # livres MOBI/AZW3 : fichier annexe, formats, protection
     r'|\bmobi\b|\bazw3\b|\bazw\b|\bprc\b'             # idem extensions en minuscules
+    r'|\bmvtags\b'                                     # fichier des tags exportés
     r'|\bdjvu-rs\b|\bDjVu\b|\bDJVU\b|\bDJV\b|\bdjvu\b|\bdjv\b'  # documents DjVu : décodeur (avant le format, qu'il contient), format, sigles, extensions
     r'|ZIP|RARlab|RAR|7Z|7z|XLSX|\bTAR\b|\bTGZ\b|\bGZ\b|\bzip\b'  # acronymes archives/fichiers (RARlab avant RAR, qui l'emporterait)
     r'|comicvine\.gamespot\.com|comicvine\.com'        # domaines ComicVine (sans schéma)

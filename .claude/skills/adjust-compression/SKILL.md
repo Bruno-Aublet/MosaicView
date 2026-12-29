@@ -1,6 +1,6 @@
 ---
 name: adjust-compression
-description: Localiser ou modifier la fonction "Compression" (qualité JPEG) de MosaicView. Utiliser dès qu'une tâche touche à settings['compression_quality'], detect_jpeg_quality(), ou à l'outil compression de la barre d'outils de la visionneuse.
+description: Outil « Compression » (qualité JPEG) de la visionneuse. Utiliser pour settings['compression_quality'], detect_jpeg_quality.
 ---
 
 # Ajustement "Compression" — MosaicView

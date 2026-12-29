@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.12.1] - 2026-12-29 - Removal of scanner tags, compression preview, faster page size reduction, smoother mouse pointer, clearer windows and user guide, lighter developer documentation
+
+- MosaicView can now remove "tags" from your comics: the extra pages that scanners add to sign their work. It works in two steps:
+  - First, show MosaicView the tags to remove: open a comic, right-click the tag page and choose "Add to tags to remove". MosaicView keeps a copy of this page in its own list of tags, even after you close the application; the open comic is not changed.
+  - Then run the new batch command "Remove tags from all comics in a folder" (File menu, or drop a folder on MosaicView): every page strictly identical to a tag in your list is removed from the CBZ, CBR, CB7 and CBT comics of this folder and its subfolders. The comics it changes are saved as CBZ.
+  - To check only the comic that is open, use "Search for tags in this comic" (Archives menu): MosaicView shows the tags it finds and removes the ones you choose.
+  - A JPEG tag is recognized even if the date or other information stored in its file is different: only the image counts, and it must be strictly identical.
+  - The new "Tags to remove" window (Edit menu) shows your list of tags: view them, delete some or all of them, or add images by dropping them there.
+  - You can export your list to a .mvtags file, to keep it or share it; to import one, drop it on MosaicView or double-click it in Windows Explorer.
+- New "Preview" button in "Convert or compress" (with a quality or a maximum file size) and in "Reduce the file size of comic pages": it shows a page before and after compression, side by side, with the change in file size as a percentage.
+- "Reduce the file size of comic pages":
+  - It is much faster on CBZ, CBR, CB7 and CBT comics whose pages are already small enough.
+  - The progress window now says whether a page is being read or compressed.
+  - The final window now says how many comics were left as is, and why: their pages were already small enough, or the CBZ would not have been smaller than the original.
+  - It no longer swaps two pages that have the same name but different extensions.
+- During batch processing, the progress window now shows the size of each file next to its name, and no longer shows the cover of the previous comic when it moves on to the next one.
+- The window that opens when you drop a folder now shows the path of each folder, as a link that opens it.
+- The mouse pointer no longer slows down while MosaicView is compressing or converting pages.
+- Radio buttons and check boxes in all windows are now easy to see in the dark theme.
+- The user guide is better organized:
+  - "Batch conversion" is much shorter and clearer; reducing the file size of pages and the tags to remove now have their own sections.
+  - The viewer tools, bookmarks and duplicate pages also have their own sections, and saving is explained right after the mosaic.
+  - The explanations about log files and about the files Windows opens with MosaicView are now accurate.
+- WEBSITE ONLY: The "Batch conversions" card now mentions the removal of the pages added by scanners.
+- REPOSITORY ONLY: Added a Claude Code skill about the tags to remove (`page-tags`), and updated the related skills and CLAUDE.md.
+- REPOSITORY ONLY: Made the Claude Code skills and CLAUDE.md lighter to load: shorter skill descriptions, the seven largest skills split into several files, and a shorter CLAUDE.md.
+
 ## [1.12.0] - 2026-12-28 - Maximum file size per page, and clearer menus
 
 - When converting or compressing pages to JPEG, WEBP or AVIF, you can now choose a maximum file size per page, in KB or MB, instead of a quality; double pages get twice that size, triple pages three times, and so on.

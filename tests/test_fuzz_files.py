@@ -44,6 +44,8 @@ from modules.qt.archive_names import open_zip, read_zip_member
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.converted_cbz import write_cbz
 from modules.qt.image_ops import convert_image_data
+from modules.qt.page_tag_removal import remove_tags
+from modules.qt.page_tags import TagIndex, image_part
 from modules.qt.page_weight import compress_cbz_pages
 from modules.qt.target_size import ABOVE, KEPT, REACHED, convert_page_to_target
 
@@ -492,6 +494,39 @@ def test_damaged_cbz_pages_are_compressed_or_left_untouched(tmp_path):
             assert after.testzip() is None, msg
             assert (sum(not m.is_dir() for m in after.infolist())
                     == sum(not m.is_dir() for m in before.infolist())), msg
+    assert rewritten > 20
+
+
+def test_damaged_cbz_loses_only_its_tags_or_is_left_untouched(tmp_path):
+    """« Supprimer les tags dans toutes les BD d'un dossier » (page_tag_removal.remove_tags) sur des archives
+    abîmées, dont une page sert de tag : refusée, l'archive reste intacte ;
+    réécrite, elle ne perd que les copies de ce tag, et les perd toutes."""
+    seeds = _image_seeds()
+    rng = random.Random(SEED + 8)
+    path = tmp_path / "a.cbz"
+
+    def pages():
+        with open_archive(str(path), "CBZ") as archive:
+            return [archive.read(m) for m in archive.images()]
+    rewritten = 0
+    for i in range(150):
+        data = _zip_seed(rng, seeds)
+        data = _mutate(rng, data, keep=4) if rng.random() < 0.5 else data
+        path.write_bytes(data)
+        msg = f"graine {SEED}, entrée {i}"
+        result = None
+        try:
+            before = pages()
+            tag = rng.choice(before) if before else b"Aaaa"
+            result = remove_tags(str(path), "CBZ", TagIndex([tag]), write_cbz, None, None,
+                                 permanent=True, zip_kwargs={"compression": 0})
+        except Exception as e:  # noqa: BLE001
+            assert error_log.is_expected_error(e), f"{msg} : {e!r}"
+        if result is None or not result.removed:
+            assert path.read_bytes() == data, msg
+            continue
+        rewritten += 1
+        assert pages() == [page for page in before if image_part(page) != image_part(tag)], msg
     assert rewritten > 20
 
 

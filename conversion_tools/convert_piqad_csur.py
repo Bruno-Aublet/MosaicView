@@ -26,12 +26,13 @@ PRESERVE_RE = re.compile(
     r'|C:\\Program Files\\MosaicView\\Thumbnails|MosaicViewThumbnails\.dll|7z\.dll|AES-256'
     r'|MosaicView|mosaicview'                           # nom de l'appli
     r'|ComicVine|ComicBookInfo|ComicInfo'                # noms techniques ComicVine/ComicBookInfo/ComicInfo
-    r'|Log_[A-Za-z0-9_]+'                                # noms des fichiers journaux (Log_scan.txt, Log_pdftocbz_…)
+    r'|Log_[A-Za-z0-9_]*'                                # noms des fichiers journaux (Log_scan.txt), ou leur début seul (Log_…)
     r'|config|json|xml'                                  # mots techniques fichiers
     r'|CBZ|CBR|CB7|CBT|PDF|GIF|MP|DPI'                  # acronymes formats/tech
     r'|cbz|cbr|cb7|cbt|pdf|gif|epub|EPUB'               # idem minuscules
     r'|\.azw\.res|\bMOBI\b|\bAZW3\b|\bAZW\b|\bPRC\b|\bDRM\b'  # livres MOBI/AZW3 : fichier annexe, formats, protection
     r'|\bmobi\b|\bazw3\b|\bazw\b|\bprc\b'               # idem extensions en minuscules
+    r'|\bmvtags\b'                                       # fichier des tags exportés
     r'|\bdjvu-rs\b|\bDjVu\b|\bDJVU\b|\bDJV\b|\bdjvu\b|\bdjv\b'  # documents DjVu : décodeur (avant le format, qu'il contient), format, sigles, extensions
     r'|ZIP|Zip|zip|RAR|7Z|7z|XLSX|\bTGZ\b|\bGZ\b'        # acronymes archives/fichiers
     r'|TrueType'                                         # format de police

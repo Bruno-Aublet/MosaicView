@@ -1,6 +1,6 @@
 ---
 name: tabs
-description: Localiser ou modifier les onglets de MosaicView (onglet mosaïque + onglet Métadonnées, au-dessus du canvas de chaque panneau). Utiliser dès qu'une tâche touche à tabs_qt.py, TabBar, MetadataTab, au marqueur « (M) » d'un document modifié (_ModifiedMark, follow_modified, AppState.modified / add_modified_listener, clés tabs.modified_marker / tabs.modified_tooltip), metadata_signal/metadata_pages_signal, au tableau Pages (colonnes, type de page et double page modifiables : _PagesTableView, _PageTypeDelegate, _PAGES_COLUMNS), ou à la section ComicBookInfo de l'onglet Métadonnées (shows_metadata_tab, _add_comicbookinfo_section, bouton de création du ComicInfo.xml : PanelWidget._create_comicinfo_from_comicbookinfo).
+description: Onglets mosaïque et Métadonnées (tableau Pages, section ComicBookInfo), marqueur « (M) » d'un document modifié. Utiliser pour tabs_qt.py, TabBar, MetadataTab, metadata_signal, AppState.modified.
 ---
 
 # Onglets — MosaicView

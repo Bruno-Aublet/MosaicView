@@ -1,6 +1,6 @@
 ---
 name: adjust-transparency
-description: Localiser ou modifier la logique de la fonction "Transparence" (rendre une couleur transparente par clic, zone/flood fill ou global) — outil "transparency" de la barre d'outils de la visionneuse principale. Utiliser dès qu'une tâche touche à transparency_tool_qt.py, à apply_transparency_click(), ou au panneau flottant flood/global/tolérance.
+description: Outil « Transparence » de la visionneuse (rendre une couleur transparente par clic, zone ou global, tolérance). Utiliser pour transparency_tool_qt.py, apply_transparency_click.
 ---
 
 # Ajustement "Transparence" — MosaicView

@@ -1,15 +1,15 @@
 ---
 name: app-registration
-description: Localiser ou modifier la déclaration silencieuse de MosaicView dans le registre Windows (liste « Ouvrir avec » de l'Explorateur, extensions déclarées SupportedTypes, icône des fichiers et fiche MosaicView.mvdb des bibliothèques). Utiliser dès qu'une tâche touche à app_registration_qt.py, ensure_app_registered, _mvdb_choice_keys, DefaultIcon, à l'icône d'un type de fichier dans l'Explorateur, ou à l'association de fichiers.
+description: Déclaration de MosaicView dans le registre Windows (« Ouvrir avec », association et icône des fichiers, .mvdb, .mvtags). Utiliser pour app_registration_qt.py, ensure_app_registered.
 ---
 
 # Déclaration silencieuse dans le registre — MosaicView
 
-Au démarrage, MosaicView s'inscrit lui-même dans le registre Windows (HKCU, aucun droit admin) pour apparaître dans la liste « Ouvrir avec » de l'Explorateur, sous le nom « MosaicView ». C'est une **déclaration de visibilité** (« cette appli existe et sait ouvrir ces types »), PAS une association de fichiers : le choix de l'appli par défaut au double-clic reste entièrement un geste manuel de l'utilisateur (voir la section « Pourquoi on ne peut pas aller plus loin »). Seule exception : `.mvdb`, format propre à MosaicView, déclaré par défaut avec son icône (section « Icône des bibliothèques `.mvdb` »).
+Au démarrage, MosaicView s'inscrit lui-même dans le registre Windows (HKCU, aucun droit admin) pour apparaître dans la liste « Ouvrir avec » de l'Explorateur, sous le nom « MosaicView ». C'est une **déclaration de visibilité** (« cette appli existe et sait ouvrir ces types »), PAS une association de fichiers : le choix de l'appli par défaut au double-clic reste entièrement un geste manuel de l'utilisateur (voir la section « Pourquoi on ne peut pas aller plus loin »). Seules exceptions : `.mvdb` et `.mvtags`, formats propres à MosaicView (`_OWN_EXTS`), déclarés par défaut avec leur icône (section « Icône des formats propres à MosaicView »).
 
 ## Fichiers clés
 
-- **`modules/qt/app_registration_qt.py`** — tout le mécanisme : une seule fonction publique `ensure_app_registered()` (aides `_set_value`, `_read_value`, `_command_exe_name`, `_mvdb_choice_keys`), aucun autre module ne touche à ces clés.
+- **`modules/qt/app_registration_qt.py`** — tout le mécanisme : une seule fonction publique `ensure_app_registered()` (aides `_set_value`, `_read_value`, `_command_exe_name`, `_choice_root`), aucun autre module ne touche à ces clés. Testé par `tests/test_app_registration.py` sur un registre fictif.
 - **`MosaicView.py::main()`** — le point d'appel unique, juste **après** le check single instance (voir skill `single-instance`) : seule l'instance qui reste réellement ouverte exécute la déclaration, jamais un processus redirigé qui va `sys.exit(0)` aussitôt.
 
 ## Ce qui est écrit (HKCU uniquement, jamais HKLM)
@@ -21,24 +21,24 @@ Branche `HKCU\Software\Classes\Applications\MosaicView.exe` :
 | `shell\open\command` → `(default)` | `"<exe>" "%1"` | L'inscription proprement dite : fait apparaître MosaicView dans « Ouvrir avec » |
 | `FriendlyAppName` (sur la racine) | `MosaicView` | Nom affiché sans le `.exe` |
 | `DefaultIcon` → `(default)` | `"<exe>",0` | Icône des fichiers dont le `UserChoice` désigne `Applications\MosaicView.exe` |
-| `SupportedTypes` → une valeur vide par extension | `.mvdb`, `.cbz`, `.cbr`, `.cb7`, `.cbt`, `.epub`, `.pdf`, `.mobi`, `.azw`, `.azw3`, `.prc`, `.djvu`, `.djv`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`, `.tiff`, `.tif`, `.ico`, `.avif`, `.jfif`, `.pjpeg`, `.pjp` | Mise en avant dans les suggestions « Ouvrir avec » de ces types |
+| `SupportedTypes` → une valeur vide par extension | `.mvdb`, `.mvtags`, `.cbz`, `.cbr`, `.cb7`, `.cbt`, `.epub`, `.pdf`, `.mobi`, `.azw`, `.azw3`, `.prc`, `.djvu`, `.djv`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`, `.tiff`, `.tif`, `.ico`, `.avif`, `.jfif`, `.pjpeg`, `.pjp` | Mise en avant dans les suggestions « Ouvrir avec » de ces types |
 
 C'est la branche que Windows crée lui-même quand un utilisateur navigue manuellement jusqu'à un exe via « Ouvrir avec → Choisir une autre application » — on la crée juste proactivement.
 
-### Icône des bibliothèques `.mvdb` (format propre à MosaicView)
+### Icône des formats propres à MosaicView (`_OWN_EXTS`)
 
-`.mvdb` est le seul type pour lequel MosaicView se déclare **par défaut** : aucune autre application ne le revendique.
+`.mvdb` (bibliothèques, skill `library`) et `.mvtags` (tags exportés, skill `page-tags`) sont les seuls types pour lesquels MosaicView se déclare **par défaut** : aucune autre application ne les revendique. Chaque extension de `_OWN_EXTS` reçoit les mêmes clés ; le tableau montre celles de `.mvdb`.
 
 | Clé/valeur | Contenu |
 |---|---|
 | `Software\Classes\MosaicView.mvdb\DefaultIcon` → `(default)` | `"<exe>",0` (icône de l'exe, valable en one-dir comme en one-file : jamais un `.ico` du dossier de l'exe, qui serait dans un dossier temporaire en one-file) |
 | `Software\Classes\MosaicView.mvdb\shell\open\command` → `(default)` | `"<exe>" "%1"` |
-| `Software\Classes\.mvdb` → `(default)` | `MosaicView.mvdb` (constante `_MVDB_PROG_ID`) |
+| `Software\Classes\.mvdb` → `(default)` | `MosaicView.mvdb` (« MosaicView » suivi de l'extension) |
 | `Software\Classes\.mvdb\OpenWithProgids` → `MosaicView.mvdb` | valeur vide |
 
-Sans `UserChoice` pour `.mvdb` (cas de tout nouvel utilisateur), c'est cette fiche qui s'applique : icône et double-clic sans aucun geste.
+Sans `UserChoice` pour l'extension (cas de tout nouvel utilisateur), c'est cette fiche qui s'applique : icône et double-clic sans aucun geste.
 
-**`UserChoice` déjà posé** (l'utilisateur avait choisi l'exe à la main) : il passe devant `Software\Classes\.mvdb` et ne peut pas être changé. `_mvdb_choice_keys` le **lit** (`_MVDB_USER_CHOICE_KEY`) ; s'il désigne une fiche créée par Windows (ex. `mvdb_auto_file`) dont la commande lance un exe dont le nom commence par `mosaicview` (`_command_exe_name`), on ajoute `DefaultIcon` à cette fiche. Sa commande n'est **pas** réécrite : si elle pointe vers un ancien emplacement de l'exe, le double-clic reste tel quel. Si le `UserChoice` désigne `Applications\MosaicView.exe`, la `DefaultIcon` de cette branche suffit. Une fiche d'une autre application n'est jamais touchée.
+**`UserChoice` déjà posé** (l'utilisateur avait choisi l'exe à la main) : il passe devant `Software\Classes\<ext>` et ne peut pas être changé. `_choice_root(ext)` le **lit** ; s'il désigne une fiche créée par Windows (ex. `mvdb_auto_file`) dont la commande lance un exe dont le nom commence par `mosaicview` (`_command_exe_name`), on ajoute `DefaultIcon` à cette fiche. Sa commande n'est **pas** réécrite : si elle pointe vers un ancien emplacement de l'exe, le double-clic reste tel quel. Si le `UserChoice` désigne `Applications\MosaicView.exe`, la `DefaultIcon` de cette branche suffit. Une fiche d'une autre application n'est jamais touchée.
 
 ## Quand et comment ça s'exécute
 
@@ -52,7 +52,7 @@ Sans `UserChoice` pour `.mvdb` (cas de tout nouvel utilisateur), c'est cette fic
 
 Modifier le tuple `_SUPPORTED_EXTS` en tête de `app_registration_qt.py`. Deux règles :
 
-1. **La liste est exhaustive aux yeux de Windows** — piège vérifié en vrai : quand `SupportedTypes` existait avec seulement `.mvdb`, MosaicView a **disparu** du menu immédiat « Ouvrir avec » des `.cbz`/`.cbr`/etc. (Windows interprète « je déclare ce que je sais ouvrir » comme « je ne sais PAS ouvrir le reste »). Toute extension que l'appli sait ouvrir doit donc y figurer — en pratique, garder la liste alignée sur `_COMIC_EXTS` de `MosaicView.py::main()` (+ `.mvdb`). Si on ajoute un nouveau format d'archive/image à l'appli (voir skill `archive-image-loading`), penser à l'ajouter ici aussi.
+1. **La liste est exhaustive aux yeux de Windows** — piège vérifié en vrai : quand `SupportedTypes` existait avec seulement `.mvdb`, MosaicView a **disparu** du menu immédiat « Ouvrir avec » des `.cbz`/`.cbr`/etc. (Windows interprète « je déclare ce que je sais ouvrir » comme « je ne sais PAS ouvrir le reste »). Toute extension que l'appli sait ouvrir doit donc y figurer — en pratique, garder la liste alignée sur `_COMIC_EXTS` de `MosaicView.py::main()` (+ `_OWN_EXTS`). Si on ajoute un nouveau format d'archive/image à l'appli (voir skill `archive-image-loading`), penser à l'ajouter ici aussi.
 2. **Le code ne supprime jamais rien** : retirer une extension du tuple ne la retire pas du registre des machines où elle a déjà été écrite (le check d'idempotence ne vérifie que la présence des extensions attendues, pas l'absence d'extensions en trop). Pour un retrait effectif il faudrait une suppression explicite — à signaler à l'utilisateur si le cas se présente.
 
 ## Sécurité — propriétés à ne pas casser
@@ -85,7 +85,7 @@ Association automatique impossible — ne pas re-proposer ni re-tenter :
 
 ## Ce qui n'est PAS géré ici
 
-- L'écriture de `UserChoice` / l'association par défaut d'un autre type que `.mvdb` — impossible, voir section dédiée.
+- L'écriture de `UserChoice` / l'association par défaut d'un autre type que `.mvdb` et `.mvtags` — impossible, voir section dédiée.
 - L'ouverture des fichiers double-cliqués dans l'instance existante — skill `single-instance`.
-- La Bibliothèque et le format `.mvdb` lui-même — skill `library`.
+- La Bibliothèque et le format `.mvdb` lui-même — skill `library` ; les tags et le format `.mvtags` — skill `page-tags`.
 - Les vignettes de BD dans l'Explorateur (fournisseur de miniatures déclaré dans HKLM, sur demande et en administrateur, pas au démarrage) — skill `explorer-thumbnails`.

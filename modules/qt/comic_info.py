@@ -1101,6 +1101,33 @@ def comic_info_with_page_weights(data, weights):
     return _serialize_comic_xml(root, source_bytes) if changed else data
 
 
+def comic_info_without_pages(data, removed, page_count):
+    """ComicInfo.xml `data` d'une BD dont les pages aux positions `removed`
+    (<Page Image="N">) sont retirées : leurs <Page> disparaissent, les
+    suivantes sont renumérotées, et un PageCount déjà écrit devient
+    `page_count`. Rendu à l'identique s'il n'y a rien à changer, ou si le
+    fichier n'est lisible que réparé."""
+    if not removed or not data or not comic_info_strictly_readable(data):
+        return data
+    root, source_bytes = _comic_tree(data)
+    changed = False
+    pages = root.find('Pages')
+    for page in list(pages if pages is not None else ()):
+        index = page.get('Image', '')
+        if not index.isdecimal():
+            continue
+        if int(index) in removed:
+            pages.remove(page)
+        else:
+            page.set('Image', str(int(index) - sum(r < int(index) for r in removed)))
+        changed = True
+    count = root.find('PageCount')
+    if count is not None:
+        count.text = str(page_count)
+        changed = True
+    return _serialize_comic_xml(root, source_bytes) if changed else data
+
+
 def page_entries(state):
     """Pages du document dans l'ordre : celles que décrit <Pages>
     (<Page Image="N"> = position dans cette liste)."""

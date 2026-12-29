@@ -1,6 +1,6 @@
 ---
 name: qt-tooltips
-description: Ajouter, modifier ou déboguer un tooltip Qt (survol vignette/canvas, widget de QDialog, cellule de QTableWidget) dans MosaicView. Utiliser dès qu'une tâche implique un tooltip, hoverMoveEvent/hoverEnterEvent/hoverLeaveEvent, ou setToolTip.
+description: Info-bulles (vignette, widget, cellule de tableau). Utiliser pour tout tooltip, OverlayTooltip, setToolTip, hoverMoveEvent.
 ---
 
 # Tooltips Qt — MosaicView

@@ -1,6 +1,6 @@
 ---
 name: temp-files
-description: Localiser ou modifier les fichiers temporaires de MosaicView (extractions, dossiers clipboard, logs de batch, _MEI* PyInstaller) dans %TEMP%\MosaicViewTemp\. Utiliser dès qu'une tâche touche à temp_files.py ou qu'un traitement doit écrire des fichiers jetables.
+description: Fichiers temporaires (MosaicViewTemp, _MEI*) et journaux des lots. Utiliser pour temp_files.py, tout traitement qui écrit des fichiers jetables.
 ---
 
 # Fichiers temporaires — MosaicView
@@ -59,7 +59,7 @@ Appelée automatiquement à la fermeture de l'application, et manuellement via `
 - **Message de fin** (les deux boutons, et l'effacement de la configuration, skill `config-storage`) : `PanelWidget._show_clear_result(échecs, clé_succès, clé_échec)` — `_WarnDialog` de succès, ou, s'il reste des éléments, titre `help.config_clear_failed_title` et message `help.config_temp_not_cleared` / `config_clipboard_not_cleared` (`{count}`, `{error}` = première raison). Jamais un succès annoncé alors qu'une partie est restée.
 - **Ouvrir le dossier** : `PanelWidget._open_temp_folder()` — `subprocess.Popen(["explorer", temp_dir])`.
 - Tous les trois câblés dans `menubar_callbacks_qt.py`, consommés par la barre de menus et le menu contextuel (menu Système, sous-menu « Entretien ») — regroupés ensemble, séparés par un `addSeparator()` des commandes de fichiers de configuration (voir skill `config-storage`).
-- **Mode d'emploi** : section "Fichiers temporaires" (clé `help.config_files`/`help.config_files_content`), juste après "Fichiers de configuration". Builder : `_HelpDialog._build_config_section()` ([modules/qt/user_guide_qt.py](../../../modules/qt/user_guide_qt.py)). Contient aussi la note presse-papiers (`config_clipboard_note`) et la note logs de batch (`config_log_note`). Le journal des erreurs inattendues, présenté juste après (`config_error_log_note`), n'est pas un fichier temporaire : il vit dans `%APPDATA%\MosaicView\errors` (skill `config-storage`) et « Effacer les fichiers temporaires » n'y touche pas.
+- **Mode d'emploi** : section "Fichiers temporaires" (clé `help.config_files`/`help.config_files_content`), juste après "Fichiers de configuration". Builder : `_HelpDialog._build_config_section()` ([modules/qt/user_guide_qt.py](../../../modules/qt/user_guide_qt.py)). Contient aussi la note presse-papiers (`config_clipboard_note`) et la note logs de batch (`config_log_note` : commune à tous les lots, sans liste de leurs noms de journaux, pour ne pas avoir à la corriger à chaque lot ajouté). Le journal des erreurs inattendues, présenté juste après (`config_error_log_note`), n'est pas un fichier temporaire : il vit dans `%APPDATA%\MosaicView\errors` (skill `config-storage`) et « Effacer les fichiers temporaires » n'y touche pas.
 
 ## Ajouter un nouveau type de fichier temporaire
 

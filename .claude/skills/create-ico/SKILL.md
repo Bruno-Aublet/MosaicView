@@ -1,6 +1,6 @@
 ---
 name: create-ico
-description: Localiser ou modifier la création de fichiers .ico multi-résolution dans MosaicView (fenêtre 2 phases découpe/transparence, suivi de la page pendant que la fenêtre est ouverte, commande grisée tant que la BD a des dossiers, blocage de sauvegarde CBZ tant qu'un .ico traîne dans la mosaïque). Utiliser dès qu'une tâche touche à ico_creator_qt.py, IcoCreatorDialog, _page_image, _on_document_changed, ou _check_no_ico.
+description: Création de fichiers .ico multi-résolution, et refus d'enregistrer un CBZ qui contient un .ico. Utiliser pour ico_creator_qt.py, IcoCreatorDialog, _check_no_ico.
 ---
 
 # Création de fichier .ico — MosaicView

@@ -1,6 +1,6 @@
 ---
 name: apply-image-operation
-description: Écrire ou modifier une fonction qui change les bytes d'une image de la mosaïque (crop, resize, rotation, conversion, ajustements...). Utiliser dès qu'une tâche touche à entry['bytes'] dans images_data, pour ne pas casser l'undo/redo ni les caches de vignettes.
+description: Pattern obligatoire de toute fonction qui change l'image d'une page (historique, caches de vignettes, encodage). Utiliser pour entry['bytes'], encode_page, save_image_to_bytes.
 ---
 
 # Appliquer une opération image (mosaïque + undo/redo) — MosaicView

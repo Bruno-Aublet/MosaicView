@@ -230,6 +230,7 @@ def _populate_file_menu(menu: QMenu, callbacks: dict):
     batch_menu.addSeparator()
     _add_action(batch_menu, _("menu.batch_recompress"), callbacks.get("batch_recompress_cbz"))
     _add_action(batch_menu, _("menu.batch_page_weight"), callbacks.get("batch_compress_pages"))
+    _add_action(batch_menu, _("menu.batch_page_tags"), callbacks.get("batch_remove_tags"))
     menu.addSeparator()
 
     _add_action(menu, _("buttons.print_all"), callbacks.get("print_all"), "Ctrl+P",
@@ -276,6 +277,9 @@ def _populate_edit_menu(menu: QMenu, callbacks: dict):
     from modules.qt.duplicate_detection_qt import has_any_duplicate
     _add_action(menu, _("menu.show_duplicates"), callbacks.get("show_duplicates_window"),
                 enabled=has_images and has_any_duplicate(st))
+    menu.addSeparator()
+
+    _add_action(menu, _("menu.page_tags"), callbacks.get("show_page_tags"))
 
 
 def _populate_images_menu(menu: QMenu, callbacks: dict):
@@ -331,6 +335,12 @@ def _populate_images_menu(menu: QMenu, callbacks: dict):
     type_menu = _add_submenu(menu, _("menu.page_type"), enabled=can_mark)
     if can_mark:
         populate_page_type_menu(type_menu, st, marked_pages, set_marks)
+    menu.addSeparator()
+
+    # Tag : page que le lot de suppression des tags cherchera dans d'autres BD.
+    # Sans rapport avec le type de page, qu'elle ne change pas
+    _add_action(menu, _("menu.add_page_tags"), callbacks.get("add_page_tags"),
+                enabled=any(e.get("bytes") and not e.get("is_corrupted") for e in marked_pages))
     menu.addSeparator()
 
     _add_action(menu, _("context_menu.image.join"),  callbacks.get("open_merge_window"),
@@ -441,6 +451,11 @@ def _populate_archives_menu(menu: QMenu, callbacks: dict):
         _add_action(sort_menu, _(label_key),
                     lambda checked=False, k=key: callbacks["sort_images"](k)
                     if "sort_images" in callbacks else None)
+    menu.addSeparator()
+
+    # Active même sans tag enregistré : la commande dit alors comment en ajouter
+    _add_action(menu, _("menu.find_page_tags"), callbacks.get("find_page_tags"),
+                enabled=has_images)
     menu.addSeparator()
 
     from modules.qt.config_manager import get_config_manager
