@@ -9,7 +9,7 @@ Architecture :
   - modules/          : modules logique métier (state, entries, localization…)
 """
 
-__version__ = "1.12.1"
+__version__ = "1.12.2"
 
 import sys
 import os
@@ -26,6 +26,9 @@ Image.MAX_IMAGE_PIXELS = 500_000_000
 # rendu par Ghostscript) — voir archive_names.restrict_pillow_formats
 from modules.qt.archive_names import restrict_pillow_formats
 restrict_pillow_formats()
+# Bloc EXIF abîmé : la console nomme la BD et la page (sans effet dans l'exe)
+from modules.qt.image_warnings import install as install_image_warnings
+install_image_warnings()
 
 # ── PySide6 ───────────────────────────────────────────────────────────────────
 from PySide6.QtWidgets import (

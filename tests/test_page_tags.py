@@ -75,6 +75,53 @@ def test_delete_a_tag_even_already_gone():
     assert page_tags.list_tags() == []
 
 
+def tag_with_thumb(data=None):
+    data = data or image()
+    page = page_tags.examine_page(data, THUMB)
+    tag = page_tags.add_tag(data, page.ext)
+    page_tags.save_thumb(tag, page)
+    return tag, page
+
+
+def test_saved_thumbnail_says_all_about_the_page():
+    tag, page = tag_with_thumb()
+    saved = page_tags.saved_page(tag, THUMB)
+    assert saved._replace(thumb=None) == page._replace(thumb=None)
+    assert saved.thumb.size == THUMB and saved.thumb.mode == "RGBA"
+    # Bandes transparentes autour d'une page plus large que la vignette
+    out = io.BytesIO()
+    Image.new("RGB", (90, 30), "red").save(out, "PNG")
+    wide, _page = tag_with_thumb(out.getvalue())
+    thumb = page_tags.saved_page(wide, THUMB).thumb
+    assert thumb.getpixel((60, 2))[3] == 0 and thumb.getpixel((60, 85))[3] == 255
+    assert page_tags.saved_image_digest(tag) == page.image
+    assert page_tags.saved_page(tag, (10, 10)) is None
+
+
+def test_missing_damaged_or_outdated_thumbnail_is_made_again():
+    tag, _page = tag_with_thumb()
+    assert page_tags.saved_page(tag._replace(size=1), THUMB) is None
+    assert page_tags.saved_image_digest(tag._replace(added=1.0)) is None
+    path = os.path.join(page_tags.thumbs_dir(), tag.digest + ".webp")
+    with open(path, "r+b") as f:
+        f.truncate(50)
+    assert page_tags.saved_page(tag, THUMB) is None and page_tags.saved_image_digest(tag) is None
+    os.remove(path)
+    assert page_tags.saved_page(tag, THUMB) is None and page_tags.saved_image_digest(tag) is None
+
+
+def test_thumbnail_is_no_tag_and_leaves_with_its_tag(tmp_path):
+    tag, page = tag_with_thumb()
+    assert page_tags.list_tags() == [tag]
+    path = str(tmp_path / "a.mvtags")
+    assert page_tags.export_tags(path) == (1, 0)
+    with zipfile.ZipFile(path) as z:
+        assert z.namelist() == [os.path.basename(tag.path)]
+    page_tags.delete_tag(tag)
+    page_tags.save_thumb(tag, page)     # demandée avant la suppression
+    assert os.listdir(page_tags.thumbs_dir()) == []
+
+
 def test_examined_page_has_its_real_format_and_size():
     page = page_tags.examine_page(image("PNG"), THUMB)
     assert (page.ext, page.width, page.height, page.uniform) == (".png", 60, 90, False)
@@ -163,19 +210,65 @@ def test_tags_of_an_open_comic_are_strictly_identical_pages():
     same_size = tag[:-1] + bytes([tag[-1] ^ 1])
     pages = [{"bytes": data} for data in (tag, same_size, image("PNG"), dated(tag), None)]
     pages.append({"bytes": tag, "is_corrupted": True})
-    found = page_tags.entries_that_are_tags(pages)
+    index, _damaged = page_tags.tag_index()
+    found = page_tags.entries_that_are_tags(pages, index)
     assert [id(p) for p in found] == [id(pages[0]), id(pages[3])]
 
 
-def test_tags_file_gives_only_its_images_and_refuses_what_is_not_one(tmp_path, monkeypatch):
+def test_reading_the_tags_says_its_progress_and_can_be_stopped():
+    for color in ("white", "red", "blue"):
+        page_tags.add_tag(image(color=color), ".jpg")
+    seen = []
+    index, _damaged = page_tags.tag_index(lambda *done: seen.append(done))
+    assert seen == [(1, 3), (2, 3), (3, 3)] and len(index.digests) == 3
+    index, _damaged = page_tags.tag_index(cancelled=lambda: True)
+    assert not index.digests
+
+
+def test_proposed_pages_are_read_again_only_if_unchanged(tmp_path):
+    path = tmp_path / "a.mvtags"
+    first, second = image(), image("PNG")
+    with zipfile.ZipFile(path, "w") as zf:      # deux pages de même nom
+        zf.writestr("Aaaa.jpg", first)
+        zf.writestr("notes.txt", b"x")
+        with pytest.warns(UserWarning):
+            zf.writestr("Aaaa.jpg", second)
+    asked = [(1, page_tags.digest_of(second)), (0, page_tags.digest_of(first))]
+    assert list(page_tags.read_proposed_pages(str(path), asked)) == [second, first]
+    for wrong in ((0, page_tags.digest_of(second)), (2, page_tags.digest_of(first))):
+        with pytest.raises(page_tags.TagsFileChangedError):
+            list(page_tags.read_proposed_pages(str(path), [wrong]))
+    path.unlink()
+    with pytest.raises(page_tags.TagsFileChangedError) as raised:
+        list(page_tags.read_proposed_pages(str(path), asked))
+    assert "a.mvtags" in str(raised.value)
+
+
+def test_waiting_thumbnail_is_packed_without_loss():
+    page = page_tags.examine_page(image(), THUMB)
+    back = page_tags.unpack_thumb(page_tags.pack_thumb(page))
+    assert back.thumb.tobytes() == page.thumb.tobytes() and back.thumb.size == THUMB
+    assert back._replace(thumb=None) == page._replace(thumb=None)
+
+
+def test_export_says_its_progress_and_a_cancelled_one_leaves_no_file(tmp_path):
+    for color in ("white", "red"):
+        page_tags.add_tag(image(color=color), ".jpg")
+    path = tmp_path / "a.mvtags"
+    seen = []
+    with pytest.raises(page_tags.ExportCancelled):
+        page_tags.export_tags(str(path), lambda *done: seen.append(done), lambda: bool(seen))
+    assert seen == [(1, 2)] and os.listdir(tmp_path) == []
+    assert page_tags.export_tags(str(path), lambda *done: seen.append(done)) == (2, 0)
+    assert seen[1:] == [(1, 2), (2, 2)]
+
+
+def test_tags_file_gives_only_its_images_and_refuses_what_is_not_one(tmp_path):
     path = tmp_path / "a.mvtags"
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("../../Aaaa.jpg", image())
         zf.writestr("Bbbb.exe", b"MZ")
     assert [name for _total, name, _read in page_tags.read_tags_file(str(path))] == ["Aaaa.jpg"]
-    monkeypatch.setattr(page_tags, "MAX_TAGS_FILE_SIZE", 10)
-    with pytest.raises(ValueError):
-        list(page_tags.read_tags_file(str(path)))
     path.write_bytes(b"Aaaa" * 50)
     with pytest.raises(zipfile.BadZipFile):
         list(page_tags.read_tags_file(str(path)))

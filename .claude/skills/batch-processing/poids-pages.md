@@ -15,7 +15,7 @@ Donne un poids maximum par page à toutes les BD d'un ou plusieurs dossiers. **S
 **Une BD** (`_compress_comic`) :
 - **CBZ** : allégé sur place, l'ancien fichier allant à la Corbeille (`write_cbz(trash_replaced=True)`) ou étant écrasé si la suppression définitive est choisie.
 - **Autre format** : pages copiées telles quelles dans un CBZ de travail du dossier temporaire (`_copy_archive`, ou `_PdfEngine.copy_pages` : process PDF du lot, images telles quelles, pages de texte à 300 DPI comme le lot PDF), puis allégées. Le CBZ prend un nom libre réservé par `claims`, jamais celui d'un CBZ existant ; l'original (`page_weight.Original`) n'est supprimé qu'ensuite, par `delete_source`. Un fichier `.cbz` d'un autre format est remplacé sous son nom.
-- **Laissée telle quelle, dans son format**, si aucune page ne change, ou si le CBZ tiré d'un autre format ne serait pas plus léger (`not_lighter`, courant pour un PDF de texte).
+- **Laissée telle quelle, dans son format**, si aucune page ne change, ou si le CBZ tiré d'un autre format ne serait pas plus léger (`not_lighter`, courant pour un PDF de texte). Jamais si elle contient un fichier système (`ecriture-cbz.md`) : réécrite, même plus lourde.
 - **PDF protégé contre la modification** : CBZ créé, original toujours gardé (`Original.keep`).
 - **Intacte et en erreur** (`_ComicNotRead`) : PDF à mot de passe, page impossible à extraire, process PDF arrêté ou muet (30 s à l'ouverture, 2 min sans nouvelle page).
 

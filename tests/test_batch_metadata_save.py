@@ -30,13 +30,16 @@ import ast_loader
 from modules.qt import archive_members
 from modules.qt.archive_members import open_archive
 from modules.qt.archive_names import MAX_MEMBER_SIZE, open_zip, read_zip_member
+from modules.qt.system_files import OnlySystemFilesError, system_files_of, system_files_of_zip
 from modules.qt.temp_files import exception_text
 
 SEVEN_ZIP = Path(__file__).resolve().parent.parent / "7zip" / "7z.exe"
 
 # Lecteur d'archive commun (archive_members, sans Qt) : le vrai
 _DEPS = dict(os=os, _=lambda key, **kw: key, open_zip=open_zip, exception_text=exception_text,
-             open_archive=open_archive, read_zip_member=read_zip_member)
+             open_archive=open_archive, read_zip_member=read_zip_member,
+             OnlySystemFilesError=OnlySystemFilesError, system_files_of=system_files_of,
+             system_files_of_zip=system_files_of_zip)
 _NS = ast_loader.load("batch_metadata_dialog_qt.py", {"_is_comicinfo_name", "_SaveCancelled"},
                       **_DEPS)
 SaveCancelled = _NS["_SaveCancelled"]
@@ -142,6 +145,33 @@ def test_cbz_keeps_every_file_and_replaces_comicinfo(tmp_path):
     with zipfile.ZipFile(cbz) as zf:
         assert len(zf.namelist()) == len(set(zf.namelist()))
     assert leftovers(tmp_path) == []
+
+
+MAC_COPY = b"\x00\x05\x16\x07" + b"\0" * 20
+
+
+def test_cbz_loses_its_system_files_and_comicinfo_no_longer_counts_them(tmp_path):
+    cbz = tmp_path / "comic.cbz"
+    make_cbz(cbz, {"._p01.jpg": MAC_COPY, "p01.jpg": b"jpg", "Thumbs.db": b"x", "info.nfo": b"nfo",
+                   "ComicInfo.xml": b"<ComicInfo/>"})
+    state = cbz_state(cbz)
+    state.images_data[0]["bytes"] = (b"<ComicInfo><PageCount>2</PageCount><Pages>"
+                                     b'<Page Image="0"/><Page Image="1"/></Pages></ComicInfo>')
+    save_state_for_file(orchestrator(), str(cbz), state)
+    saved = read_zip(cbz)
+    assert sorted(saved) == ["ComicInfo.xml", "info.nfo", "p01.jpg"]
+    assert saved["ComicInfo.xml"].count(b"<Page ") == 1
+    assert b"<PageCount>1</PageCount>" in saved["ComicInfo.xml"]
+    assert sorted(state._system_files) == ["._p01.jpg", "Thumbs.db"]
+
+
+def test_cbz_made_only_of_system_files_is_refused_and_kept(tmp_path):
+    cbz = tmp_path / "comic.cbz"
+    make_cbz(cbz, {"Thumbs.db": b"x"})
+    before = cbz.read_bytes()
+    with pytest.raises(OnlySystemFilesError):
+        save_state_for_file(orchestrator(), str(cbz), cbz_state(cbz))
+    assert cbz.read_bytes() == before and leftovers(tmp_path) == []
 
 
 def test_cbz_keeps_archive_comment(tmp_path):

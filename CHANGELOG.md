@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.12.2] - 2026-12-30 - Useless system files removed from comics, larger wide covers during batch processing, faster tags to remove, no more overlapping texts
+
+- Batch processing:
+  - The useless system files found inside comics (Thumbs.db, desktop.ini, .DS_Store, __MACOSX) are now removed: a comic that contains one is resaved as CBZ, even if nothing else changes.
+  - Wide covers (double, triple or more) are now shown much larger in the progress window.
+- Tags to remove:
+  - The "Tags to remove" command of the Edit menu is now called "Manage the list of tags" and is in the System menu.
+  - The window shows its list much faster (the first opening prepares the thumbnails), and a page you add appears without waiting for the whole list.
+  - "Search for tags in this comic" no longer freezes MosaicView when you have many tags, and can be cancelled.
+  - .mvtags files are no longer limited to 1 GB, and importing or exporting them shows its progress and can be cancelled.
+  - After an export, the path of the file is now a link that shows it in Windows Explorer.
+- Texts no longer overlap in windows when the language or the font size is changed while they are open.
+
 ## [1.12.1] - 2026-12-29 - Removal of scanner tags, compression preview, faster page size reduction, smoother mouse pointer, clearer windows and user guide, lighter developer documentation
 
 - MosaicView can now remove "tags" from your comics: the extra pages that scanners add to sign their work. It works in two steps:

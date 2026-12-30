@@ -10,12 +10,15 @@ Aucune dépendance Qt. Règles :
     ni le CRC-32 d'un tag (CBZ) ou son poids (autres formats), ni un poids
     possible pour une autre version d'un tag JPEG ; de ces dernières, seul le
     début est lu dans un CBZ ou un CBT, et le reste s'il a l'en-tête d'un tag ;
-  - une BD sans tag n'est pas touchée et garde son format ;
-  - une BD qui ne contient que des tags est laissée intacte (only_tags) ;
-  - une BD d'où un tag est retiré est enregistrée en CBZ : un CBZ est remplacé
-    sous son nom, une BD d'un autre format prend un nom libre et son original
-    n'est supprimé qu'une fois le CBZ relu ;
-  - un fichier qui ne se lit pas refuse la BD entière, laissée intacte.
+  - les fichiers système inutiles (system_files) sont retirés aussi, même sans
+    aucun tag ;
+  - une BD sans tag ni fichier système n'est pas touchée et garde son format ;
+  - une BD qui ne contient que des tags les garde (only_tags) ;
+  - une BD d'où quelque chose est retiré est enregistrée en CBZ : un CBZ est
+    remplacé sous son nom, une BD d'un autre format prend un nom libre et son
+    original n'est supprimé qu'une fois le CBZ relu ;
+  - un fichier qui ne se lit pas refuse la BD entière, laissée intacte, comme
+    une BD qui ne contient que des fichiers système.
 """
 
 import os
@@ -25,6 +28,7 @@ from modules.qt.archive_members import _list_7z_members, open_archive
 from modules.qt.comic_info import comic_info_member, comic_info_without_pages
 from modules.qt.converted_cbz import check_source_unchanged, delete_source
 from modules.qt.entries import _has_several_images, open_checked_image
+from modules.qt.system_files import OnlySystemFilesError, system_files_of
 from modules.qt.utils import estimate_archive_copy_size, file_signature
 
 _TIFF_STARTS = (b"II*\0", b"MM\0*", b"II+\0", b"MM\0+")
@@ -32,11 +36,13 @@ _TIFF_STARTS = (b"II*\0", b"MM\0*", b"II+\0", b"MM\0+")
 
 @dataclass
 class TagRemoval:
-    """Résultat d'une BD. removed : noms des pages retirées (vide : fichier
-    intact) ; only_tags : elle ne contient que des tags ; before, after : poids
-    du fichier en octets ; delete_error : l'erreur si l'original, une fois son
-    CBZ créé, n'a pas pu être supprimé."""
+    """Résultat d'une BD, intacte si removed et system_files sont vides.
+    removed : noms des pages retirées ; system_files : noms des fichiers
+    système retirés ; only_tags : elle ne contient que des tags, gardés ;
+    before, after : poids du fichier en octets ; delete_error : l'erreur si
+    l'original, une fois son CBZ créé, n'a pas pu être supprimé."""
     removed: tuple = ()
+    system_files: tuple = ()
     only_tags: bool = False
     before: int = 0
     after: int = 0
@@ -96,9 +102,11 @@ def _holds_several_pages(data):
 
 
 def _write_kept(archive, target, removed, copy_pages, zip_kwargs, on_page):
-    """Écrit dans `target` tous les fichiers de la BD, sauf les images aux
-    positions `removed`."""
-    files, images = archive.files(), archive.images()
+    """Écrit dans `target` tous les fichiers de la BD, sauf ses fichiers système
+    et les images aux positions `removed` (fichiers système non comptés)."""
+    system = system_files_of(archive)
+    files = [m for m in archive.files() if system.keeps(m)]
+    images = [m for m in archive.images() if system.keeps(m)]
     comic_info = comic_info_member(files, lambda m: m.name)
     dropped = {id(images[position]) for position in removed}
     # ComicInfo.xml en dernier : son contenu dépend des pages lues avant lui
@@ -115,6 +123,7 @@ def _write_kept(archive, target, removed, copy_pages, zip_kwargs, on_page):
         nonlocal several
         data = archive.read(member)
         if member is comic_info:
+            data = system.clean_comic_info(data)
             return data if several else comic_info_without_pages(
                 data, removed, len(images) - len(removed))
         if id(member) in image_ids and not several:
@@ -131,6 +140,8 @@ def _write_kept(archive, target, removed, copy_pages, zip_kwargs, on_page):
         options = {"compress_type": zip_kwargs["compression"],
                    "compresslevel": zip_kwargs.get("compresslevel")}
         for folder in archive.dirs():
+            if not system.keeps(folder):
+                continue
             inside = [m for m in files if m.name.startswith(folder.name)]
             if not inside or any(id(m) not in dropped for m in inside):
                 target.writestr(folder.ref, b"", **options)
@@ -144,30 +155,34 @@ def _write_kept(archive, target, removed, copy_pages, zip_kwargs, on_page):
 def remove_tags(path, kind, tags, open_writer, copy_pages, reserve_name, *, permanent=False,
                 zip_kwargs, on_page=lambda current, total: None):
     """Retire de la BD `path` (format réel `kind` : CBZ, CBR, CB7 ou CBT) les
-    pages identiques à un tag ; rend un TagRemoval.
+    pages identiques à un tag et les fichiers système ; rend un TagRemoval.
 
-    tags : page_tags.TagIndex. open_writer : écrivain de CBZ, appelé comme
+    tags : page_tags.TagIndex, None pour ne retirer que les fichiers système.
+    open_writer : écrivain de CBZ, appelé comme
     converted_cbz.write_cbz. copy_pages : batch_dialogs_qt._copy_pages_to_cbz.
     reserve_name() : nom libre du CBZ à créer pour un fichier dont l'extension
     n'est pas .cbz. permanent : l'ancien fichier est supprimé définitivement au
     lieu d'aller à la Corbeille. on_page(numéro, total) : avancement.
 
-    Toute erreur (page illisible, disque plein, CBZ qui ne se relit pas)
-    remonte, la BD restant intacte."""
+    Toute erreur (page illisible, disque plein, CBZ qui ne se relit pas, BD qui
+    ne contient que des fichiers système : OnlySystemFilesError) remonte, la BD
+    restant intacte."""
     signature = file_signature(path)
     size = os.path.getsize(path)
     result = TagRemoval(before=size, after=size)
     with open_archive(path, kind) as archive:
-        images = archive.images()
-        removed = _tag_positions(archive, images, tags)
-        if not removed:
+        system = system_files_of(archive)
+        if system.nothing_left:
+            raise OnlySystemFilesError()
+        images = [m for m in archive.images() if system.keeps(m)]
+        removed = _tag_positions(archive, images, tags) if tags is not None else set()
+        if removed and len(removed) == len(images):
+            result.only_tags = True
+            removed = set()
+        if not removed and not system.names:
             return result
         names = tuple(images[position].name for position in sorted(removed))
-        # Les fichiers cachés de macOS (__MACOSX) ne sont pas des pages
-        if all(position in removed or image.name.startswith("__MACOSX/")
-               for position, image in enumerate(images)):
-            result.only_tags = True
-            return result
+        system_names = system.names
         needed = estimate_archive_copy_size(archive.members, path)
 
     replaced = os.path.splitext(path)[1].lower() == ".cbz"
@@ -184,6 +199,7 @@ def remove_tags(path, kind, tags, open_writer, copy_pages, reserve_name, *, perm
             _write_kept(archive, target, removed, copy_pages, zip_kwargs, on_page)
         check_source_unchanged(path, signature)
     result.removed = names
+    result.system_files = system_names
     result.after = os.path.getsize(destination)
     if not replaced:
         try:

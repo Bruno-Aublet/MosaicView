@@ -38,6 +38,7 @@ ALLOWED = {
     "Arial", "Segoe", "UI", "DPI", "dpi", "RGB", "RGBA", "CMYK", "LA", "P", "L", "Mo", "Ko",
     "Go", "To", "o", "kB", "MB", "GB", "KB", "x", "X", "XXXXX", "Webp", "Jpeg", "Png", "Manga", "bits", "RARlab", "qolqoS", "Alcarin", "z", "v", "Copyright", "rarfile", "s", "fps", "cb", "pjpeg", "pjp", "win", "print", "pip", "install", "pywin", "clipboard", "Vibe", "Coding", "Anthropic", "xxx", "webcomics", "cbrtocbz", "imgtocbz", "Wikipedia",
     "manga", "Program", "Files", "Thumbnails", "MosaicViewThumbnails", "dll",
+    "Thumbs", "db", "desktop", "ini", "DS", "Store", "MACOSX", "macOS", "nfo",
 }
 # Noms des langues de l'aide (endonymes, traités comme noms propres) et nom de l'écriture latine.
 ALLOWED |= {

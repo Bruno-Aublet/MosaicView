@@ -9,7 +9,8 @@ les briques communes des lots (batch_dialogs_qt).
 Un CBZ est allégé sur place. Une BD d'un autre format (CBR, CB7, CBT, DjVu, PDF)
 est d'abord copiée, pages inchangées, dans un CBZ de travail du dossier
 temporaire ; le CBZ allégé prend un nom libre à côté de l'original, qui n'est
-supprimé qu'ensuite. Une BD dont aucune page n'est trop lourde garde son format.
+supprimé qu'ensuite. Une BD dont aucune page n'est trop lourde garde son format,
+sauf si elle contient des fichiers système inutiles (system_files), retirés.
 Les livres EPUB, MOBI et AZW3 sont laissés de côté : leur texte serait perdu.
 
 Fonctions publiques :
@@ -36,8 +37,8 @@ from modules.qt.batch_dialogs_qt import (
     _emit_djvu_thumbnail, _emit_first_page_thumbnail, _failure_text, _interruptible_zip_writer,
     _is_disk_full, _name_and_size, _PDF_FILES_PER_ENGINE, _pil_to_qimage, _ProgressDialog, _raise_if_batch_stopped, _RecompressSummaryDialog,
     _refuse_if_batch_running, _register_batch, _start_batch_claims, _start_batch_thread,
-    _stop_for_disk_full, _ThreadSignals, _unregister_batch, _update_open_comics_compression,
-    log_line, log_title,
+    _stop_for_disk_full, _system_files_line, _system_files_note, _ThreadSignals, _unregister_batch,
+    _update_open_comics_compression, _write_system_files, log_line, log_title,
 )
 from modules.qt.batch_claims import free_name_candidates
 from modules.qt.config_manager import get_config_manager
@@ -49,6 +50,7 @@ from modules.qt.localization import _
 from modules.qt.page_preview_qt import preview_comics
 from modules.qt.page_weight import CompressedCbz, Original, compress_cbz_pages
 from modules.qt.page_weight_field_qt import PageWeightField
+from modules.qt.system_files import OnlySystemFilesError, system_files_of
 from modules.qt.temp_files import exception_text, log_text, unique_log_path
 from modules.qt.utils import (estimate_archive_copy_size, file_signature, format_file_size,
                               walk_without_links, zip_compression_kwargs)
@@ -143,6 +145,7 @@ def compress_pages_in(parent, dirs, callbacks):
         start_key    = "dialogs.batch_recompress.start_button",
         callbacks    = callbacks,
         files        = files,
+        details_fn   = _system_files_note,
         choice       = choice,
     )
 
@@ -241,7 +244,7 @@ class _PdfEngine:
             _kind, total, ratios, thumbnail, is_protected = ready
             try:
                 signals.update_thumb.emit(_pil_to_qimage(
-                    Image.open(io.BytesIO(thumbnail)), 150, 210, callbacks) if thumbnail else None)
+                    Image.open(io.BytesIO(thumbnail)), 410, 210, callbacks) if thumbnail else None)
             except Exception:
                 signals.update_thumb.emit(None)
             if callbacks["state"].renumber_mode == 1:
@@ -286,22 +289,28 @@ def _all_light(path, kind, members, target_bytes):
 
 def _copy_archive(path, kind, work, on_page, target_bytes):
     """Copie les pages de l'archive ou du document DjVu `path` dans le CBZ
-    `work`, sans les modifier. Une page qui ne se lit pas refuse la BD. Rend
-    faux, sans rien copier, si aucune page n'est trop lourde (_all_light)."""
+    `work`, sans les modifier ni copier les fichiers système, dont elle rend
+    les noms. Une page qui ne se lit pas refuse la BD. Rend None, sans rien
+    copier, si aucune page n'est trop lourde (_all_light) et qu'il n'y a aucun
+    fichier système à retirer."""
     with open_archive(path, kind) as archive:
-        members = archive.files()
+        system = system_files_of(archive)
+        if system.nothing_left:
+            raise OnlySystemFilesError()
+        members = [m for m in archive.files() if system.keeps(m)]
         if not members:
             raise _ComicNotRead(_("messages.errors.batch_empty_archive"))
-        if _all_light(path, kind, members, target_bytes):
-            return False
+        if not system.names and _all_light(path, kind, members, target_bytes):
+            return None
         with _interruptible_zip_writer(
                 work, verify=False, needed=estimate_archive_copy_size(members, path)) as cbz:
-            failures = _copy_pages_to_cbz(cbz, members, archive.read, lambda m: m.name, on_page,
-                                          keep_bytes=True)
+            failures = _copy_pages_to_cbz(
+                cbz, members, lambda m: system.clean(m, archive.read(m)), lambda m: m.name,
+                on_page, keep_bytes=True)
             if failures:
                 raise _incomplete(len(failures), f"{failures[0][0]}: {failures[0][1]}")
             cbz.comment = archive.comment()
-    return True
+    return system.names
 
 
 def _compress_comic(path, kind, compress, claims, pdf, callbacks, signals, on_page, target_bytes):
@@ -320,12 +329,16 @@ def _compress_comic(path, kind, compress, claims, pdf, callbacks, signals, on_pa
     with tempfile.TemporaryDirectory(prefix="pageweight_", ignore_cleanup_errors=True,
                                      dir=callbacks["get_mosaicview_temp_dir"]()) as folder:
         work = os.path.join(folder, "pages.cbz")
+        system_names = ()
         if kind == "PDF":
             original.keep = pdf.copy_pages(path, work, callbacks, signals, on_page)
-        elif not _copy_archive(path, kind, work, on_page, target_bytes):
-            return CompressedCbz(before=original.size, after=original.size), False
+        else:
+            system_names = _copy_archive(path, kind, work, on_page, target_bytes)
+            if system_names is None:
+                return CompressedCbz(before=original.size, after=original.size), False
         gc.collect()    # archive refermée : Windows en refuserait sinon la suppression
-        return compress(work, original=original, destination=destination), original.keep
+        return (compress(work, original=original, destination=destination,
+                         system_files=system_names), original.keep)
 
 
 def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permanent, books):
@@ -344,7 +357,9 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
     errors      = []        # une ligne par fichier ou page en échec
     above       = []        # « BD : page » encore au-dessus du poids maximum
     lightened   = [0]       # BD allégées
-    rewritten   = []        # parmi elles, CBZ réécrits sous leur nom
+    cleaned     = [0]       # BD réécrites seulement pour retirer leurs fichiers système
+    system_removed = []     # (BD, fichiers système retirés), allégées comprises
+    rewritten   = []        # CBZ réécrits sous leur nom
     counts      = {"pages": 0, "unchanged": 0, "light": 0, "failed": 0, "before": 0, "after": 0}
     # (BD, clé du motif) dont l'original est gardé
     kept        = [(os.path.basename(b), _KEPT_BOOK) for b in books]
@@ -432,7 +447,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
                 counts["failed"] += 1
                 errors.append(f"{basename}: {exception_text(e)}")
                 continue
-            if not result.compressed:
+            if not result.compressed and not result.system_files:
                 # Annulé pendant l'examen des pages : cette BD n'est pas faite
                 _raise_if_batch_stopped()
                 counts["unchanged"] += 1
@@ -441,7 +456,8 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
                 elif not result.above and not result.failures:
                     counts["light"] += 1    # aucune page au-dessus de son maximum
             else:
-                lightened[0] += 1
+                if result.system_files:
+                    system_removed.append((basename, result.system_files))
                 if path.lower().endswith(".cbz"):
                     rewritten.append(path)
                 if protected:
@@ -449,9 +465,13 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
                 if result.delete_error is not None:
                     errors.append(f"{basename}: " + _("messages.errors.batch_source_delete_failed",
                                                       error=_failure_text(result.delete_error)))
-                counts["pages"] += result.compressed
-                counts["before"] += result.before
-                counts["after"] += result.after
+                if result.compressed:
+                    lightened[0] += 1
+                    counts["pages"] += result.compressed
+                    counts["before"] += result.before
+                    counts["after"] += result.after
+                else:
+                    cleaned[0] += 1
             last_done[0] = basename
             above.extend(f"{basename}: {name}" for name in result.above)
             errors.extend(f"{basename}: {conversion_failure_text(f, f['format'])}"
@@ -464,7 +484,9 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
         if rewritten:
             _update_open_comics_compression(parent, rewritten, level)
         data = {
-            "total":            lightened[0] + counts["unchanged"] + counts["failed"],
+            "total":            (lightened[0] + cleaned[0] + counts["unchanged"]
+                                 + counts["failed"]),
+            "system_files":     system_removed,
             "compressed_count": lightened[0],
             "pages_count":      counts["pages"],
             "unchanged_count":  counts["unchanged"],
@@ -482,7 +504,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
             "log_path":         None,
             "log_error":        None,
         }
-        if errors or above or kept:
+        if errors or above or kept or system_removed:
             try:
                 data["log_path"] = _write_log(callbacks, data, target_bytes, above, kept,
                                               errors)
@@ -524,6 +546,7 @@ def _write_log(callbacks, data, target_bytes, above, kept, errors):
                 lf.write(f"{'='*60}\n\n")
                 for line in lines:
                     lf.write(f"  - {log_text(line)}\n")
+        _write_system_files(lf, data["system_files"])
     return path
 
 
@@ -542,6 +565,8 @@ class _PageWeightSummaryDialog(_RecompressSummaryDialog):
             message += "\n" + _("dialogs.batch_page_weight.weight_line",
                                 before=format_file_size(data["before"]),
                                 after=format_file_size(data["after"]))
+        if data["system_files"]:
+            message += "\n\n" + _system_files_line(data["system_files"])
         if data["light_count"]:
             message += "\n\n" + _("dialogs.batch_page_weight.light_line",
                                   count=data["light_count"])

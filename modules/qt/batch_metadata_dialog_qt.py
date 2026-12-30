@@ -22,6 +22,7 @@ from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 from modules.qt.archive_members import open_archive
 from modules.qt.archive_names import open_zip, read_zip_member
+from modules.qt.system_files import OnlySystemFilesError, system_files_of, system_files_of_zip
 from modules.qt.temp_files import exception_text
 
 
@@ -148,9 +149,10 @@ class _MetadataConfirmDialog(AppWindowMixin, QDialog):
             _("dialogs.batch_metadata.confirm_message").format(
                 count=len(self._files),
                 directory=display_dir,
-            )
+            ) + "\n\n" + _("dialogs.system_files.note_metadata")
         )
         self._msg_lbl.setFont(font)
+        self._msg_lbl.setMinimumHeight(self._msg_lbl.heightForWidth(self.width() - 40))
 
         self._warn_lbl.setText(_("dialogs.batch_metadata.cbz_warning"))
         self._warn_lbl.setFont(font9)
@@ -329,6 +331,9 @@ class _BatchMetadataOrchestrator:
         # Fichiers dont le ComicInfo.xml abîmé a été réparé, original gardé
         # en annexe (comic_info.replace_comic_info_bytes) : [(filename, annexe)]
         self._repaired      = []
+        # Fichiers système inutiles retirés des BD enregistrées (system_files) :
+        # [(filename, noms)]
+        self._system_removed = []
         # Fichiers non traités quand l'import s'est arrêté faute de place, None sinon
         self._disk_full     = None
         # Dernier fichier dont les métadonnées ont été écrites (un fichier
@@ -780,7 +785,7 @@ class _BatchMetadataOrchestrator:
         backup_name = getattr(state, "comic_info_backup_name", None)
         self._save_worker.done.connect(
             lambda source_error, o=orig or filepath, b=backup_name:
-            self._on_save_done(source_error, o, b))
+            self._on_save_done(source_error, o, b, getattr(state, "_system_files", ())))
         self._save_worker.progress.connect(self._on_save_progress)
         def _on_save_error(msg):
             fname = os.path.basename(filepath)
@@ -808,13 +813,16 @@ class _BatchMetadataOrchestrator:
         self._save_worker.disk_full.connect(_on_save_disk_full)
         self._save_worker.start()
 
-    def _on_save_done(self, source_error="", orig_filepath=None, backup_name=None):
+    def _on_save_done(self, source_error="", orig_filepath=None, backup_name=None,
+                      system_files=()):
         self._show_converting_overlay(False)
         self._done_count += 1
         if orig_filepath:
             self._last_done = os.path.basename(orig_filepath)
         if backup_name and orig_filepath:
             self._repaired.append((os.path.basename(orig_filepath), backup_name))
+        if system_files and orig_filepath:
+            self._system_removed.append((os.path.basename(orig_filepath), system_files))
         # CBZ écrit et vérifié, mais original resté en place : compté comme
         # traité, et signalé dans le résumé et le journal du lot
         if source_error and orig_filepath:
@@ -845,16 +853,17 @@ class _BatchMetadataOrchestrator:
             self._rescue_dlg_workers(self._current_dlg)
             self._current_dlg.close()
 
-        # Écrire le log si erreurs ou ComicInfo.xml réparés
+        # Écrire le log si erreurs, ComicInfo.xml réparés, fichiers renommés ou
+        # fichiers système retirés
         log_path = None
         log_error = None
-        if self._errors or self._repaired or self._renamed:
+        if self._errors or self._repaired or self._renamed or self._system_removed:
             try:
                 from datetime import datetime
                 now = datetime.now()
                 mosaicview_temp = self._callbacks['get_mosaicview_temp_dir']()
                 from modules.qt.temp_files import unique_log_path, log_text
-                from modules.qt.batch_dialogs_qt import log_line, log_title
+                from modules.qt.batch_dialogs_qt import _write_system_files, log_line, log_title
                 log_path = unique_log_path(mosaicview_temp, "metadata", now)
                 with open(log_path, 'w', encoding='utf-8') as lf:
                     lf.write(log_title("title_metadata"))
@@ -871,6 +880,7 @@ class _BatchMetadataOrchestrator:
                     for kind in sorted(self._renamed_kinds):
                         lf.write(log_line("renamed_kind", kind=kind, count=self._renamed_kinds[kind]))
                     lf.write(log_line("errors", count=len(self._errors)))
+                    _write_system_files(lf, self._system_removed)
                     if self._renamed:
                         lf.write(f"\n{'='*60}\n")
                         lf.write(log_line("renamed_files"))
@@ -902,6 +912,7 @@ class _BatchMetadataOrchestrator:
             "errors":  len(self._errors),
             "repaired": len(self._repaired),
             "renamed": len(self._renamed),
+            "system_files": self._system_removed,
             "disk_full": self._disk_full,
             "last_done": self._last_done,
             "log_path": log_path,
@@ -1170,8 +1181,12 @@ class _BatchMetadataOrchestrator:
 
         # Noms déjà écrits dans le CBZ d'une conversion (casse ignorée)
         written_names = set()
+        # Fichiers système inutiles retirés de la BD (system_files)
+        removed_names = ()
 
-        def _write_xml_only(zf):
+        def _write_xml_only(zf, system=None):
+            """system : SystemFiles de l'archive recopiée ensuite ; ses pages
+            retirées ne sont plus comptées par le ComicInfo.xml écrit."""
             for entry in state.images_data:
                 if entry.get("orig_name") in MANIFEST_NAMES:
                     continue
@@ -1179,7 +1194,10 @@ class _BatchMetadataOrchestrator:
                     continue
                 if entry.get("is_image"):
                     continue
-                zf.writestr(entry["orig_name"], entry["bytes"])
+                data = entry["bytes"]
+                if system is not None and _is_comicinfo_name(os.path.basename(entry["orig_name"])):
+                    data = system.clean_comic_info(data)
+                zf.writestr(entry["orig_name"], data)
                 written_names.add(entry["orig_name"].lower())
 
         def _converted_name(member_name):
@@ -1284,17 +1302,24 @@ class _BatchMetadataOrchestrator:
                 # comprise (lue au chargement pour l'affichage seulement), sont
                 # relues dans le CBZ au moment d'enregistrer : un autre
                 # programme a pu le réécrire pendant le choix ComicVine.
-                _write_xml_only(zf)
                 # Recopier toutes les entrées de l'original sauf le XML déjà écrit
-                # (seul le premier membre de ce nom est remplacé : un homonyme est recopié).
+                # (seul le premier membre de ce nom est remplacé : un homonyme est recopié)
+                # et les fichiers système inutiles.
                 written = {e["orig_name"] for e in state.images_data
                            if e.get("orig_name") not in MANIFEST_NAMES and e.get("bytes") is not None
                            and not e.get("is_image") and not e.get("is_dir")}
                 from modules.qt.archive_loader import _check_member_size
                 with open_zip(cbz_manifest["_cbz_path"]) as src:
+                    system = system_files_of_zip(src)
+                    if system.nothing_left:
+                        raise OnlySystemFilesError()
+                    removed_names = system.names
+                    _write_xml_only(zf, system)
                     # Commentaire d'archive (métadonnées ComicBookInfo) conservé
                     zf.comment = src.comment
                     for info in src.infolist():
+                        if not system.keeps(info):
+                            continue
                         if info.filename in written:
                             written.discard(info.filename)
                             continue
@@ -1308,9 +1333,8 @@ class _BatchMetadataOrchestrator:
             # fichiers sont donc recopiés (pages de tout format, .nfo,
             # .txt, ComicInfo.xml d'un dossier...), sauf l'ancien
             # ComicInfo.xml remplacé par celui que _write_xml_only vient
-            # d'écrire (_is_old_comicinfo).
+            # d'écrire (_is_old_comicinfo) et les fichiers système inutiles.
             elif cbr_manifest or cbt_manifest or cb7_manifest:
-                _write_xml_only(zf)
                 source, kind = _source_archive()
                 # Lecteur commun (archive_members.open_archive), mêmes règles
                 # qu'à l'ouverture : fichiers et dossiers (vides compris) dans
@@ -1321,10 +1345,17 @@ class _BatchMetadataOrchestrator:
                 # de même nom chacun lu avec son contenu. Toute page illisible
                 # fait échouer l'écriture : l'original est gardé.
                 with open_archive(source, kind) as archive:
+                    system = system_files_of(archive)
+                    if system.nothing_left:
+                        raise OnlySystemFilesError()
+                    removed_names = system.names
+                    _write_xml_only(zf, system)
                     # Commentaire d'archive (métadonnées ComicBookInfo d'un
                     # CBR) repris : la source est supprimée ensuite
                     zf.comment = archive.comment()
                     for member in archive.members:
+                        if not system.keeps(member):
+                            continue
                         if member.is_dir:
                             _write_folder(zf, member.name)
                             continue
@@ -1385,6 +1416,9 @@ class _BatchMetadataOrchestrator:
             if is_conversion:
                 check_source_unchanged(orig, source_signature)
 
+        # BD écrite : fichiers retirés, lus par _on_file_done pour le résumé
+        state._system_files = removed_names
+
         # Supprimer l'original non-CBZ : le CBZ qui porte maintenant son nom a
         # été relu sans erreur avant le renommage (delete_source le refuse
         # sinon). Archive source fermée à la sortie de son `with` : Windows
@@ -1433,8 +1467,10 @@ class _MetadataSummaryDialog(AppWindowMixin, QDialog):
         self._lbl_repaired.setTextFormat(Qt.PlainText)
         self._lbl_renamed = QLabel()
         self._lbl_renamed.setTextFormat(Qt.PlainText)
+        self._lbl_system = QLabel()
+        self._lbl_system.setTextFormat(Qt.PlainText)
         for lbl in (self._lbl_disk_full, self._lbl_done, self._lbl_skipped, self._lbl_errors,
-                    self._lbl_repaired, self._lbl_renamed):
+                    self._lbl_repaired, self._lbl_renamed, self._lbl_system):
             lbl.setWordWrap(True)
             lbl.setAlignment(Qt.AlignCenter)
             layout.addWidget(lbl)
@@ -1529,23 +1565,35 @@ class _MetadataSummaryDialog(AppWindowMixin, QDialog):
         self._lbl_renamed.setStyleSheet(f"color: {theme['text']};")
         self._lbl_renamed.setFont(font)
         self._lbl_renamed.setVisible(bool(renamed))
+        # Fichiers système inutiles retirés des BD : information
+        from modules.qt.batch_dialogs_qt import _system_files_line
+        system = d.get("system_files")
+        system_text = _system_files_line(system) if system else ""
+        self._lbl_system.setText(system_text)
+        self._lbl_system.setStyleSheet(f"color: {theme['text']};")
+        self._lbl_system.setFont(font)
+        self._lbl_system.setMinimumHeight(self._lbl_system.heightForWidth(440) if system else 0)
+        self._lbl_system.setVisible(bool(system))
 
         if self._log_lbl is not None and d.get("log_error"):
             self._log_lbl.setText(_("dialogs.batch_log_failed", error=d["log_error"]))
             self._log_lbl.setStyleSheet(f"color: {theme['text']};")
             self._log_lbl.setFont(font)
         elif self._log_lbl is not None:
+            import html
             see_log = _("dialogs.see_log")
-            # Journal écrit pour les seuls ComicInfo.xml réparés ou fichiers
-            # renommés : lien nommé d'après eux, « 0 erreur(s) » serait trompeur
-            if d["errors"] or not (repaired or renamed):
+            # Journal écrit pour les seuls ComicInfo.xml réparés, fichiers
+            # renommés ou fichiers système retirés : lien nommé d'après eux,
+            # « 0 erreur(s) » serait trompeur
+            if d["errors"] or not (repaired or renamed or system):
                 err_txt = _("dialogs.batch_metadata.errors_count").format(count=d["errors"])
             elif repaired:
                 err_txt = _("dialogs.batch_metadata.comicinfo_repaired_count", count=repaired)
-            else:
+            elif renamed:
                 err_txt = _("dialogs.batch_metadata.renamed_count", count=renamed)
+            else:
+                err_txt = html.escape(system_text)
             lp = d["log_path"]
-            import html
             self._log_lbl.setText(f'<a href="file:///{html.escape(lp, quote=True)}">'
                                   f'{err_txt} — {see_log}</a>')
             self._log_lbl.setFont(font)

@@ -632,6 +632,7 @@ class PanelWidget(QWidget):
         self._content_stack = QStackedWidget()
 
         self._duplicates_window = None
+        self.tag_search = None      # recherche des tags en cours (page_tags_qt)
 
         self._canvas = MosaicCanvas(self._state)
         self._canvas.status_changed.connect(self._update_status_bar)
@@ -2427,7 +2428,7 @@ class PanelWidget(QWidget):
 
     def _find_page_tags(self):
         from modules.qt.page_tags_qt import find_tags_in_comic
-        find_tags_in_comic(self, self._state, self.save_state,
+        find_tags_in_comic(self, self._canvas, self._state, self.save_state,
                            self._canvas.render_mosaic, self._refresh_tabs)
 
     def _refresh_duplicates_window_if_open(self):

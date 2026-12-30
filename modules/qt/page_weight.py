@@ -15,7 +15,10 @@ Aucune dépendance Qt. Règles :
     annoncés par l'archive sont tous sous le maximum, ses pages ne sont pas lues ;
   - une BD d'un autre format est lue dans une copie CBZ de travail, et son
     original (Original) n'est remplacé par un CBZ que si celui-ci est plus
-    léger.
+    léger ;
+  - les fichiers système inutiles (system_files) sont retirés : une BD qui en
+    contient est réécrite dans tous les cas, même sans page à alléger, même si
+    le CBZ n'est pas plus léger.
 
 Fonctions publiques :
   compress_cbz_pages(path, target_bytes, find_reference, open_writer, ...)
@@ -37,6 +40,7 @@ from modules.qt.comic_info import comic_info_member, comic_info_with_page_weight
 from modules.qt.converted_cbz import check_source_unchanged, delete_source
 from modules.qt.entries import (_has_several_images, create_entry, open_checked_image,
                                 oriented_size, page_format)
+from modules.qt.system_files import OnlySystemFilesError, system_files_of_zip
 from modules.qt.target_size import (ABOVE, START_QUALITY, convert_page_to_target, page_count,
                                     reference_size)
 
@@ -46,14 +50,16 @@ _KEPT_FORMATS = ("WEBP", "AVIF")
 
 @dataclass
 class CompressedCbz:
-    """Résultat d'une BD. compressed : nombre de pages allégées (0 : fichier non
-    réécrit) ; above : noms des pages encore au-dessus de leur maximum ;
+    """Résultat d'une BD, non réécrite si compressed vaut 0 et system_files est
+    vide. compressed : nombre de pages allégées ; system_files : noms des
+    fichiers système retirés ; above : noms des pages encore au-dessus de leur maximum ;
     failures : pages laissées telles quelles parce qu'illisibles ou refusées
     (échecs de image_ops.convert_image_data, plus "format", celui visé) ; before, after : poids du
     fichier en octets ; not_lighter : le CBZ aurait été au moins aussi lourd que
     l'original, laissé tel quel ; delete_error : l'erreur si l'original, une
     fois son CBZ créé, n'a pas pu être supprimé."""
     compressed: int = 0
+    system_files: tuple = ()
     above: list = field(default_factory=list)
     failures: list = field(default_factory=list)
     before: int = 0
@@ -169,14 +175,17 @@ def _read(archive, info):
 
 def compress_cbz_pages(path, target_bytes, find_reference, open_writer, *, permanent=False,
                        zip_kwargs=None, on_page=None, should_stop=None, original=None,
-                       destination=None):
-    """Allège les pages du CBZ `path` ; rend un CompressedCbz.
+                       destination=None, system_files=()):
+    """Allège les pages du CBZ `path` et en retire les fichiers système ; rend
+    un CompressedCbz.
 
     Sans `original`, le CBZ est remplacé sur place. Avec un `original`
     (Original), `path` est seulement lu : le résultat est écrit sous
     `destination`, puis l'original est supprimé (ou remplacé, si `destination`
     est son propre nom). Un résultat qui ne serait pas plus léger que
-    l'original n'est pas gardé (not_lighter).
+    l'original n'est pas gardé (not_lighter), sauf si des fichiers système en
+    ont été retirés, ici ou pendant la copie de travail (system_files : leurs
+    noms, dans ce second cas).
 
     target_bytes : poids maximum d'une page simple. find_reference : voir
     target_size.reference_size. open_writer : écrivain de CBZ, appelé comme
@@ -186,24 +195,30 @@ def compress_cbz_pages(path, target_bytes, find_reference, open_writer, *, perma
     essais de qualité ; pendant l'écriture, l'arrêt est levé par l'écrivain.
 
     Toute erreur (fichier impossible à extraire, disque plein, CBZ qui ne se
-    relit pas) remonte, l'original restant intact."""
+    relit pas, BD qui ne contient que des fichiers système) remonte, l'original
+    restant intact."""
     from modules.qt.utils import file_signature
     signature = file_signature(path)
     result = CompressedCbz(before=os.path.getsize(path) if original is None else original.size)
     zip_kwargs = dict(zip_kwargs or {"compression": zipfile.ZIP_STORED})
 
     with open_zip(path) as source:
-        infos = [i for i in source.infolist() if not i.is_dir()]
+        system = system_files_of_zip(source)
+        if system.nothing_left:
+            raise OnlySystemFilesError()
+        system_files = tuple(system_files) + system.names
+        infos = [i for i in source.infolist() if not i.is_dir() and system.keeps(i)]
         images = [i for i in infos if posixpath.splitext(i.filename)[1].lower() in IMAGE_EXTS]
         # Dans l'ordre d'ouverture : <Page Image="N"> du ComicInfo.xml
         images.sort(key=lambda i: natural_key(i.filename))
         # L'index suffit quand aucune page ne dépasse le poids d'une page
         # simple : une double page a droit à plus, jamais à moins
-        if all(i.file_size <= target_bytes for i in images):
+        all_light = all(i.file_size <= target_bytes for i in images)
+        if all_light and not system_files:
             result.after = result.before
             return result
         pages = {}
-        for info in images:
+        for info in () if all_light else images:
             if should_stop is not None and should_stop():
                 return result
             pages[id(info)] = examine_page(info.filename, _read(source, info))
@@ -219,7 +234,7 @@ def compress_cbz_pages(path, target_bytes, find_reference, open_writer, *, perma
         result.above += [i.filename for i in images if id(i) in fixed]
         heavy -= fixed
         result.after = result.before
-        if not heavy:
+        if not heavy and not system_files:
             return result
 
         comic_info = comic_info_member(infos, lambda i: i.filename)
@@ -231,7 +246,7 @@ def compress_cbz_pages(path, target_bytes, find_reference, open_writer, *, perma
         original, destination = Original(path, signature, result.before), path
         must_be_lighter = False
     else:
-        must_be_lighter = True
+        must_be_lighter = not system_files
     replaced = os.path.normcase(destination) == os.path.normcase(original.path)
     replacing = {"trash_replaced": not permanent,
                  "source_signature": original.signature} if replaced else {}
@@ -248,13 +263,14 @@ def compress_cbz_pages(path, target_bytes, find_reference, open_writer, *, perma
             check_source_unchanged(original.path, original.signature)
             result.not_lighter = (must_be_lighter and result.compressed > 0
                                   and target.fp.tell() >= original.size)
-            if not result.compressed or result.not_lighter:
+            if not (result.compressed or system_files) or result.not_lighter:
                 raise _NothingToKeep()
     except _NothingToKeep:
         if result.not_lighter:
             result.compressed = 0
             result.above.clear()
         return result
+    result.system_files = system_files
     result.after = os.path.getsize(destination)
     if not replaced and not original.keep:
         try:
@@ -273,11 +289,12 @@ class _NothingToKeep(Exception):
 
 def _write_pages(source, target, pages, heavy, images, comic_info, limit_of, zip_kwargs, result,
                  on_page, should_stop):
-    """Écrit tous les membres de `source` dans `target`, pages lourdes allégées.
-    Les autres membres gardent leur ZipInfo (date, commentaire, attributs)."""
+    """Écrit tous les membres de `source` dans `target`, pages lourdes allégées,
+    sauf ses fichiers système. Les autres membres gardent leur ZipInfo (date, commentaire, attributs)."""
     options = {"compress_type": zip_kwargs["compression"],
                "compresslevel": zip_kwargs.get("compresslevel")}
-    members = source.infolist()
+    system = system_files_of_zip(source)
+    members = [i for i in source.infolist() if system.keeps(i)]
     # Les ZipInfo viennent d'une nouvelle ouverture : même ordre, mêmes places
     by_offset = {i.header_offset: i for i in images}
     taken = Counter(i.filename.lower() for i in members)
@@ -336,7 +353,7 @@ def _write_pages(source, target, pages, heavy, images, comic_info, limit_of, zip
         weights[image_index[info.header_offset]] = len(new_entry["bytes"])
         result.compressed += 1
     if late_comic_info is not None:
-        data = _read(source, late_comic_info)
+        data = system.clean_comic_info(_read(source, late_comic_info))
         # Un TIFF de plusieurs pages compte pour autant de pages à l'ouverture :
         # les numéros de <Page> ne correspondraient plus
         if not any(p.several_images for p in pages.values()):

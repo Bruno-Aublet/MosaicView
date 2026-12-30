@@ -157,6 +157,8 @@ def test_message_windows_are_plain_text():
 ALLOWED_RICH_INFO_DIALOGS = {
     ("library_window.py", "LibraryWindow"):
         "export Excel : lien vers le fichier écrit, chemin échappé (_export_msg)",
+    ("page_tags_qt.py", "_PageTagsWindow"):
+        "export des tags : lien vers le fichier écrit, texte et chemin échappés (_on_exported)",
 }
 
 

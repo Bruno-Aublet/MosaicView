@@ -334,7 +334,8 @@ def test_cancelled_extension_step_renames_nothing(tmp_path):
 def load_log():
     return ast_loader.load(
         MODULE, {"_write_convert_all_log", "_convert_all_counts", "log_line", "log_title",
-                 "_CONVERT_ALL_LABELS", "_LOT_RENAMES", "_CONVERT_ALL_DOCUMENT_KINDS"},
+                 "_CONVERT_ALL_LABELS", "_LOT_RENAMES", "_CONVERT_ALL_DOCUMENT_KINDS",
+                 "_write_system_files", "_system_files_details", "_SYSTEM_FILES_LISTED"},
         os=os, _wt=_tr, log_text=lambda t: t,
         unique_log_path=lambda d, kind, now: os.path.join(d, f"Log_{kind}.txt"))
 
@@ -396,7 +397,8 @@ def test_log_counts_the_recompression(tmp_path):
     folder = str(tmp_path)
     recompress = {"handled": 3, "recompressed_count": 1, "already_optimal_count": 1,
                   "errors_count": 1, "error_lines": ["c.cbz: erreur"],
-                  "renamed_lines": ["b.cbr → b.cbz"], "renamed_kinds": {"CBR→CBZ": 1}}
+                  "renamed_lines": ["b.cbr → b.cbz"], "renamed_kinds": {"CBR→CBZ": 1},
+                  "system_files": [("a.cbz", tuple(f"{n}/Thumbs.db" for n in range(7)))]}
     results = [("recompress", recompress,
                 [os.path.join(folder, n) for n in ("a.cbz", "b.cbr", "c.cbz")])]
     path = load_log()["_write_convert_all_log"](
@@ -406,6 +408,8 @@ def test_log_counts_the_recompression(tmp_path):
     for expected in ("files_handled [('count', 3)]", "recompressed [('count', 1)]",
                      "already_optimal [('count', 1)]",
                      "renamed_kind [('count', 1), ('kind', 'CBR→CBZ')]",
+                     "system_files [('count', 7)]", "  - a.cbz: 0/Thumbs.db, 1/Thumbs.db",
+                     "4/Thumbs.db… (+2)",
                      "errors [('count', 1)]", "  - b.cbr → b.cbz", "  - c.cbz: erreur"):
         assert expected in text, expected
 
@@ -431,9 +435,12 @@ def test_log_without_interruption_has_no_stopped_line(tmp_path):
 # Résumé unique : section « extensions »
 # ---------------------------------------------------------------------------
 
+SYSTEM_LINE = ast_loader.load(MODULE, {"_system_files_line"}, _=_tr)["_system_files_line"]
+
+
 def test_summary_lines_of_the_extension_step():
     chain = ast_loader.load_methods(MODULE, "_ChainSummaryDialog", {"_extra_lines"}, _=_tr,
-                                    _LOT_RENAMES=LOT_RENAMES)
+                                    _LOT_RENAMES=LOT_RENAMES, _system_files_line=SYSTEM_LINE)
     data = {"renamed_count": 2, "kept_count": 0, "unknown_count": 1, "errors_count": 0,
             "well_named": 5}
     assert chain._extra_lines("extensions", data) == [
@@ -447,7 +454,7 @@ def test_summary_lines_of_the_extension_step():
 def test_summary_lines_of_the_recompression_step():
     chain = ast_loader.load_methods(MODULE, "_ChainSummaryDialog",
                                     {"_extra_lines", "_section_message"}, _=_tr,
-                                    _LOT_RENAMES=LOT_RENAMES)
+                                    _LOT_RENAMES=LOT_RENAMES, _system_files_line=SYSTEM_LINE)
     data = {"total": 4, "recompressed_count": 2, "already_optimal_count": 1,
             "renamed_count": 0}
     assert chain._section_message("recompress", data) == (
@@ -456,6 +463,10 @@ def test_summary_lines_of_the_recompression_step():
         "dialogs.batch_all.recompressed_count [('count', 2)]",
         "dialogs.batch_all.already_optimal_count [('count', 1)]"]
     assert len(chain._extra_lines("recompress", dict(data, renamed_count=1))) == 3
+    system = [("a.cbz", ("Thumbs.db", "desktop.ini")), ("b.cbz", ("Thumbs.db",))]
+    line = "dialogs.system_files.removed_line [('comics', 2), ('count', 3)]"
+    assert chain._extra_lines("recompress", dict(data, system_files=system))[-1] == line
+    assert chain._extra_lines("cbt", {"system_files": system}) == [line]
 
 
 def test_confirmation_announces_the_recompression_and_its_level():

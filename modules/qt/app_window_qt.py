@@ -10,6 +10,8 @@ applique les règles UI de CLAUDE.md communes à toutes les fenêtres :
 - langue, thème et taille de police émettent tous language_signal, qui
   rappelle `_apply_theme()` puis `_retranslate()` ; le gestionnaire est
   débranché à la fermeture (finished) et à la destruction ;
+- assez haute pour tous ses textes, à l'ouverture et après un changement de
+  langue ou de police (fenêtre de largeur fixe) ;
 - placée sur le panneau source avant d'être affichée (show_nonmodal), sans
   prendre le clavier quand l'utilisateur travaille dans l'autre panneau ;
 - Échap suit le chemin de la croix (close → closeEvent).
@@ -35,7 +37,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QApplication, QDialog
 
-from modules.qt.framed_window_qt import FramedWindowMixin
+from modules.qt.framed_window_qt import TITLE_BAR_HEIGHT, FramedWindowMixin
 from modules.qt.language_signal import disconnect_on_destroy, language_signal
 
 
@@ -114,9 +116,38 @@ class AppWindowMixin(FramedWindowMixin):
             self.finished.connect(self._disconnect_language)
 
     def _on_language_signal(self) -> None:
-        """Rejoué à chaque language_signal (langue, thème, taille de police)."""
+        """Rejoué à chaque language_signal (langue, thème, taille de police).
+        La hauteur de la fenêtre change d'autant que celle de ses textes
+        (_needed_height) : une hauteur choisie par l'utilisateur est gardée, à
+        cette différence près."""
+        before = self._needed_height() if self.isVisible() else None
+        height = self.height() if before is not None else 0
         self._apply_theme()
         self._retranslate()
+        if before is None:
+            return
+        after = self._needed_height()
+        if after is not None and after != before:
+            # Limites de taille de la fenêtre recalculées avant de la redimensionner
+            self.layout().activate()
+            self._resize_total_height(height + after - before)
+
+    def _resize_total_height(self, height) -> None:
+        """Hauteur de la fenêtre, barre de titre comprise (celle que rend
+        height()) : resize ajoute lui-même la barre (FramedWindowMixin)."""
+        self.resize(self.width(), height - TITLE_BAR_HEIGHT)
+
+    def _needed_height(self):
+        """Hauteur (barre de titre comprise) d'une fenêtre de largeur fixe,
+        toutes les lignes de ses textes à retour à la ligne comptées ; None
+        pour une autre fenêtre. Qt ne la garantit pas lui-même : la taille minimale qu'il
+        déduit d'un tel texte ne compte pas toutes ses lignes, et le texte
+        déborderait sur le widget suivant."""
+        layout = self.layout()
+        if (layout is None or self.minimumWidth() != self.maximumWidth()
+                or not layout.hasHeightForWidth()):
+            return None
+        return layout.totalHeightForWidth(self.maximumWidth())
 
     def _disconnect_language(self, *_args) -> None:
         """Débranche la traduction, une seule fois : PySide avertit en console
@@ -160,6 +191,11 @@ class AppWindowMixin(FramedWindowMixin):
         self.ensurePolished()
         if not self.testAttribute(Qt.WA_Resized):
             self.adjustSize()
+            # adjustSize calcule la hauteur des textes pour la largeur idéale du
+            # contenu, qui peut dépasser la largeur fixe de la fenêtre
+            needed = self._needed_height()
+            if needed is not None and needed > self.height():
+                self._resize_total_height(needed)
         # Import différé : dialogs_qt importe ce module
         from modules.qt.dialogs_qt import position_dialog_on_parent
         position_dialog_on_parent(self, self._center_parent)

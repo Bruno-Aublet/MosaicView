@@ -45,6 +45,7 @@ ALLOWED = {
     "Anthropic", "xxx", "webcomics", "cbrtocbz", "imgtocbz", "Wikipedia", "manga", "Icon", "icon",
     "extension", "Extension", "Eldar", "Valinor", "Program", "Files", "Thumbnails",
     "MosaicViewThumbnails", "dll",
+    "Thumbs", "db", "desktop", "ini", "DS", "Store", "MACOSX", "macOS", "nfo",
 }
 # Noms des langues de l'aide (endonymes, traités comme noms propres) et nom de l'écriture latine.
 ALLOWED |= {

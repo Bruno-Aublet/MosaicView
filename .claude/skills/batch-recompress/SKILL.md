@@ -40,14 +40,15 @@ Cas différent du précédent : un fichier dont le **contenu réel est bien ZIP*
 Avant de recompresser, vérifie si le travail est nécessaire :
 
 ```python
-if level <= 0 and _all_members_stored(target_path):
+if (level <= 0 and _all_members_stored(target_path)
+        and not has_system_files(target_path, "CBZ")):   # skill batch-processing, ecriture-cbz.md
     already_optimal_count[0] += 1
     continue
 ```
 
 **Taux 0** : `_all_members_stored` examine la méthode de **tous** les fichiers, dans le répertoire de l'archive, sans rien décompresser (mesuré sur 2000 pages : quelques dizaines de millisecondes, surtout l'ouverture). Un CBZ dont seul le premier fichier n'est pas compressé est recompressé. Archive illisible : `False`, l'erreur vient de la recompression qui suit.
 
-**Taux supérieur à 0** : un ZIP n'indique pas le taux employé, seul le résultat le dit. Le CBZ est donc recompressé, puis `_members_compression` (méthode et taille compressée de chaque fichier, dossiers exclus) compare le temporaire à l'original, relevé **avant** la boucle car l'écriture met à jour les `ZipInfo` de l'original. Identiques : `_AlreadyAtLevel`, levée dans le bloc d'écriture, jette le temporaire ; l'original garde sa date et compte dans `already_optimal_count`. Le temps de calcul reste dépensé à chaque passage. Le résultat peut être identique à deux taux différents (pages JPEG, peu compressibles) : l'original reste alors en place, sans perte puisqu'il a les mêmes tailles.
+**Taux supérieur à 0** : un ZIP n'indique pas le taux employé, seul le résultat le dit. Le CBZ est donc recompressé, puis `_members_compression` (méthode et taille compressée de chaque fichier, dossiers exclus) compare le temporaire à l'original, relevé **avant** la boucle car l'écriture met à jour les `ZipInfo` de l'original. Identiques et sans fichier système : `_AlreadyAtLevel`, levée dans le bloc d'écriture, jette le temporaire ; l'original garde sa date et compte dans `already_optimal_count`. Le temps de calcul reste dépensé à chaque passage. Le résultat peut être identique à deux taux différents (pages JPEG, peu compressibles) : l'original reste alors en place, sans perte puisqu'il a les mêmes tailles.
 
 ## Recompression réelle — fichier temporaire, jamais d'écriture en place
 

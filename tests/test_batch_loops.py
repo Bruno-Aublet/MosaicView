@@ -45,6 +45,10 @@ from modules.qt.archive_names import (IMAGE_EXTS, MAX_ARCHIVE_MEMBERS, MAX_MEMBE
                                       read_zip_member, tar_entry_name)
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.batch_claims import BatchClaims, free_name_candidates
+from modules.qt.image_warnings import name_damaged_exif
+from modules.qt.page_tag_removal import remove_tags
+from modules.qt.system_files import (OnlySystemFilesError, has_system_files, system_files_of,
+                                     system_files_of_zip)
 from modules.qt.temp_files import exception_text, log_text, unique_log_path
 
 import ast_loader
@@ -65,7 +69,9 @@ HELPERS = {"_start_batch_thread", "_claim_file", "_raise_if_batch_stopped", "_Ba
            "_interruptible_zip_writer", "_PDF_FILES_PER_ENGINE", "_AlreadyAtLevel",
            "_members_compression", "_all_members_stored", "_is_disk_full",
            "_stop_for_disk_full", "_disk_full_lines", "_finish_batch", "_end_batch",
-           "_chained_lot_data", "_refused_batch", "BATCH_REFUSED"}
+           "_chained_lot_data", "_refused_batch", "BATCH_REFUSED",
+           "_clean_misnamed", "_write_system_files", "_system_files_details",
+           "_SYSTEM_FILES_LISTED"}
 
 RAR_MAGIC = b"Rar!\x1a\x07\x00"
 SEVEN_ZIP_MAGIC = b"7z\xbc\xaf\x27\x1c"
@@ -180,7 +186,8 @@ def fake_archive_loader():
         read_zip_member=read_zip_member, _rar_bytes_without_crc=_not_expected,
         _list_7z_members=fake_list_7z_members, _read_7z_file=fake_read_7z_file,
         tempfile=tempfile, shutil=shutil, zlib=zlib, posixpath=posixpath,
-        subprocess=subprocess, start_helper=_not_expected, _run_and_read=_not_expected))
+        subprocess=subprocess, start_helper=_not_expected, _run_and_read=_not_expected,
+        name_damaged_exif=name_damaged_exif))
     return module
 
 
@@ -356,7 +363,9 @@ def batch(tmp_path, monkeypatch):
         Image=Image, rarfile=FAKE_RARFILE, detect_archive_type=detect_archive_type,
         free_name_candidates=free_name_candidates, IMAGE_EXTS=IMAGE_EXTS, open_zip=open_zip,
         read_zip_member=read_zip_member, open_archive=loader.open_archive, _check_member_size=loader._check_member_size,
-        unique_log_path=unique_log_path, log_text=log_text,
+        unique_log_path=unique_log_path, log_text=log_text, remove_tags=remove_tags,
+        OnlySystemFilesError=OnlySystemFilesError, has_system_files=has_system_files,
+        system_files_of=system_files_of, system_files_of_zip=system_files_of_zip,
         exception_text=exception_text, _=_tr, _wt=_tr, format_file_size=lambda n: f"{n} o",
         QApplication=types.SimpleNamespace(processEvents=lambda: None),
         _start_batch_claims=lambda parent, files: BatchClaims.start(files),
@@ -1214,6 +1223,68 @@ def test_cbz_already_at_the_wanted_level_is_left_untouched(batch):
     summary = run_recompress(batch, [src], level=0)
     assert open(src, "rb").read() == before
     assert summary["already_optimal_count"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Fichiers système inutiles (system_files)
+# ---------------------------------------------------------------------------
+
+SYSTEM = [("Aaaa/Thumbs.db", b"cache"), ("__MACOSX/Aaaa/._p01.png", b"x"), ("Aaaa/info.nfo", b"n")]
+
+
+def test_recompression_removes_system_files_even_at_the_wanted_level(batch):
+    src = make_zip(batch.folder / "Aaaa.cbz", [("Aaaa/p01.png", RED)] + SYSTEM, comment=COMMENT,
+                   compression=zipfile.ZIP_STORED)
+    summary = run_recompress(batch, [src], level=0)
+    assert cbz_pages(src) == [("Aaaa/p01.png", RED), ("Aaaa/info.nfo", b"n")]
+    with zipfile.ZipFile(src) as zf:
+        assert zf.comment == COMMENT
+    assert summary["recompressed_count"] == 1 and summary["already_optimal_count"] == 0
+    assert summary["system_files"] == [
+        ("Aaaa.cbz", ("Aaaa/Thumbs.db", "__MACOSX/Aaaa/._p01.png"))]
+    assert "Aaaa.cbz: Aaaa/Thumbs.db, __MACOSX/Aaaa/._p01.png" in batch.log(summary)
+
+
+@pytest.mark.parametrize("loop", ["_run_cbt_conversion", "_run_recompress"])
+def test_archive_made_only_of_system_files_is_reported_and_kept(batch, loop):
+    only = [("Thumbs.db", b"cache"), (".DS_Store", b"x")]
+    if loop == "_run_recompress":
+        src = make_zip(batch.folder / "Aaaa.cbz", only)
+    else:
+        src = make_cbt(batch.folder / "Aaaa.cbt", only)
+    before = open(src, "rb").read()
+    summary = (run_recompress(batch, [src]) if loop == "_run_recompress"
+               else run_archive_loop(batch, loop, [src]))
+    assert open(src, "rb").read() == before and content(batch.folder) == [os.path.basename(src)]
+    assert summary["errors_count"] == 1 and summary["system_files"] == [] and batch.trashed == []
+
+
+@pytest.mark.parametrize("ext, loop, magic", [
+    ("cbt", "_run_cbt_conversion", None), ("cbr", "_run_cbr_conversion", RAR_MAGIC),
+    ("cb7", "_run_cb7_conversion", SEVEN_ZIP_MAGIC)])
+def test_conversion_leaves_the_system_files_out(batch, ext, loop, magic):
+    pages = [("Aaaa/p01.png", RED)] + SYSTEM
+    path = batch.folder / f"Aaaa.{ext}"
+    src = make_fake(path, magic, pages) if magic else make_cbt(path, pages)
+    summary = run_archive_loop(batch, loop, [src])
+    names = [name.rsplit("/", 1)[-1] for name, _data in cbz_pages(batch.folder / "Aaaa.cbz")]
+    assert sorted(names) == ["info.nfo", "p01.png"]
+    [(name, removed)] = summary["system_files"]
+    assert name == f"Aaaa.{ext}" and len(removed) == 2
+    assert summary["converted_count"] == 1 and batch.trashed == [f"Aaaa.{ext}"]
+
+
+@pytest.mark.parametrize("ext, loop", [
+    ("cbt", "_run_cbt_conversion"), ("cbr", "_run_cbr_conversion"),
+    ("cb7", "_run_cb7_conversion")])
+def test_misnamed_archive_with_system_files_is_rewritten(batch, ext, loop):
+    src = make_zip(batch.folder / f"Aaaa.{ext}", [("p01.png", RED), ("Thumbs.db", b"cache")])
+    summary = run_archive_loop(batch, loop, [src])
+    assert content(batch.folder) == ["Aaaa.cbz"]
+    assert cbz_pages(batch.folder / "Aaaa.cbz") == [("p01.png", RED)]
+    assert summary["converted_count"] == 1 and summary["renamed_cbz"] == 0
+    assert summary["system_files"] == [(f"Aaaa.{ext}", ("Thumbs.db",))]
+    assert batch.trashed == [f"Aaaa.{ext}"]
 
 
 def test_original_kept_when_the_recompressed_cbz_fails_its_check(batch, monkeypatch):

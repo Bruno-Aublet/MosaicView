@@ -12,7 +12,9 @@ import ast_loader
 
 METHODS = ("_setup_window", "_connect_language", "_on_language_signal", "_disconnect_language",
            "_apply_theme", "_retranslate", "show_nonmodal", "_show_as_tool_window",
-           "set_without_focus", "keyPressEvent")
+           "set_without_focus", "keyPressEvent", "_needed_height",
+           "_resize_total_height")
+TITLE_BAR_HEIGHT = 32
 
 Qt = types.SimpleNamespace(NonModal="NonModal", WA_DeleteOnClose="WA_DeleteOnClose",
                            WA_Resized="WA_Resized",
@@ -79,6 +81,12 @@ class _Widget:
     def testAttribute(self, attribute):
         return attribute == Qt.WA_Resized and self._resized
 
+    def isVisible(self):
+        return False
+
+    def layout(self):
+        return None
+
 
 class QDialog(_Widget):
     pass
@@ -100,6 +108,7 @@ def _mixin(language_signal, destroy_links):
     return ast_loader.load_methods(
         "app_window_qt.py", "AppWindowMixin", METHODS, Qt=Qt, QDialog=QDialog,
         QKeySequence=QKeySequence, language_signal=language_signal,
+        TITLE_BAR_HEIGHT=TITLE_BAR_HEIGHT,
         shows_without_focus=shows_without_focus,
         # Le centre de la fenêtre tient lieu de panneau source
         _panel_of=lambda widget: widget, _panel_in_use=lambda: _WHERE["in_use"],
@@ -246,6 +255,86 @@ def test_window_of_the_other_panel_leaves_the_focus_where_it_is(monkeypatch):
     # Fin d'un travail dans un panneau pendant que l'utilisateur tape dans l'autre
     calls, panel = _shown(monkeypatch, resized=True, in_use=object())
     assert calls == [("ensurePolished",), ("position", panel), QUIET, ("show",)]
+
+
+class _FixedWidthWindow:
+    """Fenêtre affichée, de largeur fixe, dont les textes prennent `needed`
+    pixels de haut ; `next_needed` après la prochaine retraduction."""
+    needed = next_needed = 321
+    size = (500, 321)
+    widths = (500, 500)
+
+    def isVisible(self):
+        return True
+
+    def layout(self):
+        return types.SimpleNamespace(
+            hasHeightForWidth=lambda: True, totalHeightForWidth=lambda width: self.needed,
+            activate=lambda: self.calls.append(("activate",)))
+
+    def minimumWidth(self):
+        return self.widths[0]
+
+    def maximumWidth(self):
+        return self.widths[1]
+
+    def width(self):
+        return self.size[0]
+
+    def height(self):
+        return self.size[1]
+
+    def resize(self, width, height):
+        # Comme FramedWindowMixin : la barre de titre s'ajoute à la taille demandée
+        self.size = (width, height + TITLE_BAR_HEIGHT)
+
+    def _retranslate(self):
+        self.needed = self.next_needed
+
+
+def _fixed_width_window():
+    Dialog, _Widget_cls, signal, _links = _classes()
+
+    class Window(_FixedWidthWindow, Dialog):
+        pass
+
+    win = Window(parent=object())
+    win._setup_window()
+    win._connect_language()
+    return win, signal
+
+
+def test_window_height_follows_its_texts_when_the_language_changes():
+    win, signal = _fixed_width_window()
+    win.next_needed = 336
+    signal.changed.emit("es")
+    assert win.size == (500, 336)
+    win.next_needed = 321
+    signal.changed.emit("fr")
+    assert win.size == (500, 321)
+    # Fenêtre agrandie par l'utilisateur : seule la différence s'ajoute
+    win.size = (500, 600)
+    win.next_needed = 336
+    signal.changed.emit("es")
+    assert win.size == (500, 615)
+
+
+def test_window_of_free_width_keeps_its_height_when_the_language_changes():
+    win, signal = _fixed_width_window()
+    win.widths = (200, 16777215)
+    win.next_needed = 336
+    signal.changed.emit("es")
+    assert win.size == (500, 321)
+
+
+def test_window_opens_high_enough_for_its_texts(monkeypatch):
+    fake = types.ModuleType("modules.qt.dialogs_qt")
+    fake.position_dialog_on_parent = lambda dialog, parent: None
+    monkeypatch.setitem(sys.modules, "modules.qt.dialogs_qt", fake)
+    win, _signal = _fixed_width_window()
+    win.needed = 336    # adjustSize (faux) laisse 321
+    win.show_nonmodal()
+    assert win.size == (500, 336)
 
 
 class _NeverShownDialog:

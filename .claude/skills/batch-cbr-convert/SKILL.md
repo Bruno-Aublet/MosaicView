@@ -15,7 +15,7 @@ Convertit récursivement tous les fichiers `.cbr` d'un dossier en `.cbz`, dans `
 
 ## Détection du vrai format — `detect_archive_type`
 
-Avant tout traitement, chaque fichier passe par `detect_archive_type(cbr_path)` (magic bytes, `archive_type_detector.py`) — un `.cbr` mal nommé qui est en réalité un ZIP, un 7z, un TAR, un EPUB ou un livre MOBI est **simplement renommé** vers l'extension de son format réel (`.cbz`, `.cb7`, `.cbt`, `.epub`, et `.azw3` ou `.mobi` selon le contenu du livre : `misnamed_archives.real_extension`) plutôt que "converti" :
+Avant tout traitement, chaque fichier passe par `detect_archive_type(cbr_path)` (magic bytes, `archive_type_detector.py`) — un `.cbr` mal nommé qui est en réalité un ZIP, un 7z, un TAR, un EPUB ou un livre MOBI est **simplement renommé** vers l'extension de son format réel (`.cbz`, `.cb7`, `.cbt`, `.epub`, et `.azw3` ou `.mobi` selon le contenu du livre : `misnamed_archives.real_extension`) plutôt que "converti", sauf archive contenant un fichier système (`_clean_misnamed`, skill `batch-processing`) :
 
 ```python
 if real_type in ("CBZ", "CB7", "CBT", "EPUB", "MOBI"):

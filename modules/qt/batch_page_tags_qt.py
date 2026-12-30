@@ -25,8 +25,9 @@ from modules.qt.batch_dialogs_qt import (
     _ask_batch_directory, _claim_file, _ConfirmDialog, _copy_pages_to_cbz,
     _emit_first_page_thumbnail, _failure_text, _interruptible_zip_writer, _is_disk_full,
     _name_and_size, _ProgressDialog, _RecompressSummaryDialog, _refuse_if_batch_running, _register_batch,
-    _start_batch_claims, _start_batch_thread, _stop_for_disk_full, _ThreadSignals,
-    _unregister_batch, _update_open_comics_compression, log_line, log_title,
+    _start_batch_claims, _start_batch_thread, _stop_for_disk_full, _system_files_line,
+    _system_files_note, _ThreadSignals, _unregister_batch, _update_open_comics_compression,
+    _write_system_files, log_line, log_title,
 )
 from modules.qt.config_manager import get_config_manager
 from modules.qt.dialogs_qt import ErrorDialog
@@ -94,7 +95,7 @@ def remove_tags_in(parent, dirs, callbacks):
     def details():
         lines = [_("dialogs.page_tags.stored_title", count=len(tags),
                    size=format_file_size(sum(tag.size for tag in tags))), "",
-                 _("dialogs.batch_page_tags.note"), ""]
+                 _("dialogs.batch_page_tags.note"), "", *_system_files_note(), ""]
         # Au taux 0, une BD réécrite perd la compression qu'elle avait, parfois
         # plus que le poids de ses tags
         if get_config_manager().get_zip_compression_level() <= 0:
@@ -139,7 +140,9 @@ def _run_remove_tags(parent, files, dirs, callbacks, is_permanent):
     errors    = []          # une ligne par fichier en échec
     removed   = []          # « BD : page » retirées
     cleaned   = [0]         # BD d'où au moins un tag a été retiré
-    rewritten = []          # parmi elles, CBZ réécrits sous leur nom
+    system_only = [0]       # BD réécrites seulement pour retirer leurs fichiers système
+    system_removed = []     # (BD, fichiers système retirés), avec ou sans tag
+    rewritten = []          # CBZ réécrits sous leur nom
     kept      = []          # (BD, clé du motif) laissées intactes
     counts    = {"converted": 0, "unchanged": 0, "failed": 0, "before": 0, "after": 0}
     disk_full = []          # lot arrêté faute de place (_stop_for_disk_full)
@@ -206,13 +209,15 @@ def _run_remove_tags(parent, files, dirs, callbacks, is_permanent):
                 errors.append(f"{basename}: {exception_text(e)}")
                 continue
             last_done[0] = basename
-            if not result.removed:
+            if result.only_tags:
+                kept.append((basename, _KEPT_ONLY_TAGS))
+            if not result.removed and not result.system_files:
                 counts["unchanged"] += 1
-                if result.only_tags:
-                    kept.append((basename, _KEPT_ONLY_TAGS))
                 continue
             gc.collect()
-            cleaned[0] += 1
+            (cleaned if result.removed else system_only)[0] += 1
+            if result.system_files:
+                system_removed.append((basename, result.system_files))
             removed.extend(f"{basename}: {name}" for name in result.removed)
             counts["before"] += result.before
             counts["after"] += result.after
@@ -231,7 +236,9 @@ def _run_remove_tags(parent, files, dirs, callbacks, is_permanent):
         if rewritten:
             _update_open_comics_compression(parent, rewritten, level)
         data = {
-            "total":            cleaned[0] + counts["unchanged"] + counts["failed"],
+            "total":            (cleaned[0] + system_only[0] + counts["unchanged"]
+                                 + counts["failed"]),
+            "system_files":     system_removed,
             "cleaned_count":    cleaned[0],
             "pages_count":      len(removed),
             "unchanged_count":  counts["unchanged"],
@@ -248,7 +255,7 @@ def _run_remove_tags(parent, files, dirs, callbacks, is_permanent):
             "log_path":         None,
             "log_error":        None,
         }
-        if errors or removed or kept:
+        if errors or removed or kept or system_removed:
             try:
                 data["log_path"] = _write_log(callbacks, data, removed, kept, errors)
             except Exception as e:
@@ -288,6 +295,7 @@ def _write_log(callbacks, data, removed, kept, errors):
                 lf.write(f"{'='*60}\n\n")
                 for line in lines:
                     lf.write(f"  - {log_text(line)}\n")
+        _write_system_files(lf, data["system_files"])
     return path
 
 
@@ -303,10 +311,12 @@ class _PageTagsSummaryDialog(_RecompressSummaryDialog):
         message = _("dialogs.batch_page_tags.summary_message", total=data["total"],
                     cleaned=data["cleaned_count"], pages=data["pages_count"],
                     unchanged=data["unchanged_count"])
-        if data["cleaned_count"]:
+        if data["cleaned_count"] or data["system_files"]:
             message += "\n" + _("dialogs.batch_page_tags.weight_line",
                                 before=format_file_size(data["before"]),
                                 after=format_file_size(data["after"]))
+        if data["system_files"]:
+            message += "\n\n" + _system_files_line(data["system_files"])
         if data["converted_count"]:
             message += "\n\n" + _("dialogs.batch_page_tags.converted_line",
                                   count=data["converted_count"])

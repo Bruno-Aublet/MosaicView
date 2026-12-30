@@ -35,6 +35,7 @@ from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.batch_claims import BatchClaims, free_name_candidates
 from modules.qt.comic_info import comic_info_without_pages
 from modules.qt.page_tag_removal import remove_tags
+from modules.qt.system_files import OnlySystemFilesError
 from modules.qt.temp_files import exception_text, log_text, unique_log_path
 
 
@@ -76,8 +77,8 @@ BATCH = ast_loader.load(
      "_BatchInterrupted", "_BatchCancelled", "_raise_if_batch_stopped",
      "_interruptible_zip_writer", "_start_batch_thread", "_claim_file", "log_line", "log_title",
      "_copy_pages_to_cbz", "_flat_names", "_unique_flat_name", "_normalized_page_bytes",
-     "_name_and_size"},
-    format_file_size=lambda n: f"{n} o", os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
+     "_name_and_size", "_write_system_files", "_system_files_details", "_SYSTEM_FILES_LISTED"},
+    log_text=log_text, format_file_size=lambda n: f"{n} o", os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
     contextlib=contextlib, exception_text=exception_text, _=_tr, _wt=_tr)
 
 
@@ -226,10 +227,35 @@ def test_permanent_delete_never_uses_the_recycle_bin(tmp_path, trash):
 
 def test_comic_made_only_of_tags_is_left_alone(tmp_path, trash):
     path = zip_file(tmp_path / "a.cbz", [("001.jpg", TAG), ("002.png", OTHER_TAG),
-                                         ("__MACOSX/._001.jpg", b"x"), ("ComicInfo.xml", b"<a/>")])
+                                         ("ComicInfo.xml", b"<a/>")])
     before = open(path, "rb").read()
     result = run(path)
     assert result.only_tags and not result.removed
+    assert open(path, "rb").read() == before and trash == []
+
+
+@pytest.mark.parametrize("make, name", [(zip_file, "a.cbz"), (tar_file, "a.cbt"),
+                                        (seven_file, "a.cb7")])
+def test_system_files_go_even_without_a_tag(tmp_path, trash, make, name):
+    path = make(tmp_path / name, [("001.jpg", P1), ("Thumbs.db", b"x"), ("notes.txt", b"Aaaa")])
+    result = run(path)
+    assert result.system_files == ("Thumbs.db",) and not result.removed
+    assert sorted(members_of(tmp_path / "a.cbz")) == [("001.jpg", P1), ("notes.txt", b"Aaaa")]
+    assert [n for n, _data in trash] == [name]
+
+
+def test_comic_made_of_tags_and_system_files_keeps_its_tags(tmp_path, trash):
+    path = zip_file(tmp_path / "a.cbz", [("001.jpg", TAG), ("__MACOSX/._001.jpg", b"x")])
+    result = run(path)
+    assert result.only_tags and not result.removed and len(result.system_files) == 1
+    assert members_of(path) == [("001.jpg", TAG)]
+
+
+def test_comic_made_only_of_system_files_is_refused(tmp_path, trash):
+    path = zip_file(tmp_path / "a.cbz", [("Thumbs.db", b"x")])
+    before = open(path, "rb").read()
+    with pytest.raises(OnlySystemFilesError):
+        run(path)
     assert open(path, "rb").read() == before and trash == []
 
 
@@ -376,7 +402,7 @@ def lot(tmp_path):
         **{n: BATCH[n] for n in ("_failure_text", "_is_disk_full", "_stop_for_disk_full",
                                  "_claim_file", "_interruptible_zip_writer",
                                  "_start_batch_thread", "log_line", "log_title",
-                                 "_copy_pages_to_cbz", "_name_and_size")})
+                                 "_copy_pages_to_cbz", "_name_and_size", "_write_system_files")})
 
     def run_lot(permanent=False):
         ns["_run_remove_tags"](None, ns["_comics_of"]([str(tmp_path)]), [str(tmp_path)],

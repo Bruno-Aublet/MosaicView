@@ -43,6 +43,7 @@ from modules.qt.batch_claims import BatchClaims, free_name_candidates
 from modules.qt.comic_info import comic_info_with_page_weights
 from modules.qt.converted_cbz import SourceChangedError, write_cbz
 from modules.qt.page_weight import CompressedCbz, Original, compress_cbz_pages
+from modules.qt.system_files import OnlySystemFilesError, system_files_of
 from modules.qt.target_size import ABOVE
 from modules.qt.temp_files import exception_text, log_text, unique_log_path
 
@@ -390,8 +391,9 @@ def lot(tmp_path, trash, monkeypatch):
          "_BatchInterrupted", "_BatchCancelled", "_raise_if_batch_stopped",
          "_interruptible_zip_writer", "_start_batch_thread", "_claim_file", "log_line", "log_title",
          "_copy_pages_to_cbz", "_flat_names", "_unique_flat_name", "_normalized_page_bytes",
-         "_PDF_FILES_PER_ENGINE", "_name_and_size"},
-        format_file_size=lambda n: f"{n} o", os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
+         "_PDF_FILES_PER_ENGINE", "_name_and_size", "_write_system_files",
+         "_system_files_details", "_SYSTEM_FILES_LISTED"},
+        log_text=log_text, format_file_size=lambda n: f"{n} o", os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
         contextlib=contextlib, exception_text=exception_text, _=_tr, _wt=_tr)
     ns = ast_loader.load(
         "batch_page_weight_qt.py",
@@ -420,7 +422,9 @@ def lot(tmp_path, trash, monkeypatch):
                                  "_batch_shutdown", "_raise_if_batch_stopped", "_claim_file",
                                  "_interruptible_zip_writer", "_start_batch_thread",
                                  "log_line", "log_title", "_copy_pages_to_cbz",
-                                 "_PDF_FILES_PER_ENGINE", "_name_and_size")})
+                                 "_PDF_FILES_PER_ENGINE", "_name_and_size",
+                                 "_write_system_files")},
+        OnlySystemFilesError=OnlySystemFilesError, system_files_of=system_files_of)
 
     def run_lot(limit=LIMIT, permanent=False):
         files, books = ns["_comics_of"]([str(tmp_path)])
@@ -529,6 +533,23 @@ def test_other_archive_without_heavy_page_keeps_its_format(tmp_path, lot, trash,
     data, _log = lot.run()
     assert data["unchanged_count"] == 1 and data["log_path"] is None and trash == []
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.cbt", "logs"]
+
+
+def test_system_files_go_even_without_a_heavy_page(tmp_path, lot, trash):
+    members = [("1.jpg", LIGHT_JPG), ("notes.txt", b"Aaaa"), ("Thumbs.db", b"x")]
+    zip_file(tmp_path / "a.cbz", members)
+    tar_file(tmp_path / "b.cbt", members)
+    zip_file(tmp_path / "c.cbz", members[:2])
+    zip_file(tmp_path / "d.cbz", members[2:])
+    untouched = [(tmp_path / n).read_bytes() for n in ("c.cbz", "d.cbz")]
+    data, log = lot.run()
+    for name in ("a.cbz", "b.cbz"):
+        with zipfile.ZipFile(tmp_path / name) as zf:
+            assert sorted((i.filename, zf.read(i)) for i in zf.infolist()) == members[:2]
+    assert [(tmp_path / n).read_bytes() for n in ("c.cbz", "d.cbz")] == untouched
+    assert not (tmp_path / "b.cbt").exists()
+    assert sorted(data["system_files"]) == [("a.cbz", ("Thumbs.db",)), ("b.cbt", ("Thumbs.db",))]
+    assert "a.cbz: Thumbs.db" in log and data["errors_count"] == 1
 
 
 def test_light_is_decided_on_the_listed_weights(lot, monkeypatch):

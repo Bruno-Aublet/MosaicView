@@ -22,6 +22,7 @@ PRESERVE_RE = re.compile(
     # Module des vignettes de l'Explorateur : dossier d'installation, fichiers et chiffrement
     # cités par le mode d'emploi. Avant MosaicView et 7z, qui l'emporteraient dans l'alternative.
     r'|C:\\Program Files\\MosaicView\\Thumbnails|MosaicViewThumbnails\.dll|7z\.dll|AES-256'
+    r'|Thumbs\.db|desktop\.ini|\.DS_Store|__MACOSX|\bmacOS\b|\.nfo\b|\._'  # fichiers système retirés des BD ; .nfo
     r'|MosaicView|mosaicview'                          # nom de l'appli
     r'|Log_[A-Za-z0-9_]*'                              # noms des fichiers journaux (Log_scan.txt), ou leur début seul (Log_…)
     r'|config|json'                                    # mots techniques dans noms de fichiers

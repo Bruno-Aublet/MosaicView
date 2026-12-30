@@ -14,17 +14,24 @@ page, nommé d'après son empreinte SHA-256 et son vrai format
 (« <empreinte>.jpg ») : une page déjà enregistrée ne l'est jamais deux fois, et
 un fichier modifié depuis se reconnaît à son empreinte (read_tag). Un tag n'est
 donc jamais modifié, sous peine de ne plus rien reconnaître.
+
+Sa vignette, prête à afficher, est gardée à part (thumbs_dir) : décoder chaque
+page pour la montrer serait long avec des centaines de tags. Elle ne sert qu'à
+l'affichage de la liste, jamais à reconnaître une page d'une BD, et se refait
+d'après le tag si elle manque.
 """
 
 import hashlib
+import json
 import os
 import re
 import zlib
 from collections import namedtuple
 
+from PIL import Image
+
 from modules.qt.archive_members import open_archive
-from modules.qt.archive_names import (ArchiveRefusedError, IMAGE_EXTS, MAX_MEMBER_SIZE,
-                                      name_for_real_format)
+from modules.qt.archive_names import IMAGE_EXTS, MAX_MEMBER_SIZE, name_for_real_format
 from modules.qt.config_manager import default_config_dir
 from modules.qt.converted_cbz import write_cbz
 from modules.qt.entries import (create_centered_thumbnail, open_checked_image, oriented_size,
@@ -50,10 +57,10 @@ MAX_ANNEX_SIZE = 64 * 1024
 _JPEG_START = b"\xff\xd8"
 _JPEG_ANNEXES = (set(range(0xE0, 0xF0)) - {0xEE}) | {0xFE}
 
-# Fichier d'export et d'import, et poids total de ses pages : elles restent en
-# mémoire tant qu'elles sont proposées à l'ajout
+# Fichier d'export et d'import. Son poids total n'est pas limité : ses pages ne
+# sont jamais gardées en mémoire, mais relues au moment d'être ajoutées
+# (read_proposed_pages)
 TAGS_EXT = ".mvtags"
-MAX_TAGS_FILE_SIZE = 1024 * 1024 * 1024
 
 _TAG_FILE = re.compile(r"([0-9a-f]{64})(\.[a-z0-9]+)")
 
@@ -61,14 +68,40 @@ _TAG_FILE = re.compile(r"([0-9a-f]{64})(\.[a-z0-9]+)")
 # varier un peu les pixels d'une page blanche
 _UNIFORM_SPREAD = 16
 
+_THUMB_QUALITY = 90
+# Champ EXIF « description » : ce qu'il faut savoir de la page (save_thumb)
+_THUMB_NOTE = 0x010E
+
 
 class DamagedTagError(Exception):
     """Le fichier du tag n'a plus le contenu qui a été enregistré."""
     expected_error = True
 
 
+class TagsFileChangedError(Exception):
+    """Une page proposée ne se retrouve plus telle quelle dans son fichier de
+    tags : déplacé, modifié, ou sur un disque débranché. Texte traduit à chaque
+    str()."""
+    expected_error = True
+
+    def __str__(self):
+        from modules.qt.localization import _
+        return f"{self.args[0]}: " + _("messages.warnings.clipboard_unreadable.source_changed")
+
+
+class ExportCancelled(Exception):
+    """Export arrêté par l'utilisateur : aucun fichier n'est créé."""
+    expected_error = True
+
+
 def tags_dir():
     return os.path.join(default_config_dir(), "tags")
+
+
+def thumbs_dir():
+    """Vignettes des tags. Dossier à part : à côté des tags, une vignette
+    « <empreinte>.webp » passerait pour un tag."""
+    return os.path.join(tags_dir(), "thumbs")
 
 
 def digest_of(data):
@@ -157,11 +190,67 @@ def add_tag(data, ext):
 
 
 def delete_tag(tag):
-    """Supprime définitivement le tag. Déjà absent : rien à faire."""
+    """Supprime définitivement le tag et sa vignette. Déjà absent : rien à
+    faire."""
     try:
         os.remove(tag.path)
     except FileNotFoundError:
         pass
+    delete_thumb(tag)
+
+
+def _thumb_path(tag):
+    return os.path.join(thumbs_dir(), tag.digest + ".webp")
+
+
+def save_thumb(tag, page):
+    """Garde la vignette du tag, avec ce que examine_page a dit de la page
+    (ExaminedPage) et l'état du fichier du tag, qui la périme s'il change."""
+    if not os.path.exists(tag.path):
+        return      # tag supprimé entre-temps
+    os.makedirs(thumbs_dir(), exist_ok=True)
+    exif = Image.Exif()
+    exif[_THUMB_NOTE] = json.dumps({"size": tag.size, "added": tag.added,
+                                    "page": page._replace(thumb=None)._asdict()})
+    replace_file_atomically(_thumb_path(tag), lambda tmp_path: page.thumb.save(
+        tmp_path, format="WEBP", quality=_THUMB_QUALITY, exif=exif.tobytes()))
+
+
+def delete_thumb(tag):
+    try:
+        os.remove(_thumb_path(tag))
+    except OSError:
+        pass    # sans conséquence : absente, ou jamais lue sans son tag
+
+
+def _open_thumb(tag):
+    """(image pas encore décodée, ExaminedPage sans vignette) ; lève une
+    exception si la vignette manque, est abîmée ou ne correspond plus au
+    fichier du tag."""
+    img = open_checked_image(read_image_file(_thumb_path(tag)))
+    note = json.loads(img.getexif()[_THUMB_NOTE])
+    if (note["size"], note["added"]) != (tag.size, tag.added):
+        raise ValueError("outdated thumbnail")
+    return img, ExaminedPage(**note["page"])
+
+
+def saved_page(tag, thumb_size):
+    """ExaminedPage du tag d'après sa vignette gardée, sans lire le tag ; None
+    si elle est à refaire. Le tag lui-même peut être abîmé : voir read_tag."""
+    try:
+        img, page = _open_thumb(tag)
+        return page._replace(thumb=img.convert("RGBA")) if img.size == thumb_size else None
+    except Exception:
+        return None
+
+
+def saved_image_digest(tag):
+    """Empreinte de l'image du tag (image_digest_of) d'après sa vignette
+    gardée, sans la décoder ; None si elle est à refaire."""
+    try:
+        return _open_thumb(tag)[1].image
+    except Exception:
+        return None
 
 
 class TagIndex:
@@ -206,42 +295,44 @@ class TagIndex:
         return header is not None and (header[0], len(header[0]) + size - header[1]) in self.jpegs
 
 
-def tag_index():
+def tag_index(on_tag=lambda number, total: None, cancelled=lambda: False):
     """TagIndex des tags enregistrés, et nombre de tags abîmés, laissés de
-    côté."""
+    côté. on_tag(numéro, total) : avancement. Interrompu dès que cancelled()
+    est vrai : l'index est alors incomplet, à ne pas utiliser."""
     index, damaged = TagIndex(), 0
-    for tag in list_tags():
+    tags = list_tags()
+    for number, tag in enumerate(tags, 1):
+        if cancelled():
+            break
         try:
             index.add(read_tag(tag))
         except (DamagedTagError, OSError, ValueError):
             damaged += 1
+        on_tag(number, len(tags))
     return index, damaged
 
 
-def entries_that_are_tags(entries):
+def entries_that_are_tags(entries, index):
     """Parmi les entrées `entries` d'un document ouvert, celles dont l'image
-    actuelle est, à l'octet près, celle d'un tag enregistré."""
-    index, _damaged = tag_index()
+    actuelle est, à l'octet près, celle d'un tag de `index` (TagIndex)."""
     return [entry for entry in entries
             if entry.get("bytes") and not entry.get("is_corrupted")
             and index.recognizes(entry["bytes"])]
 
 
-def _check_tags_file_size(size):
-    if size > MAX_TAGS_FILE_SIZE:
-        raise ArchiveRefusedError(f"tags: more than {MAX_TAGS_FILE_SIZE} bytes")
-
-
-def export_tags(path):
+def export_tags(path, on_tag=lambda number, total: None, cancelled=lambda: False):
     """Copie tous les tags dans le fichier `path` (TAGS_EXT : un ZIP de leurs
     fichiers). Rend (tags écrits, tags abîmés laissés de côté) ; DamagedTagError
-    si aucun tag n'est lisible."""
+    si aucun tag n'est lisible. on_tag(numéro, total) : avancement.
+    ExportCancelled dès que cancelled() est vrai pendant la copie."""
     tags = list_tags()
     size = sum(tag.size for tag in tags)
-    _check_tags_file_size(size)
     damaged = 0
     with write_cbz(path, needed=22 + size + 300 * len(tags)) as target:
-        for tag in tags:
+        for number, tag in enumerate(tags, 1):
+            if cancelled():
+                raise ExportCancelled(path)
+            on_tag(number, len(tags))
             try:
                 data = read_tag(tag)
             except DamagedTagError:
@@ -260,9 +351,39 @@ def read_tags_file(path):
     n'importe qui : rien n'y est cru sur parole, ni les noms ni le contenu."""
     with open_archive(path, "CBZ") as archive:
         images = archive.images()
-        _check_tags_file_size(sum(m.size for m in images))
         for member in images:
             yield len(images), os.path.basename(member.name), lambda m=member: archive.read(m)
+
+
+def read_proposed_pages(path, pages):
+    """Relit, une à une, des pages déjà examinées du fichier de tags `path` :
+    pages [(rang donné par read_tags_file, empreinte)]. TagsFileChangedError si
+    le fichier ou l'une d'elles a changé : seule une page que l'utilisateur a
+    vue peut devenir un tag."""
+    try:
+        with open_archive(path, "CBZ") as archive:
+            images = archive.images()
+            for position, digest in pages:
+                data = archive.read(images[position])
+                if digest_of(data) != digest:
+                    raise ValueError(images[position].name)
+                yield data
+    except Exception as e:
+        # Le fichier était lisible à l'examen : quelle que soit l'erreur, il a changé
+        raise TagsFileChangedError(os.path.basename(path)) from e
+
+
+def pack_thumb(page):
+    """`page` (ExaminedPage) dont la vignette est compressée sans perte : des
+    milliers de pages peuvent attendre d'être ajoutées."""
+    thumb = page.thumb
+    return page._replace(thumb=(thumb.size, zlib.compress(thumb.tobytes(), 1)))
+
+
+def unpack_thumb(page):
+    """`page` rendue par pack_thumb, avec sa vignette PIL."""
+    size, pixels = page.thumb
+    return page._replace(thumb=Image.frombytes("RGBA", size, zlib.decompress(pixels)))
 
 
 def _is_uniform(img):

@@ -49,6 +49,8 @@ ALLOWED_SAVES = {
         "icône de la barre à afficher",
     ("image_processing_qt.py", "apply_adjustments"):
         "aperçu d'une image 1 bit converti pour l'affichage (for_preview), jamais écrit",
+    ("page_tags.py", "save_thumb"):
+        "vignette d'un tag à afficher, hors du comic",
     ("paste_image_tool_qt.py", "PasteImageViewerMixin.perform_paste_image"):
         "copie de travail d'une image collée (historique, macros), pas une page",
     ("paste_image_tool_qt.py", "PasteImageViewerMixin._save_paste_image_for_current_page"):

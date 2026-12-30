@@ -47,6 +47,7 @@ from modules.qt.image_ops import convert_image_data
 from modules.qt.page_tag_removal import remove_tags
 from modules.qt.page_tags import TagIndex, image_part
 from modules.qt.page_weight import compress_cbz_pages
+from modules.qt.system_files import system_files_of
 from modules.qt.target_size import ABOVE, KEPT, REACHED, convert_page_to_target
 
 SEED = 20261028
@@ -407,13 +408,22 @@ def logged(monkeypatch):
     return unexpected
 
 
-def _zip_seed(rng, seeds):
+# Fichiers système que les lots retirent (system_files) ; « ._002.jpg » n'a pas
+# la signature AppleDouble : il est gardé
+_SYSTEM_FILES = (("Thumbs.db", b"Aaaa"), ("Bbbb/desktop.ini", b"Aaaa"),
+                 ("__MACOSX/._001.jpg", b"\0\5\x16\7Aaaa"), ("._001.jpg", b"\0\5\x16\7Aaaa"),
+                 ("._002.jpg", b"Aaaa"))
+
+
+def _zip_seed(rng, seeds, system_files=()):
     buf = io.BytesIO()
     methods = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA)
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("ComicInfo.xml", "<ComicInfo/>", compress_type=rng.choice(methods))
         for name in ("001.jpg", "Bbbb/002.png", "003.gif"):
             zf.writestr(name, rng.choice(seeds)[1], compress_type=rng.choice(methods))
+        for name, content in system_files:
+            zf.writestr(name, content, compress_type=rng.choice(methods))
     b = bytearray(buf.getvalue())
     # Champs d'en-tête : méthode, drapeaux (chiffrement, UTF-8), tailles
     for _i in range(rng.randint(0, 2)):
@@ -465,16 +475,30 @@ def _small_pages(data):
         return True   # archive refusée à la lecture : aucune page décodée
 
 
+def _some_system_files(rng):
+    return rng.sample(_SYSTEM_FILES, rng.randint(1, 3)) if rng.random() < 0.4 else ()
+
+
+def _check_only_system_files_removed(path, names, msg):
+    """Seuls des fichiers système ont été retirés de la BD réécrite, et tous."""
+    for name in names:
+        *folders, last = name.lower().split("/")
+        assert (last in ("thumbs.db", "desktop.ini") or last.startswith("._")
+                or "__macosx" in folders), f"{msg} : {name!a}"
+    with open_archive(str(path), "CBZ") as archive:
+        assert not system_files_of(archive).names, msg
+
+
 def test_damaged_cbz_pages_are_compressed_or_left_untouched(tmp_path):
     """« Réduire le poids des pages des BD » (page_weight.compress_cbz_pages) sur des
     archives abîmées : refusée, l'archive reste intacte ; réécrite, elle garde
-    tous ses fichiers, lisibles."""
+    tous ses fichiers, lisibles, sauf ses fichiers système."""
     seeds = _image_seeds()
     rng = random.Random(SEED + 7)
     path = tmp_path / "a.cbz"
-    rewritten = 0
+    rewritten = cleaned = 0
     for i in range(150):
-        data = _zip_seed(rng, seeds)
+        data = _zip_seed(rng, seeds, _some_system_files(rng))
         data = _mutate(rng, data, keep=4) if rng.random() < 0.5 else data
         if not _small_pages(data):
             continue
@@ -486,31 +510,35 @@ def test_damaged_cbz_pages_are_compressed_or_left_untouched(tmp_path):
                                         lambda dims: (max(dims), {}), write_cbz, permanent=True)
         except Exception as e:  # noqa: BLE001
             assert error_log.is_expected_error(e), f"{msg} : {e!r}"
-        if result is None or not result.compressed:
+        if result is None or not (result.compressed or result.system_files):
             assert path.read_bytes() == data, msg
             continue
-        rewritten += 1
+        rewritten += bool(result.compressed)
+        cleaned += bool(result.system_files)
+        _check_only_system_files_removed(path, result.system_files, msg)
         with open_zip(str(path)) as after, open_zip(io.BytesIO(data)) as before:
             assert after.testzip() is None, msg
             assert (sum(not m.is_dir() for m in after.infolist())
-                    == sum(not m.is_dir() for m in before.infolist())), msg
-    assert rewritten > 20
+                    == sum(not m.is_dir() for m in before.infolist()) - len(result.system_files)), msg
+    assert rewritten > 20 and cleaned > 5
 
 
 def test_damaged_cbz_loses_only_its_tags_or_is_left_untouched(tmp_path):
     """« Supprimer les tags dans toutes les BD d'un dossier » (page_tag_removal.remove_tags) sur des archives
     abîmées, dont une page sert de tag : refusée, l'archive reste intacte ;
-    réécrite, elle ne perd que les copies de ce tag, et les perd toutes."""
+    réécrite, elle ne perd que les copies de ce tag et ses fichiers système, et
+    les perd tous ; une BD qui ne contient que des tags les garde."""
     seeds = _image_seeds()
     rng = random.Random(SEED + 8)
     path = tmp_path / "a.cbz"
 
     def pages():
         with open_archive(str(path), "CBZ") as archive:
-            return [archive.read(m) for m in archive.images()]
-    rewritten = 0
+            system = system_files_of(archive)
+            return [archive.read(m) for m in archive.images() if system.keeps(m)]
+    rewritten = cleaned = 0
     for i in range(150):
-        data = _zip_seed(rng, seeds)
+        data = _zip_seed(rng, seeds, _some_system_files(rng))
         data = _mutate(rng, data, keep=4) if rng.random() < 0.5 else data
         path.write_bytes(data)
         msg = f"graine {SEED}, entrée {i}"
@@ -522,12 +550,15 @@ def test_damaged_cbz_loses_only_its_tags_or_is_left_untouched(tmp_path):
                                  permanent=True, zip_kwargs={"compression": 0})
         except Exception as e:  # noqa: BLE001
             assert error_log.is_expected_error(e), f"{msg} : {e!r}"
-        if result is None or not result.removed:
+        if result is None or not (result.removed or result.system_files):
             assert path.read_bytes() == data, msg
             continue
-        rewritten += 1
-        assert pages() == [page for page in before if image_part(page) != image_part(tag)], msg
-    assert rewritten > 20
+        rewritten += bool(result.removed)
+        cleaned += bool(result.system_files)
+        _check_only_system_files_removed(path, result.system_files, msg)
+        assert pages() == ([page for page in before if image_part(page) != image_part(tag)]
+                           or before), msg
+    assert rewritten > 20 and cleaned > 5
 
 
 _XML_TEXTS = ["Aaaa", "", "  ", "é à", "\U0001F600", "a&amp;b", "&lt;x&gt;", "&#233;", "<![CDATA[<b>&]]>",

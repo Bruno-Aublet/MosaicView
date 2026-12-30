@@ -277,9 +277,6 @@ def _populate_edit_menu(menu: QMenu, callbacks: dict):
     from modules.qt.duplicate_detection_qt import has_any_duplicate
     _add_action(menu, _("menu.show_duplicates"), callbacks.get("show_duplicates_window"),
                 enabled=has_images and has_any_duplicate(st))
-    menu.addSeparator()
-
-    _add_action(menu, _("menu.page_tags"), callbacks.get("show_page_tags"))
 
 
 def _populate_images_menu(menu: QMenu, callbacks: dict):
@@ -698,6 +695,9 @@ def _populate_system_menu(menu: QMenu, callbacks: dict):
     split_active = callbacks.get("get_split_active", lambda: False)()
     split_label = (_("buttons.unsplit_ui") if split_active else _("buttons.split_ui"))
     _add_action(menu, split_label, callbacks.get("toggle_split_ui"))
+    menu.addSeparator()
+
+    _add_action(menu, _("menu.page_tags"), callbacks.get("show_page_tags"))
     menu.addSeparator()
 
     # Vignettes de BD dans l'Explorateur : entrées selon leur état

@@ -51,6 +51,10 @@ desktop.ini
 # Outils de développement internes
 glaemscribe_js/
 
+# Recherche de tags dans la collection personnelle (liste des BD analysées, pages trouvées)
+analyse_tags/
+lancer_analyse_tags.py
+
 # Résultats d'une campagne de fuzzing avec constats (remplacés à chaque campagne)
 fuzz/resultats/
 RELEASE.txt

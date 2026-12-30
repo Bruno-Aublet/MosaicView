@@ -72,4 +72,4 @@ Pour ouvrir simplement un dossier (sans sélectionner de fichier), ou pour le re
 - `library_dialogs.py::_open_in_explorer` (confirmation de suppression de base)
 - `user_guide_qt.py::_ExportSuccessDialog._open_explorer` (dialogues de succès d'export : polices pIqaD/Tengwar, icônes, son)
 - `scan_dialog_qt.py::reveal_scan_log` (journal de numérisation, skill `scan`)
-- `file_operations_qt.py::_open_file_location` (lien cliquable des confirmations d'enregistrement `InfoDialogClickablePath` et `SaveSuccessDialog`, skill `save-export` ; sous un autre système que Windows, ouvre seulement le dossier par `QDesktopServices`)
+- `file_operations_qt.py::_open_file_location` (lien cliquable des confirmations d'enregistrement `InfoDialogClickablePath` et `SaveSuccessDialog`, skill `save-export`, et de celle de l'export des tags, `page_tags_qt.py::_PageTagsWindow._on_exported`, skill `page-tags` ; sous un autre système que Windows, ouvre seulement le dossier par `QDesktopServices`)

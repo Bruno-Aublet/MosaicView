@@ -35,6 +35,9 @@ from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.archive_members import _check_member_size, open_archive
 from modules.qt.archive_names import open_zip, read_zip_member, IMAGE_EXTS
 from modules.qt.batch_claims import BatchClaims, free_name_candidates, files_in_running_batch
+from modules.qt.page_tag_removal import remove_tags
+from modules.qt.system_files import (OnlySystemFilesError, has_system_files, system_files_of,
+                                     system_files_of_zip)
 
 # Import conditionnel rarfile
 try:
@@ -91,6 +94,74 @@ def _rename_misnamed(path, real_type, claims, conversion_errors):
     except Exception as e:
         conversion_errors.append(f"{basename}: {_failure_text(e)}")
     return None
+
+
+def _clean_misnamed(path, real_type, claims, permanent, conversion_errors, signals):
+    """Archive mal nommée (`real_type` : son format réel) qui contient des
+    fichiers système inutiles (system_files) : enregistrée en CBZ sans eux, au
+    lieu d'être seulement renommée. Rend (CBZ créé, noms des fichiers
+    retirés), ou None s'il n'y a rien à retirer. Toute erreur remonte,
+    l'archive restant intacte."""
+    if real_type not in ("CBZ", "CBR", "CB7", "CBT") or not has_system_files(path, real_type):
+        return None
+    created = []
+
+    def reserve_name():
+        base = os.path.splitext(path)[0]
+        created.append(claims.reserve(free_name_candidates(base, ".cbz")))
+        return created[-1]
+
+    from modules.qt.config_manager import get_config_manager as _gcm
+    from modules.qt.utils import zip_compression_kwargs
+    result = remove_tags(
+        path, real_type, None, _interruptible_zip_writer, _copy_pages_to_cbz, reserve_name,
+        permanent=permanent,
+        zip_kwargs=zip_compression_kwargs(_gcm().get_zip_compression_level()),
+        on_page=lambda current, total: signals.update_page_bar.emit(current / total * 100, ""))
+    if result.delete_error is not None:
+        conversion_errors.append(
+            f"{os.path.basename(path)}: " + _("messages.errors.batch_source_delete_failed",
+                                              error=_failure_text(result.delete_error)))
+    return created[0], result.system_files
+
+
+def _system_files_note():
+    """Lignes de la confirmation d'un lot qui retire les fichiers système."""
+    return [_("dialogs.system_files.note")]
+
+
+def _system_files_line(removed):
+    """Ligne du résumé : fichiers système retirés, `removed` étant la liste
+    des (BD, noms des fichiers retirés)."""
+    return _("dialogs.system_files.removed_line", count=sum(len(names) for _name, names in removed),
+             comics=len(removed))
+
+
+# Fichiers cités par BD dans le journal : une archive faite sur un Mac peut en
+# contenir un par page
+_SYSTEM_FILES_LISTED = 5
+
+
+def _system_files_details(removed):
+    """Lignes du journal : une par BD, avec les fichiers système retirés."""
+    lines = []
+    for name, names in removed:
+        text = ", ".join(names[:_SYSTEM_FILES_LISTED])
+        if len(names) > _SYSTEM_FILES_LISTED:
+            text += f"… (+{len(names) - _SYSTEM_FILES_LISTED})"
+        lines.append(f"{name}: {text}")
+    return lines
+
+
+def _write_system_files(lf, removed):
+    """Section du journal `lf` sur les fichiers système retirés, s'il y en a."""
+    if not removed:
+        return
+    lf.write(f"\n{'='*60}\n")
+    lf.write(log_line("system_files", count=sum(len(names) for _name, names in removed)))
+    lf.write(f"{'='*60}\n\n")
+    for line in _system_files_details(removed):
+        lf.write(f"  - {log_text(line)}\n")
 
 
 def count_ignored_files(directories, files):
@@ -479,7 +550,7 @@ def _emit_first_page_thumbnail(path, signals, callbacks):
         if page:
             # Taille annoncée impossible refusée avant décodage
             img = open_checked_image(page[1])
-            signals.update_thumb.emit(_pil_to_qimage(img, 150, 210, callbacks))
+            signals.update_thumb.emit(_pil_to_qimage(img, 410, 210, callbacks))
         else:
             signals.update_thumb.emit(None)
     except Exception:
@@ -609,6 +680,26 @@ def _end_batch(parent, kind, show_summary, summary_data, callbacks, on_finished,
         show_summary(parent, summary_data, callbacks)
     else:
         _finish_batch(on_finished, new_files, (kind, summary_data))
+
+
+def _add_system_files_label(layout, data):
+    """Label du résumé pour les fichiers système retirés ; None s'il n'y en a
+    pas. Texte posé par _retranslate_system_files."""
+    if not data.get("system_files"):
+        return None
+    lbl = QLabel()
+    lbl.setTextFormat(Qt.PlainText)
+    lbl.setWordWrap(True)
+    lbl.setAlignment(Qt.AlignCenter)
+    layout.addWidget(lbl)
+    return lbl
+
+
+def _retranslate_system_files(lbl, data, font):
+    if lbl is not None:
+        lbl.setText(_system_files_line(data["system_files"]))
+        lbl.setFont(font)
+        lbl.setMinimumHeight(lbl.heightForWidth(440))
 
 
 def _chained_lot_data(prog, handled, errors, renamed=(), renamed_paths=()):
@@ -817,9 +908,13 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
         display_dir = self._directory if len(self._directory) <= 60 else "..." + self._directory[-57:]
         self._msg_lbl.setText(_(self._msg_key).format(count=self._count, directory=display_dir))
         self._msg_lbl.setFont(font)
+        # Hauteur réservée à toutes les lignes des textes. Remise à 0 d'abord : heightForWidth ne descend pas sous le minimum déjà posé
+        self._msg_lbl.setMinimumHeight(0)
+        self._msg_lbl.setMinimumHeight(self._msg_lbl.heightForWidth(self.width() - 40))
         if self._details_lbl is not None:
             self._details_lbl.setText("\n".join(self._details_fn()))
             self._details_lbl.setFont(font)
+            self._details_lbl.setMinimumHeight(0)
             self._details_lbl.setMinimumHeight(self._details_lbl.heightForWidth(self.width() - 40))
         self._size_lbl.setText(f"({format_file_size(self._total_size)})")
         self._size_lbl.setFont(font)
@@ -849,6 +944,7 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
             self._trash_lbl.setStyleSheet(f"color: {theme['text']};")
             self._trash_lbl.setText(_("messages.trash.batch_permanent",
                                       count=self._no_trash_count, total=self._count))
+            self._trash_lbl.setMinimumHeight(0)
             self._trash_lbl.setMinimumHeight(self._trash_lbl.heightForWidth(self.width() - 40))
 
     def _update_trash_warning(self, checked):
@@ -905,9 +1001,10 @@ class _ProgressDialog(AppWindowMixin, QDialog):
         layout.setContentsMargins(20, 15, 20, 15)
         layout.setSpacing(8)
 
-        # Vignette (sans elle : masquée, hors du layout)
+        # Vignette (sans elle : masquée, hors du layout). Toute la largeur
+        # entre les marges : une couverture double garde la hauteur d'une simple
         self._thumb_lbl = QLabel(self)
-        self._thumb_lbl.setFixedSize(150, 210)
+        self._thumb_lbl.setFixedSize(410, 210)
         self._thumb_lbl.setAlignment(Qt.AlignCenter)
         self._thumb_lbl.setVisible(has_thumbnail)
         if has_thumbnail:
@@ -1001,7 +1098,7 @@ class _ProgressDialog(AppWindowMixin, QDialog):
         """`image` : QImage créée par le thread du lot (_pil_to_qimage), ou None."""
         if image is not None and not image.isNull():
             pixmap = QPixmap.fromImage(image)
-            self._thumb_lbl.setPixmap(pixmap.scaled(150, 210, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self._thumb_lbl.setPixmap(pixmap.scaled(410, 210, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         else:
             self._thumb_lbl.clear()
 
@@ -1061,6 +1158,8 @@ class _CbrSummaryDialog(AppWindowMixin, QDialog):
                 layout.addWidget(lbl)
                 setattr(self, f"_{key}_lbl", lbl)
 
+        self._system_lbl = _add_system_files_label(layout, data)
+
         # Lien log (erreurs ou renommages)
         self._error_lbl = None
         if data.get("has_errors") or data.get("log_path") or data.get("log_error"):
@@ -1110,6 +1209,7 @@ class _CbrSummaryDialog(AppWindowMixin, QDialog):
             f"QPushButton:hover {{ background: {theme['separator']}; }}"
         )
         data = self._data
+        _retranslate_system_files(self._system_lbl, data, font)
         has_renamed = any(data.get(k, 0) > 0
                           for k in ("renamed_cbz", "renamed_cb7", "renamed_cbt", "renamed_epub",
                                     "renamed_mobi", "renamed_djvu"))
@@ -1416,6 +1516,7 @@ def batch_convert_cbr_to_cbz_confirm(parent, cbr_files, directory, callbacks, di
         start_key    = "dialogs.batch_cbr.start_button",
         callbacks    = callbacks,
         files        = cbr_files,
+        details_fn   = _system_files_note,
     )
 
     def _on_confirm_done():
@@ -1439,6 +1540,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
         return _refused_batch(on_finished)
     new_files = []    # CBZ créés et fichiers renommés, rendus par on_finished
     renamed_paths = []    # fichiers seulement renommés (_chained_lot_data)
+    system_removed = []    # (BD, fichiers système retirés)
     prog = _ProgressDialog(parent, "dialogs.batch_cbr.converting_title", has_page_bar=True)
     prog.show_nonmodal()
     QApplication.processEvents()
@@ -1490,6 +1592,22 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
                                "DJVU": "CBR → DJVU"}
                 counter_map = {"CBZ": renamed_cbz, "CB7": renamed_cb7, "CBT": renamed_cbt,
                                "EPUB": renamed_epub, "MOBI": renamed_mobi, "DJVU": renamed_djvu}
+                try:
+                    cleaned = _clean_misnamed(cbr_path, real_type, claims, is_permanent,
+                                              conversion_errors, signals)
+                except Exception as e:
+                    if _is_disk_full(e):
+                        _stop_for_disk_full(e, basename, total - idx, conversion_errors,
+                                            disk_full, last_done[0])
+                        break
+                    conversion_errors.append(f"{basename}: {_failure_text(e)}")
+                    cleaned = None    # archive intacte : seulement renommée
+                if cleaned is not None:
+                    converted_count[0] += 1
+                    last_done[0] = basename
+                    new_files.append(cleaned[0])
+                    system_removed.append((basename, cleaned[1]))
+                    continue
                 new_path = _rename_misnamed(cbr_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -1519,7 +1637,10 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
                 # de fichier entrelacerait les chapitres, Ch1/001, Ch2/001…),
                 # mêmes protections (taille, noms portés par plusieurs fichiers)
                 with open_archive(cbr_path, "CBR") as archive:
-                    all_files   = archive.files()
+                    system = system_files_of(archive)
+                    if system.nothing_left:
+                        raise OnlySystemFilesError()
+                    all_files   = [m for m in archive.files() if system.keeps(m)]
                     total_pages = len(all_files)
                     if total_pages == 0:
                         conversion_errors.append(f"{basename}: " + _("messages.errors.batch_empty_archive"))
@@ -1541,7 +1662,8 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
                             cbz_path, needed=estimate_archive_copy_size(all_files, cbr_path),
                             **zip_compression_kwargs(_gcm().get_zip_compression_level())) as cbz:
                         failed_pages = _copy_pages_to_cbz(
-                            cbz, all_files, archive.read, lambda m: m.name, _on_page)
+                            cbz, all_files, lambda m: system.clean(m, archive.read(m)),
+                            lambda m: m.name, _on_page)
                         if failed_pages:
                             raise _IncompleteCbz(failed_pages)
                         check_source_unchanged(cbr_path, source_signature)
@@ -1554,6 +1676,8 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
                 # Archive RAR fermée (sortie du `with`) : sinon Windows en
                 # refuserait la suppression
                 gc.collect()
+                if system.names:
+                    system_removed.append((basename, system.names))
                 try:
                     delete_source(cbz, cbr_path, permanent=is_permanent,
                                   source_signature=source_signature)
@@ -1583,7 +1707,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
 
         log_path = None
         log_error = None
-        if (conversion_errors or renamed_entries) and own_log:
+        if (conversion_errors or renamed_entries or system_removed) and own_log:
             try:
                 from datetime import datetime
                 now = datetime.now()
@@ -1608,6 +1732,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
+                    _write_system_files(lf, system_removed)
                     if renamed_entries:
                         lf.write(f"\n{'='*60}\n")
                         lf.write(log_line("renamed_files"))
@@ -1629,6 +1754,7 @@ def _run_cbr_conversion(parent, cbr_files, directory, directories, callbacks, is
         summary_data = {
             "converted_count": converted_count[0],
             "total":           len(cbr_files),
+            "system_files":    system_removed,
             "renamed_cbz":     renamed_cbz[0],
             "renamed_cb7":     renamed_cb7[0],
             "renamed_cbt":     renamed_cbt[0],
@@ -1700,6 +1826,8 @@ class _Cb7SummaryDialog(AppWindowMixin, QDialog):
                 layout.addWidget(lbl)
                 setattr(self, f"_{key}_lbl", lbl)
 
+        self._system_lbl = _add_system_files_label(layout, data)
+
         # Lien log (erreurs ou renommages)
         self._error_lbl = None
         log_path = data.get("log_path")
@@ -1741,6 +1869,7 @@ class _Cb7SummaryDialog(AppWindowMixin, QDialog):
             f"QPushButton:hover {{ background: {theme['separator']}; }}"
         )
         data = self._data
+        _retranslate_system_files(self._system_lbl, data, font)
         has_renamed = any(data.get(k, 0) > 0
                           for k in ("renamed_cbz", "renamed_cbr", "renamed_cbt", "renamed_epub",
                                     "renamed_mobi", "renamed_djvu"))
@@ -1831,6 +1960,7 @@ def batch_convert_cb7_to_cbz_confirm(parent, cb7_files, directory, callbacks, di
         start_key    = "dialogs.batch_cb7.start_button",
         callbacks    = callbacks,
         files        = cb7_files,
+        details_fn   = _system_files_note,
     )
     def _on_confirm_done_cb7():
         if not dlg.confirmed:
@@ -1851,6 +1981,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
         return _refused_batch(on_finished)
     new_files = []    # CBZ créés et fichiers renommés, rendus par on_finished
     renamed_paths = []    # fichiers seulement renommés (_chained_lot_data)
+    system_removed = []    # (BD, fichiers système retirés)
     prog = _ProgressDialog(parent, "dialogs.batch_cb7.converting_title", has_page_bar=True)
     prog.show_nonmodal()
     QApplication.processEvents()
@@ -1902,6 +2033,22 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
                                "DJVU": "CB7 → DJVU"}
                 counter_map = {"CBZ": renamed_cbz, "CBR": renamed_cbr, "CBT": renamed_cbt,
                                "EPUB": renamed_epub, "MOBI": renamed_mobi, "DJVU": renamed_djvu}
+                try:
+                    cleaned = _clean_misnamed(cb7_path, real_type, claims, is_permanent,
+                                              conversion_errors, signals)
+                except Exception as e:
+                    if _is_disk_full(e):
+                        _stop_for_disk_full(e, basename, total - idx, conversion_errors,
+                                            disk_full, last_done[0])
+                        break
+                    conversion_errors.append(f"{basename}: {_failure_text(e)}")
+                    cleaned = None    # archive intacte : seulement renommée
+                if cleaned is not None:
+                    converted_count[0] += 1
+                    last_done[0] = basename
+                    new_files.append(cleaned[0])
+                    system_removed.append((basename, cleaned[1]))
+                    continue
                 new_path = _rename_misnamed(cb7_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -1927,7 +2074,10 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
                 # Lecteur commun : fichiers dans l'ordre de l'ouverture, chemin
                 # complet (voir le lot CBR), mêmes protections
                 with open_archive(cb7_path, "CB7") as archive:
-                    all_files = archive.files()
+                    system = system_files_of(archive)
+                    if system.nothing_left:
+                        raise OnlySystemFilesError()
+                    all_files = [m for m in archive.files() if system.keeps(m)]
                     total_pages = len(all_files)
                     if total_pages == 0:
                         conversion_errors.append(f"{basename}: " + _("messages.errors.batch_empty_archive"))
@@ -1949,7 +2099,8 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
                             cbz_path, needed=estimate_archive_copy_size(all_files, cb7_path),
                             **zip_compression_kwargs(_gcm().get_zip_compression_level())) as cbz:
                         failed_pages = _copy_pages_to_cbz(
-                            cbz, all_files, archive.read, lambda m: m.name, _on_page)
+                            cbz, all_files, lambda m: system.clean(m, archive.read(m)),
+                            lambda m: m.name, _on_page)
                         if failed_pages:
                             raise _IncompleteCbz(failed_pages)
                         check_source_unchanged(cb7_path, source_signature)
@@ -1960,6 +2111,8 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
                         cbz.comment = archive.comment()
 
                 gc.collect()
+                if system.names:
+                    system_removed.append((basename, system.names))
                 try:
                     delete_source(cbz, cb7_path, permanent=is_permanent,
                                   source_signature=source_signature)
@@ -1989,7 +2142,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
 
         log_path = None
         log_error = None
-        if (conversion_errors or renamed_entries) and own_log:
+        if (conversion_errors or renamed_entries or system_removed) and own_log:
             try:
                 from datetime import datetime
                 now = datetime.now()
@@ -2014,6 +2167,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
+                    _write_system_files(lf, system_removed)
                     if renamed_entries:
                         lf.write(f"\n{'='*60}\n")
                         lf.write(log_line("renamed_files"))
@@ -2035,6 +2189,7 @@ def _run_cb7_conversion(parent, cb7_files, directory, directories, callbacks, is
         summary_data = {
             "converted_count": converted_count[0],
             "total":           len(cb7_files),
+            "system_files":    system_removed,
             "renamed_cbz":     renamed_cbz[0],
             "renamed_cbr":     renamed_cbr[0],
             "renamed_cbt":     renamed_cbt[0],
@@ -2106,6 +2261,8 @@ class _CbtSummaryDialog(AppWindowMixin, QDialog):
                 layout.addWidget(lbl)
                 setattr(self, f"_{key}_lbl", lbl)
 
+        self._system_lbl = _add_system_files_label(layout, data)
+
         # Lien log (erreurs ou renommages)
         self._error_lbl = None
         log_path = data.get("log_path")
@@ -2147,6 +2304,7 @@ class _CbtSummaryDialog(AppWindowMixin, QDialog):
             f"QPushButton:hover {{ background: {theme['separator']}; }}"
         )
         data = self._data
+        _retranslate_system_files(self._system_lbl, data, font)
         has_renamed = any(data.get(k, 0) > 0
                           for k in ("renamed_cbz", "renamed_cbr", "renamed_cb7", "renamed_epub",
                                     "renamed_mobi", "renamed_djvu"))
@@ -2237,6 +2395,7 @@ def batch_convert_cbt_to_cbz_confirm(parent, cbt_files, directory, callbacks, di
         start_key    = "dialogs.batch_cbt.start_button",
         callbacks    = callbacks,
         files        = cbt_files,
+        details_fn   = _system_files_note,
     )
     def _on_confirm_done_cbt():
         if not dlg.confirmed:
@@ -2257,6 +2416,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
         return _refused_batch(on_finished)
     new_files = []    # CBZ créés et fichiers renommés, rendus par on_finished
     renamed_paths = []    # fichiers seulement renommés (_chained_lot_data)
+    system_removed = []    # (BD, fichiers système retirés)
     prog = _ProgressDialog(parent, "dialogs.batch_cbt.converting_title", has_page_bar=True)
     prog.show_nonmodal()
     QApplication.processEvents()
@@ -2308,6 +2468,22 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
                                "DJVU": "CBT → DJVU"}
                 counter_map = {"CBZ": renamed_cbz, "CBR": renamed_cbr, "CB7": renamed_cb7,
                                "EPUB": renamed_epub, "MOBI": renamed_mobi, "DJVU": renamed_djvu}
+                try:
+                    cleaned = _clean_misnamed(cbt_path, real_type, claims, is_permanent,
+                                              conversion_errors, signals)
+                except Exception as e:
+                    if _is_disk_full(e):
+                        _stop_for_disk_full(e, basename, total - idx, conversion_errors,
+                                            disk_full, last_done[0])
+                        break
+                    conversion_errors.append(f"{basename}: {_failure_text(e)}")
+                    cleaned = None    # archive intacte : seulement renommée
+                if cleaned is not None:
+                    converted_count[0] += 1
+                    last_done[0] = basename
+                    new_files.append(cleaned[0])
+                    system_removed.append((basename, cleaned[1]))
+                    continue
                 new_path = _rename_misnamed(cbt_path, real_type, claims, conversion_errors)
                 if new_path:
                     signals.update_page_bar.emit(100.0, label_map[real_type])
@@ -2336,7 +2512,10 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
                 # physique), noms normalisés comme à l'ouverture d'un CBT (sans
                 # « ./ », relus dans leur codage), dans l'ordre de l'ouverture
                 with open_archive(cbt_path, "CBT") as archive:
-                    all_members = archive.files()
+                    system = system_files_of(archive)
+                    if system.nothing_left:
+                        raise OnlySystemFilesError()
+                    all_members = [m for m in archive.files() if system.keeps(m)]
                     total_pages = len(all_members)
                     if total_pages == 0:
                         conversion_errors.append(f"{basename}: " + _("messages.errors.batch_empty_archive"))
@@ -2358,7 +2537,8 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
                             cbz_path, needed=estimate_archive_copy_size(all_members, cbt_path),
                             **zip_compression_kwargs(_gcm().get_zip_compression_level())) as cbz:
                         failed_pages = _copy_pages_to_cbz(
-                            cbz, all_members, archive.read, lambda m: m.name, _on_page)
+                            cbz, all_members, lambda m: system.clean(m, archive.read(m)),
+                            lambda m: m.name, _on_page)
                         if failed_pages:
                             raise _IncompleteCbz(failed_pages)
                         check_source_unchanged(cbt_path, source_signature)
@@ -2371,6 +2551,8 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
                 # Archive TAR fermée (sortie du `with`) : sinon Windows en
                 # refuserait la suppression
                 gc.collect()
+                if system.names:
+                    system_removed.append((basename, system.names))
                 try:
                     delete_source(cbz, cbt_path, permanent=is_permanent,
                                   source_signature=source_signature)
@@ -2400,7 +2582,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
 
         log_path = None
         log_error = None
-        if (conversion_errors or renamed_entries) and own_log:
+        if (conversion_errors or renamed_entries or system_removed) and own_log:
             try:
                 from datetime import datetime
                 now = datetime.now()
@@ -2425,6 +2607,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
                         if count:
                             lf.write(log_line("renamed_kind", kind=kind, count=count))
                     lf.write(log_line("errors", count=len(conversion_errors)))
+                    _write_system_files(lf, system_removed)
                     if renamed_entries:
                         lf.write(f"\n{'='*60}\n")
                         lf.write(log_line("renamed_files"))
@@ -2446,6 +2629,7 @@ def _run_cbt_conversion(parent, cbt_files, directory, directories, callbacks, is
         summary_data = {
             "converted_count": converted_count[0],
             "total":           len(cbt_files),
+            "system_files":    system_removed,
             "renamed_cbz":     renamed_cbz[0],
             "renamed_cbr":     renamed_cbr[0],
             "renamed_cb7":     renamed_cb7[0],
@@ -2664,8 +2848,8 @@ def _emit_djvu_thumbnail(path, signals, callbacks):
     try:
         from modules.qt.djvu_book import DjvuBook
         with DjvuBook(path) as book:
-            img = book.cover(300, 420)
-        signals.update_thumb.emit(_pil_to_qimage(img, 150, 210, callbacks) if img else None)
+            img = book.cover(820, 420)
+        signals.update_thumb.emit(_pil_to_qimage(img, 410, 210, callbacks) if img else None)
     except Exception:
         signals.update_thumb.emit(None)
 
@@ -3083,7 +3267,7 @@ def _run_pdf_conversion(parent, pdf_files, directory, directories, callbacks, is
             if thumb_bytes:
                 try:
                     img = Image.open(io.BytesIO(thumb_bytes))
-                    px  = _pil_to_qimage(img, 150, 210, callbacks)
+                    px  = _pil_to_qimage(img, 410, 210, callbacks)
                     signals.update_thumb.emit(px)
                 except Exception:
                     signals.update_thumb.emit(None)
@@ -3623,7 +3807,8 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
         renommages (dialogs.batch_<type>.renamed_<format>_count), détail par
         extension des images (dialogs.batch_img.converted_by_ext), compteurs
         de la vérification des extensions (seulement ceux qui ne sont pas
-        nuls)."""
+        nuls), fichiers système retirés."""
+        system = [_system_files_line(data["system_files"])] if data.get("system_files") else []
         if kind == "extensions":
             if not (data["renamed_count"] or data["kept_count"] or data["unknown_count"]
                     or data["errors_count"]):
@@ -3642,7 +3827,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
             if data["renamed_count"]:
                 lines.append(_("dialogs.batch_recompress.renamed_line").format(
                     renamed=data["renamed_count"]))
-            return lines
+            return lines + system
         if kind == "img":
             by_ext = data.get("converted_by_ext") or {}
             return [_("dialogs.batch_img.converted_by_ext").format(
@@ -3650,7 +3835,7 @@ class _ChainSummaryDialog(AppWindowMixin, QDialog):
                     for ext in sorted(by_ext)]
         return [_(f"dialogs.batch_{kind}.{key}_count").format(count=data[key])
                 for key, _extension in _LOT_RENAMES
-                if data.get(key, 0) > 0]
+                if data.get(key, 0) > 0] + system
 
     def _retranslate(self):
         theme = get_current_theme()
@@ -3839,7 +4024,7 @@ def _run_img_conversion(parent, img_files, directory, directories, callbacks, is
                 from modules.qt.entries import check_announced_size
                 img = Image.open(img_path)
                 check_announced_size(img, os.path.getsize(img_path))
-                px  = _pil_to_qimage(img, 150, 210, callbacks)
+                px  = _pil_to_qimage(img, 410, 210, callbacks)
                 signals.update_thumb.emit(px)
                 img = None
             except Exception:
@@ -4108,7 +4293,7 @@ def _run_imgs_to_single_cbz(parent, img_files, directory, callbacks, is_permanen
                         from modules.qt.entries import check_announced_size
                         img = Image.open(img_path)
                         check_announced_size(img, os.path.getsize(img_path))
-                        px  = _pil_to_qimage(img, 150, 210, callbacks)
+                        px  = _pil_to_qimage(img, 410, 210, callbacks)
                         signals.update_thumb.emit(px)
                         img = None
                     except Exception:
@@ -4315,7 +4500,8 @@ class _RecompressConfirmDialog(AppWindowMixin, QDialog):
         )
         display_dir = self._directory if len(self._directory) <= 60 else "..." + self._directory[-57:]
         self._msg_lbl.setText(_("dialogs.batch_recompress.confirm_message").format(
-            count=self._count, directory=display_dir, level=self._level))
+            count=self._count, directory=display_dir, level=self._level)
+            + "\n\n" + "\n".join(_system_files_note()))
         self._msg_lbl.setFont(font)
         self._msg_lbl.setMinimumHeight(self._msg_lbl.heightForWidth(460))
         self._size_lbl.setText(f"({format_file_size(self._total_size)})")
@@ -4456,6 +4642,7 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
     already_optimal_count = [0]
     ignored_entries     = []
     renamed_kinds       = {}    # « CBR→CBZ » : nombre de fichiers renommés ainsi
+    system_removed      = []    # (BD, fichiers système retirés)
     handled             = [0]    # fichiers réellement faits (voir le lot CBR)
 
     signals.update_filename.connect(prog.set_filename)
@@ -4509,8 +4696,10 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
                 renamed_paths.append(new_path)
                 target_path = new_path
 
-            # Sans compression demandée, et aucun fichier compressé : rien à calculer
-            if level <= 0 and _all_members_stored(target_path):
+            # Sans compression demandée, aucun fichier compressé ni fichier
+            # système à retirer : rien à calculer
+            if (level <= 0 and _all_members_stored(target_path)
+                    and not has_system_files(target_path, "CBZ")):
                 already_optimal_count[0] += 1
                 last_done[0] = basename
                 continue
@@ -4544,17 +4733,25 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
                         # commentaire, ses données supplémentaires et ses attributs.
                         # État d'origine relevé avant : l'écriture met à jour ce ZipInfo.
                         before = _members_compression(zin)
-                        for info in zin.infolist():
+                        # Fichiers système inutiles : jamais recopiés, et leur
+                        # présence suffit à faire réécrire le CBZ
+                        system = system_files_of_zip(zin)
+                        if system.nothing_left:
+                            raise OnlySystemFilesError()
+                        kept = [info for info in zin.infolist() if system.keeps(info)]
+                        for info in kept:
                             _check_member_size(info.file_size)
-                            zout.writestr(info, read_zip_member(zin, info),
+                            zout.writestr(info, system.clean(info, read_zip_member(zin, info)),
                                           compress_type=zip_kwargs["compression"],
                                           compresslevel=zip_kwargs.get("compresslevel"))
-                        if _members_compression(zout) == before:
+                        if not system.names and _members_compression(zout) == before:
                             raise _AlreadyAtLevel()
                         # Commentaire d'archive (métadonnées ComicBookInfo) conservé
                         zout.comment = zin.comment
-                        zout.expected_count = sum(1 for info in zin.infolist() if not info.is_dir())
+                        zout.expected_count = sum(1 for info in kept if not info.is_dir())
                 recompressed_paths.append(target_path)
+                if system.names:
+                    system_removed.append((os.path.basename(target_path), system.names))
                 last_done[0] = basename
             except _AlreadyAtLevel:
                 already_optimal_count[0] += 1
@@ -4585,7 +4782,7 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
         ignored_total = len(ignored_entries) + (ignored_count or 0)
         log_path = None
         log_error = None
-        if (conversion_errors or renamed_entries) and own_log:
+        if (conversion_errors or renamed_entries or system_removed) and own_log:
             try:
                 from datetime import datetime
                 now = datetime.now()
@@ -4605,6 +4802,7 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
                     for kind in sorted(renamed_kinds):
                         lf.write(log_line("renamed_kind", kind=kind, count=renamed_kinds[kind]))
                     lf.write(log_line("errors", count=len(conversion_errors)))
+                    _write_system_files(lf, system_removed)
                     if renamed_entries:
                         lf.write(f"\n{'='*60}\n")
                         lf.write(log_line("renamed_files"))
@@ -4637,6 +4835,7 @@ def _run_recompress(parent, archive_files, directory, directories, callbacks, le
             "log_path":            log_path,
             "log_error":           log_error,
             "renamed_kinds":       dict(renamed_kinds),
+            "system_files":        system_removed,
             **_chained_lot_data(prog, handled, conversion_errors, renamed_entries,
                                 renamed_paths),
         }
@@ -4718,6 +4917,8 @@ class _RecompressSummaryDialog(AppWindowMixin, QDialog):
         if data["renamed_count"]:
             message += "\n" + _("dialogs.batch_recompress.renamed_line").format(
                 renamed=data["renamed_count"])
+        if data.get("system_files"):
+            message += "\n" + _system_files_line(data["system_files"])
         return message
 
     def _retranslate(self):
@@ -5424,6 +5625,8 @@ def _confirm_convert_all(parent, dirs, directories, callbacks, check_count, foun
     qu'annonce la confirmation, gardé pour son étape."""
     level = get_config_manager().get_zip_compression_level()
     counts = {kind: len(found[kind]) for kind in CONVERT_ALL_KINDS}
+    # Étapes qui retirent les fichiers système des BD
+    cleaned = bool(cbz_count or counts["cbr"] or counts["cb7"] or counts["cbt"])
     # Fichiers que les conversions supprimeront (Corbeille ou définitivement)
     convertible = [f for kind in CONVERT_ALL_KINDS for f in found[kind]]
     total_size = 0
@@ -5444,8 +5647,9 @@ def _confirm_convert_all(parent, dirs, directories, callbacks, check_count, foun
         start_key    = "dialogs.batch_all.start_button",
         callbacks    = callbacks,
         files        = convertible,
-        details_fn   = lambda: _convert_all_details(check_count, counts, img_mode,
-                                                    cbz_count, level),
+        details_fn   = lambda: (_convert_all_details(check_count, counts, img_mode,
+                                                     cbz_count, level)
+                                + (["", *_system_files_note()] if cleaned else [])),
     )
 
     def _on_confirm_done():
@@ -5716,6 +5920,8 @@ def _write_convert_all_log(callbacks, dirs, results, problems, stopped, ignored_
         lf.write(log_line("errors", count=counts["errors"]))
         if stopped:
             lf.write(log_line("stopped"))
+        _write_system_files(lf, [entry for _kind, data, _files in results
+                                 for entry in data.get("system_files") or ()])
         for header in ("renamed_files", "not_renamed_files", "unknown_format_files",
                        "busy_files", "error_details"):
             if not lines[header]:

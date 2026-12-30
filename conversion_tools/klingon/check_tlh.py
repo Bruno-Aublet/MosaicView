@@ -54,6 +54,7 @@ ico cbz cbr cb7 cbt pdf nfo xml json txt mvdb mvtags pywin32 win32print PIL gamm
 O Q S W F1 ch
 Assets Releases v
 Program Files Thumbnails MosaicViewThumbnails dll AES
+Thumbs db desktop ini DS Store MACOSX macOS
 """.split())
 
 

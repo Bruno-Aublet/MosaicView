@@ -47,9 +47,11 @@ Contrôles, entrée par entrée, comme le fait le chargeur (LoadWorker) :
   attendue et tient dans la taille demandée ;
 - « Réduire le poids des pages des BD » (cible zip, trois CBZ sur dix) :
   compress_cbz_pages refuse l'archive en la laissant intacte, ou la réécrit
-  avec tous ses fichiers, lisibles ;
+  avec tous ses fichiers, lisibles, sauf ses fichiers système ;
 - « Supprimer les tags dans toutes les BD d'un dossier » (mêmes proportions) : remove_tags laisse l'archive
-  intacte, ou la réécrit sans les seules copies du tag ;
+  intacte, ou la réécrit sans les seules copies du tag et ses fichiers système ;
+- fichiers système (system_files, Thumbs.db…), dans toute archive de BD :
+  jamais une erreur imprévue, jamais un autre fichier pris pour l'un d'eux ;
 - archives mal nommées (cible chaine, une entrée sur trois) : archive abîmée
   sous une extension d'archive tirée au hasard ; détection
   (misnamed_real_kind, d'accord avec detect_archive_type), Bibliothèque
@@ -343,6 +345,13 @@ def _page(rng, seeds):
     return rng.choice(seeds)[1]
 
 
+# Fichiers système que les lots retirent (system_files) ; « ._002.jpg » n'a pas
+# la signature AppleDouble : il est gardé
+SYSTEM_FILES = (("Thumbs.db", b"\xd0\xcf\x11\xe0Aaaa"), ("Bbbb/desktop.ini", b"[Aaaa]"),
+                (".DS_Store", b"\0\0\0\1Bud1"), ("__MACOSX/._001.jpg", b"\0\5\x16\7Aaaa"),
+                ("._001.jpg", b"\0\5\x16\7Aaaa"), ("._002.jpg", b"Aaaa"))
+
+
 def zip_seed(rng, seeds, epub=False):
     import zipfile
     buf = io.BytesIO()
@@ -361,8 +370,14 @@ def zip_seed(rng, seeds, epub=False):
         else:
             prefix = rng.choice(("", "Aaaa/"))
             names = ["001.jpg", "002.png", "Bbbb/003.webp", "004.gif"]
-            zf.writestr("ComicInfo.xml", "<ComicInfo><Title>Aaaa</Title></ComicInfo>",
+            system = rng.sample(SYSTEM_FILES, rng.randint(1, 3)) if rng.random() < 0.4 else []
+            pages = len(names) + sum(name.endswith(".jpg") for name, _content in system)
+            zf.writestr("ComicInfo.xml", "<ComicInfo><Title>Aaaa</Title>"
+                                         f"<PageCount>{pages}</PageCount></ComicInfo>",
                         compress_type=rng.choice(methods))
+            for name, content in system:
+                zf.writestr(name if name.startswith("__") else prefix + name, content,
+                            compress_type=rng.choice(methods))
         for name in names:
             zf.writestr(prefix + name, _page(rng, seeds), compress_type=rng.choice(methods))
     return buf.getvalue()
@@ -699,8 +714,10 @@ def _read_like_the_loader(app, data, path, kind):
     l'import de métadonnées et la Bibliothèque : liste des membres (EPUB :
     images dans l'ordre de lecture), puis chaque page par create_page_entry,
     qui ne lève jamais ; jamais plus que MAX_MEMBER_SIZE ni plus que la taille
-    annoncée."""
+    annoncée. Puis la recherche des fichiers système, comme les lots."""
     from modules.qt.archive_members import open_archive
+    if kind != "EPUB":
+        _check_system_files(app, path, kind)
     try:
         with open_archive(path, kind) as archive:
             pages = archive.epub_pages() if kind == "EPUB" else archive.files()
@@ -756,9 +773,45 @@ def _check_page_preview(path, data, limit):
             raise Finding("aperçu : archive modifiée")
 
 
+def _check_system_files(app, path, kind):
+    """Recherche des fichiers système (system_files) : une archive abîmée donne
+    au plus une erreur attendue, et seuls les noms prévus sont reconnus."""
+    from modules.qt.archive_members import open_archive
+    from modules.qt.system_files import system_files_of
+    try:
+        with open_archive(path, kind) as archive:
+            names = system_files_of(archive).names
+    except Exception as e:  # noqa: BLE001
+        if not _expected(e):
+            app.unexpected.append(e)
+        return
+    _check_system_names("system_files_of", names)
+
+
+def _check_system_names(what, names):
+    """Règle réécrite ici, sans celle de system_files : aucun autre fichier que
+    ceux-là ne doit jamais être retiré d'une BD."""
+    for name in names:
+        *folders, last = name.replace("\\", "/").lower().split("/")
+        if not (last in ("thumbs.db", "desktop.ini", ".ds_store") or last.startswith("._")
+                or "__macosx" in folders):
+            raise Finding(f"{what} : {name!a} pris pour un fichier système")
+
+
+def _check_cleaned(what, path, names):
+    """BD réécrite : seuls des fichiers système ont été retirés, et tous."""
+    from modules.qt.archive_members import open_archive
+    from modules.qt.system_files import system_files_of
+    _check_system_names(what, names)
+    with open_archive(path, "CBZ") as archive:
+        left = system_files_of(archive).names
+    if left:
+        raise Finding(f"{what} : fichiers système restants : {left!a}")
+
+
 def _check_page_weight(rng, work, data):
     """« Réduire le poids des pages des BD » une archive abîmée : refusée, elle reste
-    intacte ; réécrite, elle garde tous ses fichiers et reste lisible."""
+    intacte ; réécrite, elle ne perd que ses fichiers système et reste lisible."""
     from modules.qt import error_log
     from modules.qt.archive_names import open_zip
     from modules.qt.converted_cbz import write_cbz
@@ -777,40 +830,53 @@ def _check_page_weight(rng, work, data):
         result = None
     with open(path, "rb") as f:
         after = f.read()
-    if result is None or not result.compressed:
+    if result is None or not (result.compressed or result.system_files):
         if after != data:
-            raise Finding(f"{what} : archive modifiée sans page allégée")
+            raise Finding(f"{what} : archive modifiée sans page allégée ni fichier système")
         return
+    _check_cleaned(what, path, result.system_files)
     with open_zip(path) as zf:
         files = sum(1 for i in zf.infolist() if not i.is_dir())
         if zf.testzip() is not None:
             raise Finding(f"{what} : CBZ écrit illisible")
     _write(work, ".pages.cbz", data)
-    _check_page_preview(path, data, limit)
+    if result.compressed:
+        _check_page_preview(path, data, limit)
     with open_zip(path) as zf:
-        if files != sum(1 for i in zf.infolist() if not i.is_dir()):
+        if files != sum(1 for i in zf.infolist() if not i.is_dir()) - len(result.system_files):
             raise Finding(f"{what} : fichiers perdus ou en trop")
 
 
 def _check_tag_removal(rng, work, data):
     """« Supprimer les tags dans toutes les BD d'un dossier » sur une archive abîmée, dont une page tirée au
-    hasard sert de tag : refusée ou sans tag, elle reste intacte ; réécrite, elle
-    ne perd que des copies de ce tag et reste lisible."""
+    hasard sert de tag : refusée, ou sans tag ni fichier système, elle reste
+    intacte ; réécrite, elle ne perd que des copies de ce tag et ses fichiers
+    système, et reste lisible."""
     from modules.qt import error_log
     from modules.qt.archive_members import open_archive
     from modules.qt.converted_cbz import write_cbz
     from modules.qt.page_tag_removal import remove_tags
-    from modules.qt.page_tags import TagIndex, image_part
+    from modules.qt.page_tags import TagIndex, digest_of, image_part, read_proposed_pages
+    from modules.qt.system_files import system_files_of
     path = _write(work, ".tags.cbz", data)
 
     def contents():
+        """Pages, chacune avec son rang parmi les images, et nombre de fichiers.
+        Un fichier système illisible n'empêche pas la BD d'être nettoyée."""
         with open_archive(path, "CBZ") as archive:
-            return [archive.read(m) for m in archive.images()], len(archive.files())
+            system = system_files_of(archive)
+            return ([(i, archive.read(m)) for i, m in enumerate(archive.images())
+                     if system.keeps(m)], len(archive.files()))
 
     try:
-        images, files = contents()
+        ranked, files = contents()
     except Exception:  # noqa: BLE001
-        images, files = [], 0       # refusée par le lecteur, contrôlé ailleurs
+        ranked, files = [], 0       # refusée par le lecteur, contrôlé ailleurs
+    images = [d for _rank, d in ranked]
+    # Import d'un fichier de tags : chaque page examinée se relit telle quelle
+    if images and list(read_proposed_pages(
+            path, [(i, digest_of(d)) for i, d in ranked])) != images:
+        raise Finding("read_proposed_pages : pages relues différentes")
     tag = rng.choice(images) if images else b"Aaaa"
     try:
         result = remove_tags(path, "CBZ", TagIndex([tag]), write_cbz, None, None,
@@ -823,15 +889,17 @@ def _check_tag_removal(rng, work, data):
         result = None
     with open(path, "rb") as f:
         after = f.read()
-    if result is None or not result.removed:
+    if result is None or not (result.removed or result.system_files):
         if after != data:
-            raise Finding("remove_tags : archive modifiée sans tag supprimé")
+            raise Finding("remove_tags : archive modifiée sans tag ni fichier système supprimé")
         return
-    images_after, files_after = contents()
-    kept = [d for d in images if image_part(d) != image_part(tag)]
-    if images_after != kept:
+    _check_cleaned("remove_tags", path, result.system_files)
+    ranked_after, files_after = contents()
+    # Une BD qui ne contient que des tags les garde
+    kept = [d for d in images if image_part(d) != image_part(tag)] or images
+    if [d for _rank, d in ranked_after] != kept:
         raise Finding("remove_tags : pages perdues, ou tags restants")
-    if files_after != files - (len(images) - len(kept)):
+    if files_after != files - (len(images) - len(kept)) - len(result.system_files):
         raise Finding("remove_tags : fichiers perdus ou en trop")
 
 

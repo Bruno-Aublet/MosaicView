@@ -24,6 +24,7 @@ import threading
 from modules.qt.archive_names import (MAX_ARCHIVE_MEMBERS, MAX_MEMBER_SIZE, MAX_NAMES_SIZE,
                                       open_zip_member, read_zip_member)
 from modules.qt.helper_processes import keep_rarfile_helpers_with_app, start_helper
+from modules.qt.image_warnings import name_damaged_exif
 
 # 7z et UnRAR, lancés ici (start_helper) ou par rarfile, ne survivent jamais à
 # MosaicView : sans cela, une extraction en cours continuerait seule après sa
@@ -666,6 +667,11 @@ class ArchiveReader:
 
     def read(self, member):
         """Octets du fichier `member` (voir la classe)."""
+        data = self._read(member)
+        name_damaged_exif(self.path, member.name, data)
+        return data
+
+    def _read(self, member):
         if member.is_dir:
             raise IsADirectoryError(member.name)
         if self.kind in ("CBZ", "EPUB"):
