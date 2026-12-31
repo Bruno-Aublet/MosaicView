@@ -55,6 +55,9 @@ glaemscribe_js/
 analyse_tags/
 lancer_analyse_tags.py
 
+# Récupération de catalogues pour la collection personnelle (sans rapport avec l'application)
+catalogues_kwakk/
+
 # Résultats d'une campagne de fuzzing avec constats (remplacés à chaque campagne)
 fuzz/resultats/
 RELEASE.txt

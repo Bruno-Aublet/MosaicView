@@ -114,7 +114,7 @@ Le worker n'émet que des `QImage`. Convention d'annulation : `_cancelled`, atte
 
 ## Lot — `batch_page_tags_qt.py` et `page_tag_removal.py`
 
-**Entrées** : `Fichier` → `Conversion de fichiers en lot` → `Supprimer les tags dans toutes les BD d'un dossier` (`batch_remove_tags`, dernière entrée, juste après « Réduire le poids des pages des BD »), et la fenêtre de dépôt d'un dossier (`drop_handler_qt._make_batch_page_tags`), toutes deux vers `remove_tags_in(parent, dirs, callbacks)`.
+**Entrées** : `Fichier` → `Conversion de fichiers en lot` → `Supprimer les tags dans toutes les BD d'un dossier` (`batch_remove_tags`, juste avant « Réduire le poids des pages des BD », qui changerait les octets des pages de tag), et la fenêtre de dépôt d'un dossier (`drop_handler_qt._make_batch_page_tags`), toutes deux vers `remove_tags_in(parent, dirs, callbacks)`.
 
 **Aucun tag enregistré** :
 - menu : la commande reste active et `_refuse_without_tags` l'explique (`dialogs.batch_page_tags.no_tags`), une entrée de menu grisée n'ayant pas d'info-bulle ;

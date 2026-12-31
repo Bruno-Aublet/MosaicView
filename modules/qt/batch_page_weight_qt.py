@@ -6,12 +6,14 @@ Le traitement d'une BD est dans page_weight.compress_cbz_pages (règles en tête
 de ce module) ; ici, le choix du poids, la boucle, le journal et le résumé, avec
 les briques communes des lots (batch_dialogs_qt).
 
-Un CBZ est allégé sur place. Une BD d'un autre format (CBR, CB7, CBT, DjVu, PDF)
-est d'abord copiée, pages inchangées, dans un CBZ de travail du dossier
-temporaire ; le CBZ allégé prend un nom libre à côté de l'original, qui n'est
-supprimé qu'ensuite. Une BD dont aucune page n'est trop lourde garde son format,
+Un CBZ est allégé sur place. Une BD d'un autre format (CBR, CB7, CBT) est
+d'abord copiée, pages inchangées, dans un CBZ de travail du dossier temporaire ;
+le CBZ allégé prend un nom libre à côté de l'original, qui n'est supprimé
+qu'ensuite.Une BD dont aucune page n'est trop lourde garde son format,
 sauf si elle contient des fichiers système inutiles (system_files), retirés.
 Les livres EPUB, MOBI et AZW3 sont laissés de côté : leur texte serait perdu.
+Les PDF et les DjVu aussi : il faudrait extraire et compresser toutes leurs pages avant de
+savoir si le CBZ est plus léger, ce qui est long et souvent pour rien.
 
 Fonctions publiques :
   batch_compress_pages(parent, callbacks)       menu Fichier > Batch
@@ -19,12 +21,9 @@ Fonctions publiques :
 """
 
 import gc
-import io
 import os
 import tempfile
-import time
 
-from PIL import Image
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
                                QWidget)
@@ -34,8 +33,8 @@ from modules.qt.archive_names import natural_key
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.batch_dialogs_qt import (
     _ask_batch_directory, _batch_shutdown, _claim_file, _ConfirmDialog, _copy_pages_to_cbz,
-    _emit_djvu_thumbnail, _emit_first_page_thumbnail, _failure_text, _interruptible_zip_writer,
-    _is_disk_full, _name_and_size, _PDF_FILES_PER_ENGINE, _pil_to_qimage, _ProgressDialog, _raise_if_batch_stopped, _RecompressSummaryDialog,
+    _emit_first_page_thumbnail, _failure_text, _interruptible_zip_writer,
+    _is_disk_full, _name_and_size, _ProgressDialog, _raise_if_batch_stopped, _RecompressSummaryDialog,
     _refuse_if_batch_running, _register_batch, _start_batch_claims, _start_batch_thread,
     _stop_for_disk_full, _system_files_line, _system_files_note, _ThreadSignals, _unregister_batch,
     _update_open_comics_compression, _write_system_files, log_line, log_title,
@@ -55,14 +54,16 @@ from modules.qt.temp_files import exception_text, log_text, unique_log_path
 from modules.qt.utils import (estimate_archive_copy_size, file_signature, format_file_size,
                               walk_without_links, zip_compression_kwargs)
 
-# BD traitées, et livres laissés de côté
-_COMIC_EXTS = (".cbz", ".cbr", ".cb7", ".cbt", ".djvu", ".djv", ".pdf")
-_BOOK_EXTS = (".epub", ".mobi", ".azw", ".azw3", ".prc")
+# BD traitées, et fichiers laissés de côté : livres, et documents à convertir
+# d'abord en CBZ
+_COMIC_EXTS = (".cbz", ".cbr", ".cb7", ".cbt")
+_TO_CONVERT_EXTS = (".pdf", ".djvu", ".djv")
+_LEFT_ASIDE_EXTS = (".epub", ".mobi", ".azw", ".azw3", ".prc") + _TO_CONVERT_EXTS
 
 # Motifs, dans le journal, d'un original gardé
 _KEPT_BOOK = "dialogs.batch_page_weight.kept_book"
 _KEPT_NOT_LIGHTER = "dialogs.batch_page_weight.kept_not_lighter"
-_KEPT_PROTECTED = "dialogs.batch_page_weight.kept_protected"
+_KEPT_TO_CONVERT = "dialogs.batch_page_weight.kept_to_convert"
 
 
 class _WeightChoice(QWidget):
@@ -124,7 +125,7 @@ def compress_pages_in(parent, dirs, callbacks):
     définitive), puis le lot, sur les BD des dossiers `dirs`, sous-dossiers
     compris."""
     dirs = [os.path.normpath(d) for d in dirs]
-    files, books = _comics_of(dirs)
+    files, left_aside = _comics_of(dirs)
     if not files:
         ErrorDialog(parent, "dialogs.batch_recompress.no_files_title",
                     lambda d=", ".join(dirs): _("dialogs.batch_page_weight.no_files_message",
@@ -152,26 +153,26 @@ def compress_pages_in(parent, dirs, callbacks):
     def _on_confirm_done():
         if dlg.confirmed:
             _run_compress_pages(parent, files, dirs, callbacks, choice.field.weight(),
-                                dlg.permanent_delete, books)
+                                dlg.permanent_delete, left_aside)
 
     dlg.finished.connect(lambda _result: _on_confirm_done())
     dlg.show_nonmodal()
 
 
 def _comics_of(directories):
-    """(BD à traiter, livres laissés de côté) des dossiers, sous-dossiers
-    compris (liens et jonctions jamais suivis), triés par nom."""
-    comics, books = [], []
+    """(BD à traiter, livres, PDF et DjVu laissés de côté) des dossiers,
+    sous-dossiers compris (liens et jonctions jamais suivis), triés par nom."""
+    comics, left_aside = [], []
     for directory in directories:
         for folder, _subdirs, names in walk_without_links(directory):
             for name in names:
                 found = (comics if name.lower().endswith(_COMIC_EXTS)
-                         else books if name.lower().endswith(_BOOK_EXTS) else None)
+                         else left_aside if name.lower().endswith(_LEFT_ASIDE_EXTS) else None)
                 if found is not None:
                     found.append(os.path.normpath(os.path.join(folder, name)))
-    for found in (comics, books):
+    for found in (comics, left_aside):
         found.sort(key=lambda f: natural_key(os.path.basename(f).lower()))
-    return comics, books
+    return comics, left_aside
 
 
 class _ComicNotRead(Exception):
@@ -185,100 +186,10 @@ def _incomplete(count, detail):
     return _ComicNotRead(_("messages.errors.batch_incomplete_kept", count=count, detail=detail))
 
 
-class _PdfEngine:
-    """Process PDF du lot, démarré au premier PDF et gardé pour les suivants.
-    Remplacé après un échec (ses messages tardifs seraient pris pour ceux du
-    PDF suivant) et tous les _PDF_FILES_PER_ENGINE PDF (sa mémoire augmente un
-    peu à chaque fichier)."""
-
-    def __init__(self):
-        self._engine = None     # (process, file d'entrée, canal de sortie)
-        self._files = 0
-
-    def close(self):
-        if self._engine is not None:
-            from modules.qt.pdf_loading_qt import _kill_pdf_process
-            engine, self._engine = self._engine, None
-            _kill_pdf_process(*engine)
-
-    def _receive(self, timeout):
-        """Message suivant du process. Attente courte et répétée : l'annulation
-        du lot et la fermeture de l'application l'interrompent."""
-        from modules.qt.pdf_loading_qt import read_pdf_message
-        deadline = time.monotonic() + timeout
-        while True:
-            _raise_if_batch_stopped()
-            message = read_pdf_message(self._engine[2], self._engine[0], 0.5)
-            if message is None:
-                if time.monotonic() < deadline:
-                    continue
-                self.close()
-                raise _ComicNotRead(_("messages.errors.pdf_failure.no_response"))
-            if message[0] == "process_stopped":
-                self.close()
-                raise _ComicNotRead(_("messages.errors.pdf_failure.process_stopped"))
-            if message[0] == "error":
-                self.close()
-                raise _ComicNotRead(message[1])
-            if message[0] != "_debug":
-                return message
-
-    def copy_pages(self, path, work, callbacks, signals, on_page):
-        """Écrit les pages du PDF dans le CBZ `work`, comme la conversion en
-        lot des PDF : images telles quelles, pages de texte rendues. Rend vrai
-        si le PDF est protégé par un mot de passe propriétaire."""
-        from modules.qt.pdf_loading_qt import (_spawn_pdf_process, pdf_image_ext,
-                                               pdf_page_error_text)
-        if self._files and self._files % _PDF_FILES_PER_ENGINE == 0:
-            self.close()
-        self._files += 1
-        if self._engine is None:
-            self._engine = _spawn_pdf_process()
-        finished = False
-        try:
-            self._engine[1].put(("batch_open", path))
-            ready = self._receive(30)
-            if ready[1] is None:
-                finished = True
-                raise _ComicNotRead(_("messages.errors.pdf_failure.password"))
-            _kind, total, ratios, thumbnail, is_protected = ready
-            try:
-                signals.update_thumb.emit(_pil_to_qimage(
-                    Image.open(io.BytesIO(thumbnail)), 410, 210, callbacks) if thumbnail else None)
-            except Exception:
-                signals.update_thumb.emit(None)
-            if callbacks["state"].renumber_mode == 1:
-                names = callbacks["generate_auto_filenames"](
-                    callbacks["compute_auto_multipliers"](ratios), ".jpg")
-            else:
-                digits = max(2, len(str(total)))
-                names = [str(i + 1).zfill(digits) + ".jpg" for i in range(total)]
-            failures = []
-            # Taille des pages rendues inconnue d'avance ; ce CBZ de travail
-            # n'est qu'une copie, le CBZ final est relu avant de prendre son nom
-            with _interruptible_zip_writer(work, verify=False) as cbz:
-                self._engine[1].put(("batch_convert", names))
-                while (message := self._receive(120))[0] != "done":
-                    if message[0] == "batch_page":
-                        _kind, name, data, _percent, current, count = message
-                        cbz.writestr(os.path.splitext(name)[0] + pdf_image_ext(data), data)
-                        on_page(current, count)
-                    elif message[0] == "page_error":
-                        failures.append(pdf_page_error_text(message))
-                finished = True
-                if failures or cbz.written_files != total:
-                    raise _incomplete(total - cbz.written_files,
-                                      failures[0] if failures else f"{cbz.written_files}/{total}")
-            return is_protected
-        finally:
-            if not finished:
-                self.close()
-
-
 def _all_light(path, kind, members, target_bytes):
     """Vrai si l'archive annonce pour chacun de ses fichiers un poids sous
     celui d'une page simple : rien à alléger, inutile de lire les pages. Faux
-    au moindre poids inconnu (pages d'un DjVu, connues une fois rendues)."""
+    au moindre poids inconnu."""
     sizes = [m.size for m in members]
     if kind == "CB7":       # poids que le lecteur commun ne donne pas
         listed = {}
@@ -288,9 +199,8 @@ def _all_light(path, kind, members, target_bytes):
 
 
 def _copy_archive(path, kind, work, on_page, target_bytes):
-    """Copie les pages de l'archive ou du document DjVu `path` dans le CBZ
-    `work`, sans les modifier ni copier les fichiers système, dont elle rend
-    les noms. Une page qui ne se lit pas refuse la BD. Rend None, sans rien
+    """Copie les pages de l'archive `path` dans le CBZ `work`, sans les modifier
+    ni copier les fichiers système, dont elle rend les noms. Une page qui ne se lit pas refuse la BD. Rend None, sans rien
     copier, si aucune page n'est trop lourde (_all_light) et qu'il n'y a aucun
     fichier système à retirer."""
     with open_archive(path, kind) as archive:
@@ -313,35 +223,31 @@ def _copy_archive(path, kind, work, on_page, target_bytes):
     return system.names
 
 
-def _compress_comic(path, kind, compress, claims, pdf, callbacks, signals, on_page, target_bytes):
-    """Allège une BD de n'importe quel format ; rend (CompressedCbz, original
-    protégé). compress : compress_cbz_pages, réglages du lot compris. Le CBZ
-    d'une BD d'un autre format prend un nom libre (jamais celui d'un CBZ
-    existant), sauf si elle porte déjà l'extension .cbz : il la remplace."""
+def _compress_comic(path, kind, compress, claims, callbacks, on_page, target_bytes):
+    """Allège une BD de n'importe quel format ; rend un CompressedCbz.
+    compress : compress_cbz_pages, réglages du lot compris. Le CBZ d'une BD
+    d'un autre format prend un nom libre (jamais celui d'un CBZ existant),
+    sauf si elle porte déjà l'extension .cbz : il la remplace."""
     base, ext = os.path.splitext(path)
     if kind == "CBZ" and ext.lower() == ".cbz":
-        return compress(path), False
+        return compress(path)
     original = Original(path, file_signature(path), os.path.getsize(path))
     destination = (path if ext.lower() == ".cbz"
                    else claims.reserve(free_name_candidates(base, ".cbz")))
     if kind == "CBZ":
-        return compress(path, original=original, destination=destination), False
+        return compress(path, original=original, destination=destination)
     with tempfile.TemporaryDirectory(prefix="pageweight_", ignore_cleanup_errors=True,
                                      dir=callbacks["get_mosaicview_temp_dir"]()) as folder:
         work = os.path.join(folder, "pages.cbz")
-        system_names = ()
-        if kind == "PDF":
-            original.keep = pdf.copy_pages(path, work, callbacks, signals, on_page)
-        else:
-            system_names = _copy_archive(path, kind, work, on_page, target_bytes)
-            if system_names is None:
-                return CompressedCbz(before=original.size, after=original.size), False
+        system_names = _copy_archive(path, kind, work, on_page, target_bytes)
+        if system_names is None:
+            return CompressedCbz(before=original.size, after=original.size)
         gc.collect()    # archive refermée : Windows en refuserait sinon la suppression
-        return (compress(work, original=original, destination=destination,
-                         system_files=system_names), original.keep)
+        return compress(work, original=original, destination=destination,
+                        system_files=system_names)
 
 
-def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permanent, books):
+def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permanent, left_aside):
     from modules.qt.resize_dialog_qt import cluster_and_find_reference
     claims = _start_batch_claims(parent, files)
     if claims is None:
@@ -362,8 +268,9 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
     rewritten   = []        # CBZ réécrits sous leur nom
     counts      = {"pages": 0, "unchanged": 0, "light": 0, "failed": 0, "before": 0, "after": 0}
     # (BD, clé du motif) dont l'original est gardé
-    kept        = [(os.path.basename(b), _KEPT_BOOK) for b in books]
-    pdf         = _PdfEngine()
+    kept        = [(os.path.basename(f),
+                    _KEPT_TO_CONVERT if f.lower().endswith(_TO_CONVERT_EXTS) else _KEPT_BOOK)
+                   for f in left_aside]
     disk_full   = []        # lot arrêté faute de place (_stop_for_disk_full)
     last_done   = [None]    # dernier fichier fini sans erreur
 
@@ -396,10 +303,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
             on_page=_on_page_compressed, should_stop=_should_stop, **options)
 
     def do_compress():
-        try:
-            _compress_all()
-        finally:
-            pdf.close()
+        _compress_all()
         signals.conversion_done.emit()
 
     def _compress_all():
@@ -416,28 +320,22 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
                 counts["failed"] += 1
                 continue
             real_type = detect_archive_type(path)
-            if real_type is None and path.lower().endswith(".pdf"):
-                real_type = "PDF"
             if real_type is None:
                 signals.update_thumb.emit(None)
                 counts["failed"] += 1
                 errors.append(f"{basename}: " + _("messages.errors.batch_unknown_format"))
                 continue
-            if real_type in ("EPUB", "MOBI"):
-                # Livre sous l'extension d'une BD
+            if real_type in ("EPUB", "MOBI", "DJVU"):
+                # Livre ou DjVu sous l'extension d'une BD
                 signals.update_thumb.emit(None)
                 counts["unchanged"] += 1
-                kept.append((basename, _KEPT_BOOK))
+                kept.append((basename, _KEPT_TO_CONVERT if real_type == "DJVU" else _KEPT_BOOK))
                 last_done[0] = basename
                 continue
-            if real_type == "DJVU":
-                _emit_djvu_thumbnail(path, signals, callbacks)
-            elif real_type != "PDF":    # celle d'un PDF vient de son process
-                _emit_first_page_thumbnail(path, signals, callbacks)
+            _emit_first_page_thumbnail(path, signals, callbacks)
             try:
-                result, protected = _compress_comic(path, real_type, _compress, claims, pdf,
-                                                    callbacks, signals, _on_page_read,
-                                                    target_bytes)
+                result = _compress_comic(path, real_type, _compress, claims, callbacks,
+                                         _on_page_read, target_bytes)
             except Exception as e:
                 if _is_disk_full(e):
                     _stop_for_disk_full(e, basename, total - idx, errors, disk_full,
@@ -460,8 +358,6 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
                     system_removed.append((basename, result.system_files))
                 if path.lower().endswith(".cbz"):
                     rewritten.append(path)
-                if protected:
-                    kept.append((basename, _KEPT_PROTECTED))
                 if result.delete_error is not None:
                     errors.append(f"{basename}: " + _("messages.errors.batch_source_delete_failed",
                                                       error=_failure_text(result.delete_error)))

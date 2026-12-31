@@ -10,7 +10,7 @@ import gc
 from PySide6.QtCore import QThread, Signal, Qt, QTimer
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QRadioButton, QButtonGroup, QCheckBox,
+    QRadioButton, QButtonGroup, QCheckBox, QFrame, QGridLayout,
 )
 
 from modules.qt.app_window_qt import AppWindowMixin, QuestionWindowMixin
@@ -50,8 +50,8 @@ def pdf_image_ext(data: bytes) -> str:
 class DpiDialog(QuestionWindowMixin, QDialog):
     """Dialogue de sélection du DPI avant chargement PDF.
 
-    offer_original_images : ajoute, au-dessus des résolutions, deux cases
-    décochées à chaque ouverture :
+    offer_original_images : ajoute, sous les résolutions et un trait
+    de séparation, deux cases décochées à chaque ouverture :
     - « Extraire les images brutes du PDF » (mode pdf_page_images.original_images).
       Cochée, elle impose « Pas de modification des images » et grise les
       autres résolutions ;
@@ -109,24 +109,17 @@ class DpiDialog(QuestionWindowMixin, QDialog):
             layout.addWidget(self._name_lbl)
 
         layout.addSpacing(10)
+        layout.addStretch(1)
 
-        # Cases « images brutes » et « recoller », au-dessus des résolutions
-        self._chk_images_only = None
-        self._chk_join_cut = None
-        self._dpi_before_images_only = 0
-        if offer_original_images:
-            self._chk_images_only = QCheckBox()
-            self._chk_images_only.toggled.connect(self._on_images_only_toggled)
-            layout.addWidget(self._chk_images_only)
-            # En retrait sous la première : elle n'agit qu'avec elle
-            join_row = QHBoxLayout()
-            join_row.addSpacing(22)
-            self._chk_join_cut = QCheckBox()
-            self._chk_join_cut.setEnabled(False)
-            join_row.addWidget(self._chk_join_cut)
-            join_row.addStretch(1)
-            layout.addLayout(join_row)
-            layout.addSpacing(6)
+        # Choix centrés en un seul bloc : résolutions et cases partagent la
+        # colonne du milieu, pour que leurs ronds et leurs carrés restent
+        # alignés entre eux quelle que soit la longueur des textes.
+        choices = QGridLayout()
+        choices.setHorizontalSpacing(0)
+        choices.setVerticalSpacing(4)
+        choices.setColumnStretch(0, 1)
+        choices.setColumnStretch(2, 1)
+        layout.addLayout(choices)
 
         self._group = QButtonGroup(self)
         self._radios = []
@@ -143,7 +136,7 @@ class DpiDialog(QuestionWindowMixin, QDialog):
             rb.setProperty("dpi_value", dpi)
             self._group.addButton(rb)
             self._radios.append((dpi, rb))
-            layout.addWidget(rb)
+            choices.addWidget(rb, len(self._radios) - 1, 1)
 
         # DPI 0 sélectionné par défaut (comme l'original)
         self._radios[0][1].setChecked(True)
@@ -151,6 +144,31 @@ class DpiDialog(QuestionWindowMixin, QDialog):
         # Tooltip sur le radio "pas de modification" (DPI 0)
         self._rb_original = self._radios[0][1]
         self._update_original_tooltip()
+
+        # Cases « images brutes » et « recoller », sous les résolutions et
+        # séparées d'elles par un trait
+        self._separator = None
+        self._chk_images_only = None
+        self._chk_join_cut = None
+        self._dpi_before_images_only = 0
+        if offer_original_images:
+            row = len(self._radios)
+            self._separator = QFrame()
+            self._separator.setFixedHeight(1)
+            # Trait sur toute la largeur, centré dans une ligne plus haute que lui
+            choices.setRowMinimumHeight(row, 17)
+            choices.addWidget(self._separator, row, 0, 1, 3)
+            self._chk_images_only = QCheckBox()
+            self._chk_images_only.toggled.connect(self._on_images_only_toggled)
+            choices.addWidget(self._chk_images_only, row + 1, 1)
+            # En retrait sous la première : elle n'agit qu'avec elle
+            join_row = QHBoxLayout()
+            join_row.addSpacing(22)
+            self._chk_join_cut = QCheckBox()
+            self._chk_join_cut.setEnabled(False)
+            join_row.addWidget(self._chk_join_cut)
+            join_row.addStretch(1)
+            choices.addLayout(join_row, row + 2, 1)
 
         layout.addStretch(1)
 
@@ -245,6 +263,7 @@ class DpiDialog(QuestionWindowMixin, QDialog):
         self._btn_cancel.setFont(font)
         self._btn_cancel.setStyleSheet(btn_style)
         if self._chk_images_only is not None:
+            self._separator.setStyleSheet(f"QFrame {{ background: {theme['separator']}; border: none; }}")
             check_style = (f"QCheckBox {{ background: {theme['bg']}; color: {theme['text']}; }} "
                            f"QCheckBox:disabled {{ color: {theme['disabled']}; }}")
             for chk, key in ((self._chk_images_only, "dialogs.pdf.original_images_only"),

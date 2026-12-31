@@ -24,12 +24,13 @@ from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 
 
-# Traitements du groupe « Convertir les BD en CBZ », dans l'ordre
-# affiché : type → clé de son libellé (buttons.*)
-STEPS = (("cbr", "batch_cbr_to_cbz"), ("cb7", "batch_cb7_to_cbz"),
+# Traitements du groupe « Convertir les BD en CBZ », affichés dans l'ordre où
+# la conversion complète les enchaîne (batch_dialogs_qt._convert_all_steps) :
+# type → clé de son libellé (buttons.*)
+STEPS = (("extensions", "batch_check_extensions"),
+         ("cbr", "batch_cbr_to_cbz"), ("cb7", "batch_cb7_to_cbz"),
          ("cbt", "batch_cbt_to_cbz"), ("djvu", "batch_djvu_to_cbz"),
-         ("pdf", "batch_pdf_to_cbz"),
-         ("img", "batch_img_to_cbz"), ("extensions", "batch_check_extensions"),
+         ("pdf", "batch_pdf_to_cbz"), ("img", "batch_img_to_cbz"),
          ("recompress", "batch_recompress"))
 STEP_KINDS = tuple(kind for kind, _key in STEPS)
 
@@ -83,15 +84,16 @@ class BatchDropDialog(AppWindowMixin, QDialog):
     Supporte : thème courant, changement de langue à la volée, police courante.
 
     Cinq choix exclusifs (boutons radio) : en tête « Convertir les BD en
-    CBZ » (choisi par défaut), puis « Réduire le poids des pages des BD » et
-    « Supprimer les tags dans toutes les BD d'un dossier » (hors du groupe :
-    jamais choisis d'avance, jamais enchaînés ; le second grisé tant qu'aucun
-    tag n'est enregistré), l'import de métadonnées et la Bibliothèque. La
+    CBZ » (choisi par défaut), puis « Supprimer les tags dans toutes les BD
+    d'un dossier » et « Réduire le poids des pages des BD » (hors du groupe :
+    jamais choisis d'avance, jamais enchaînés ; le premier grisé tant qu'aucun
+    tag n'est enregistré, et placé avant l'autre parce qu'un tag recompressé
+    n'est plus reconnu), l'import de métadonnées et la Bibliothèque. La
     flèche de la ligne de tête déplie ou replie les traitements du groupe, des
     cases à cocher (STEPS) : une seule cochée lance ce traitement seul,
     plusieurs les enchaînent (conversion complète).
     Cases retenues jusqu'à la fermeture de l'application (_session_checked),
-    toutes cochées au lancement ; groupe replié à chaque ouverture ; la
+    toutes cochées au lancement ; groupe déplié à chaque ouverture ; la
     hauteur de la fenêtre suit le dépliage (_fit_height).
 
     Résultat : chosen ('all', 'page_weight', 'page_tags', 'metadata', 'library', None si annulé) et,
@@ -109,7 +111,7 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         self._dirs  = dirs
         self._count = len(dirs)
         self._from_menu = from_menu
-        self._expanded = False
+        self._expanded = True
         self.chosen = None
         self.steps = ()
 
@@ -162,12 +164,12 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         # Choix exclusifs
         self._btn_group = QButtonGroup(self)
         self._radio_all      = _PartialRadio()
-        self._radio_weight   = QRadioButton()
         self._radio_tags     = QRadioButton()
+        self._radio_weight   = QRadioButton()
         self._radio_metadata = QRadioButton()
         self._radio_library  = QRadioButton()
-        self._choices = {self._radio_all: "all", self._radio_weight: "page_weight",
-                         self._radio_tags: "page_tags",
+        self._choices = {self._radio_all: "all", self._radio_tags: "page_tags",
+                         self._radio_weight: "page_weight",
                          self._radio_metadata: "metadata",
                          self._radio_library: "library"}
         for rb in self._choices:
@@ -210,7 +212,6 @@ class BatchDropDialog(AppWindowMixin, QDialog):
             check.toggled.connect(lambda on, k=kind: self._on_step_toggled(k, on))
             sub_layout.addWidget(check)
             self._step_checks[kind] = check
-        self._sub_box.setVisible(False)
         layout.addWidget(self._sub_box)
 
         layout.addSpacing(4)
@@ -221,8 +222,8 @@ class BatchDropDialog(AppWindowMixin, QDialog):
         layout.addWidget(sep_radios)
         layout.addSpacing(4)
 
-        layout.addWidget(self._radio_weight)
         layout.addWidget(self._radio_tags)
+        layout.addWidget(self._radio_weight)
 
         layout.addSpacing(4)
         sep_weight = QFrame()

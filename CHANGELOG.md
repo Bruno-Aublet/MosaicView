@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.12.3] - 2026-12-31 - Printing crash fixed, clearer batch processing, various fixes
+
+- MosaicView no longer crashes when you print, for example with "Microsoft Print to PDF", while a batch is running in the other panel.
+- The error log no longer reports harmless Windows errors as crashes.
+- Batch commands are now listed in the order in which they should be run, in the File menu and in the window that opens when you drop a folder.
+- When you drop a folder, the list of CBZ conversions is now unfolded as soon as the window opens.
+- In the PDF quality window, the choices are now centered, and the raw image extraction options are below the resolutions, separated by a line.
+- "Reduce the file size of comic pages" no longer processes PDF and DjVu files: it took a very long time, often for nothing. Convert them to CBZ first; those left aside are listed in the log.
+- The user guide now clearly says to remove tags before any operation that changes the pages.
+- In Sindarin and Quenya (Tengwar), some characters are no longer replaced by skulls, in the application and on the web page.
+
 ## [1.12.2] - 2026-12-30 - Useless system files removed from comics, larger wide covers during batch processing, faster tags to remove, no more overlapping texts
 
 - Batch processing:

@@ -542,11 +542,12 @@ def test_every_choice_of_the_window_leads_to_a_treatment():
                                                           "batch_page_tags",
                                                           "batch_metadata", "batch_library"}
     assert set(_dict_keys(DROP_HANDLER, "single")) == set(STEP_KINDS)
-    # Les traitements du groupe sont ceux de la conversion complète
+    # Les traitements du groupe sont ceux de la conversion complète, affichés
+    # dans l'ordre où elle les enchaîne
     steps = load_steps()
-    chain = {"img" if kind == "img_single" else kind
-             for kind, _folder in steps(["A"], FAKE_IMG_MODE.MODE_ONE_PER_IMAGE)}
-    assert chain == set(STEP_KINDS)
+    chain = tuple("img" if kind == "img_single" else kind
+                  for kind, _folder in steps(["A"], FAKE_IMG_MODE.MODE_ONE_PER_IMAGE))
+    assert chain == STEP_KINDS
 
 
 def test_page_compression_and_tag_removal_are_never_chosen_in_advance_nor_chained():
@@ -567,8 +568,8 @@ def test_group_is_first_and_chosen_by_default_recompression_last():
     assert init.count("QFrame.HLine") == 3
     assert (init.index("layout.addWidget(self._sub_box)")
             < init.index("layout.addWidget(sep_radios)")
-            < init.index("layout.addWidget(self._radio_weight)")
             < init.index("layout.addWidget(self._radio_tags)")
+            < init.index("layout.addWidget(self._radio_weight)")
             < init.index("layout.addWidget(sep_weight)")
             < init.index("in (self._radio_metadata, self._radio_library)"))
     # Note des sous-dossiers sous l'intro, au-dessus de tous les choix

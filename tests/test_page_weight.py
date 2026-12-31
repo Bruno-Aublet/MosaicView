@@ -9,7 +9,7 @@ Vérifié, sur de vrais CBZ :
   signalés ;
 - une BD où rien ne change n'est pas réécrite ;
 - une BD d'un autre format devient un CBZ sous un nom libre, seulement si elle
-  s'en trouve allégée ; livres et PDF protégés gardés ;
+  s'en trouve allégée ; livres, PDF et DjVu laissés de côté ;
 - ordre des pages, noms uniques, autres fichiers, commentaire et ComicInfo.xml ;
 - la boucle du lot (batch_page_weight_qt) : comptes, journal, annulation, disque
   plein ;
@@ -27,7 +27,6 @@ import sys
 import tarfile
 import tempfile
 import threading
-import time
 import types
 import zipfile
 from collections import Counter
@@ -391,22 +390,22 @@ def lot(tmp_path, trash, monkeypatch):
          "_BatchInterrupted", "_BatchCancelled", "_raise_if_batch_stopped",
          "_interruptible_zip_writer", "_start_batch_thread", "_claim_file", "log_line", "log_title",
          "_copy_pages_to_cbz", "_flat_names", "_unique_flat_name", "_normalized_page_bytes",
-         "_PDF_FILES_PER_ENGINE", "_name_and_size", "_write_system_files",
+         "_name_and_size", "_write_system_files",
          "_system_files_details", "_SYSTEM_FILES_LISTED"},
         log_text=log_text, format_file_size=lambda n: f"{n} o", os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
         contextlib=contextlib, exception_text=exception_text, _=_tr, _wt=_tr)
     ns = ast_loader.load(
         "batch_page_weight_qt.py",
         {"_run_compress_pages", "_write_log", "_comics_of", "_ComicNotRead", "_incomplete",
-         "_PdfEngine", "_all_light", "_copy_archive", "_compress_comic", "_COMIC_EXTS", "_BOOK_EXTS",
-         "_KEPT_BOOK", "_KEPT_NOT_LIGHTER", "_KEPT_PROTECTED"},
-        os=os, io=io, gc=gc, time=time, tempfile=tempfile, Image=Image, _=_tr,
+         "_all_light", "_copy_archive", "_compress_comic", "_COMIC_EXTS", "_LEFT_ASIDE_EXTS",
+         "_TO_CONVERT_EXTS", "_KEPT_BOOK", "_KEPT_NOT_LIGHTER", "_KEPT_TO_CONVERT"},
+        os=os, gc=gc, tempfile=tempfile, _=_tr,
         log_if_unexpected=lambda e: None, natural_key=natural_key, open_archive=open_archive, Original=Original,
         CompressedCbz=CompressedCbz, _list_7z_members=_list_7z_members,
         free_name_candidates=free_name_candidates, file_signature=utils.file_signature,
         estimate_archive_copy_size=utils.estimate_archive_copy_size,
         walk_without_links=utils.walk_without_links,
-        _pil_to_qimage=lambda *a: None, _emit_djvu_thumbnail=lambda *a: None, detect_archive_type=detect_archive_type,
+        detect_archive_type=detect_archive_type,
         compress_cbz_pages=compress_cbz_pages, format_file_size=lambda n: f"{n} o",
         zip_compression_kwargs=utils.zip_compression_kwargs, log_text=log_text,
         unique_log_path=unique_log_path, exception_text=exception_text,
@@ -422,16 +421,15 @@ def lot(tmp_path, trash, monkeypatch):
                                  "_batch_shutdown", "_raise_if_batch_stopped", "_claim_file",
                                  "_interruptible_zip_writer", "_start_batch_thread",
                                  "log_line", "log_title", "_copy_pages_to_cbz",
-                                 "_PDF_FILES_PER_ENGINE", "_name_and_size",
+                                 "_name_and_size",
                                  "_write_system_files")},
         OnlySystemFilesError=OnlySystemFilesError, system_files_of=system_files_of)
 
     def run_lot(limit=LIMIT, permanent=False):
-        files, books = ns["_comics_of"]([str(tmp_path)])
+        files, left_aside = ns["_comics_of"]([str(tmp_path)])
         ns["_run_compress_pages"](None, files, [str(tmp_path)],
-                                  {"get_mosaicview_temp_dir": lambda: str(logs),
-                                   "state": types.SimpleNamespace(renumber_mode=0)},
-                                  limit, permanent, books)
+                                  {"get_mosaicview_temp_dir": lambda: str(logs)},
+                                  limit, permanent, left_aside)
         for thread in list(batch["_batch_threads"]):
             thread.join(60)
             assert not thread.is_alive()
@@ -558,7 +556,7 @@ def test_light_is_decided_on_the_listed_weights(lot, monkeypatch):
     light = lot.ns["_all_light"]
     assert light("a.cbr", "CBR", [member(5), member(10)], 10)
     assert not light("a.cbr", "CBR", [member(5), member(11)], 10)
-    assert not light("a.djvu", "DJVU", [member(None)], 10)
+    assert not light("a.cbt", "CBT", [member(None)], 10)
     # CB7 : poids lus à part, le lecteur commun ne les donne pas
     for listed, expected in (({"01.jpg": 10}, True), ({"01.jpg": 11}, False), ({}, False)):
         monkeypatch.setitem(lot.ns, "_list_7z_members",
@@ -603,7 +601,7 @@ def test_books_are_left_alone_and_named_in_the_log(tmp_path, lot, trash):
 
 def test_result_that_is_not_lighter_leaves_the_original(tmp_path, trash):
     path = make(tmp_path, [("01.jpg", HEAVY_JPG)])
-    source = tmp_path / "a.pdf"
+    source = tmp_path / "a.cbr"
     source.write_bytes(b"x")
     result = run(path, original=Original(str(source), utils.file_signature(source), 1),
                  destination=str(tmp_path / "a.cbz"))
@@ -644,70 +642,33 @@ def test_unreadable_member_leaves_the_comic_alone(tmp_path, lot, trash, monkeypa
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.cbt", "logs"]
 
 
-@pytest.fixture
-def pdf(monkeypatch):
-    """Process PDF simulé : `answers` donne, par nom de fichier, les messages
-    qui suivent l'ouverture puis la conversion."""
-    fake = types.ModuleType("modules.qt.pdf_loading_qt")
-    fake.answers, fake.started, fake.killed = {}, [], []
-
-    class Queue:
-        def __init__(self): self.pending, self.path = [], None
-
-        def put(self, message):
-            if message[0] == "batch_open":
-                self.path = os.path.basename(message[1])
-            opened, converted = fake.answers[self.path]
-            self.pending += opened if message[0] == "batch_open" else [
-                m if m[0] != "batch_page" else ("batch_page", message[1][m[1]], *m[2:])
-                for m in converted]
-
-    def spawn():
-        queue = Queue()
-        fake.started.append(queue)
-        return "process", queue, queue
-    fake._spawn_pdf_process = spawn
-    fake._kill_pdf_process = lambda *engine: fake.killed.append(engine[1])
-    fake.read_pdf_message = lambda conn, _p, _t: conn.pending.pop(0) if conn.pending else None
-    fake.pdf_image_ext = lambda data: ".png" if data[:4] == b"\x89PNG" else ".jpg"
-    fake.pdf_page_error_text = lambda message: message[1]
-    monkeypatch.setitem(sys.modules, "modules.qt.pdf_loading_qt", fake)
-    return fake
-
-
-def pdf_pages(*pages, protected=False):
-    total = len(pages)
-    return ([("batch_ready", total, [1.0] * total, None, protected)],
-            [("batch_page", n, data, 0, n + 1, total) for n, data in enumerate(pages)] + [("done",)])
-
-
-def test_pdf_is_lightened_and_a_protected_one_is_kept(tmp_path, lot, trash, pdf):
-    for name, protected in (("a.pdf", False), ("b.pdf", True)):
-        (tmp_path / name).write_bytes(b"%PDF" + b"\0" * 500_000)
-        pdf.answers[name] = pdf_pages(HEAVY_JPG, LIGHT_PNG, protected=protected)
+def test_pdf_and_djvu_are_left_alone_and_named_in_the_log(tmp_path, lot, trash):
+    djvu = b"AT&TFORM\0\0\0\0DJVU" + b"\0" * 500_000
+    (tmp_path / "a.PDF").write_bytes(b"%PDF" + b"\0" * 500_000)
+    (tmp_path / "b.djvu").write_bytes(djvu)
+    (tmp_path / "c.djv").write_bytes(djvu)
+    # Un dossier qui n'a que ces formats n'a rien à traiter : le lot n'est pas lancé
+    assert lot.ns["_comics_of"]([str(tmp_path)]) == (
+        [], [str(tmp_path / n) for n in ("a.PDF", "b.djvu", "c.djv")])
+    (tmp_path / "d.cbr").write_bytes(djvu)      # reconnu sous l'extension d'une BD
+    zip_file(tmp_path / "e.cbz", [("01.jpg", HEAVY_JPG)])
     data, log = lot.run()
-    assert data["compressed_count"] == 2 and [name for name, _b in trash] == ["a.pdf"]
-    assert set(read(tmp_path / "a.cbz")) == set(read(tmp_path / "b.cbz")) == {"01.jpg", "02.png"}
-    assert "b.pdf: dialogs.batch_page_weight.kept_protected" in log and (tmp_path / "b.pdf").exists()
-    assert len(pdf.started) == 1 and pdf.killed == pdf.started
-
-
-def test_pdf_failures_leave_it_alone_and_do_not_reach_the_next_one(tmp_path, lot, trash, pdf):
-    ready = pdf_pages(HEAVY_JPG, HEAVY_JPG)
-    pdf.answers = {
-        "a.pdf": ([("batch_ready", None)], []),                                 # mot de passe
-        "b.pdf": (ready[0], [ready[1][0], ("page_error", "page 2"), ("done",)]),
-        "c.pdf": (ready[0], [ready[1][0], ("process_stopped",)]),
-        "d.pdf": ([("error", "abîmé")], []),
-        "e.pdf": pdf_pages(HEAVY_JPG),
-        "f.pdf": pdf_pages(HEAVY_JPG),                                          # plus léger que son CBZ
-    }
-    for name in pdf.answers:
-        (tmp_path / name).write_bytes(b"%PDF" + b"\0" * (10 if name == "f.pdf" else 500_000))
-    data, log = lot.run()
-    assert (data["errors_count"], data["compressed_count"], data["unchanged_count"]) == (4, 1, 1)
+    assert (data["total"], data["compressed_count"], data["unchanged_count"],
+            data["errors_count"]) == (2, 1, 1, 0)
+    for name in ("a.PDF", "b.djvu", "c.djv", "d.cbr"):
+        assert f"{name}: dialogs.batch_page_weight.kept_to_convert" in log
     assert sorted(p.name for p in tmp_path.iterdir() if p.is_file()) == [
-        "a.pdf", "b.pdf", "c.pdf", "d.pdf", "e.cbz", "f.pdf"]
-    assert "f.pdf: dialogs.batch_page_weight.kept_not_lighter" in log
+        "a.PDF", "b.djvu", "c.djv", "d.cbr", "e.cbz"]
+    assert [name for name, _b in trash] == ["e.cbz"]
+
+
+def test_lot_counts_a_comic_whose_cbz_would_not_be_lighter(tmp_path, lot, trash):
+    # Page unie : très lourde, mais presque rien une fois compressée par le ZIP
+    page = encoded(Image.new("RGB", (1000, 1500), "white"), "BMP")
+    with zipfile.ZipFile(tmp_path / "a.cbr", "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("01.bmp", page)
+    data, log = lot.run()
+    assert (data["compressed_count"], data["unchanged_count"], data["errors_count"]) == (0, 1, 0)
     assert (data["light_count"], data["not_lighter_count"]) == (0, 1)
-    assert len(pdf.started) == 3 and pdf.killed == pdf.started
+    assert "a.cbr: dialogs.batch_page_weight.kept_not_lighter" in log and trash == []
+    assert (tmp_path / "a.cbr").exists() and not (tmp_path / "a.cbz").exists()

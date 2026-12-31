@@ -219,6 +219,9 @@ def _populate_file_menu(menu: QMenu, callbacks: dict):
     batch_menu = _add_submenu(menu, _("menu.batch_convert"), enabled=canvas_empty)
     _add_action(batch_menu, _("menu.batch_all_to_cbz"), callbacks.get("batch_convert_all_to_cbz"))
     batch_menu.addSeparator()
+    # Même ordre que la fenêtre des traitements par lot (batch_drop_dialog_qt)
+    _add_action(batch_menu, _("menu.batch_check_extensions"), callbacks.get("batch_check_extensions"))
+    batch_menu.addSeparator()
     _add_action(batch_menu, _("menu.batch_cbr_to_cbz"), callbacks.get("batch_convert_cbr_to_cbz"))
     _add_action(batch_menu, _("menu.batch_cb7_to_cbz"), callbacks.get("batch_convert_cb7_to_cbz"))
     _add_action(batch_menu, _("menu.batch_cbt_to_cbz"), callbacks.get("batch_convert_cbt_to_cbz"))
@@ -226,11 +229,9 @@ def _populate_file_menu(menu: QMenu, callbacks: dict):
     _add_action(batch_menu, _("menu.batch_pdf_to_cbz"), callbacks.get("batch_convert_pdf_to_cbz"))
     _add_action(batch_menu, _("menu.batch_img_to_cbz"), callbacks.get("batch_convert_img_to_cbz"))
     batch_menu.addSeparator()
-    _add_action(batch_menu, _("menu.batch_check_extensions"), callbacks.get("batch_check_extensions"))
-    batch_menu.addSeparator()
     _add_action(batch_menu, _("menu.batch_recompress"), callbacks.get("batch_recompress_cbz"))
-    _add_action(batch_menu, _("menu.batch_page_weight"), callbacks.get("batch_compress_pages"))
     _add_action(batch_menu, _("menu.batch_page_tags"), callbacks.get("batch_remove_tags"))
+    _add_action(batch_menu, _("menu.batch_page_weight"), callbacks.get("batch_compress_pages"))
     menu.addSeparator()
 
     _add_action(menu, _("buttons.print_all"), callbacks.get("print_all"), "Ctrl+P",

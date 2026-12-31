@@ -9,7 +9,7 @@ Architecture :
   - modules/          : modules logique métier (state, entries, localization…)
 """
 
-__version__ = "1.12.2"
+__version__ = "1.12.3"
 
 import sys
 import os
@@ -1300,7 +1300,9 @@ def main():
     import os
     import faulthandler
     if sys.stderr is not None:
-        faulthandler.enable()  # DEBUG: pile Python en cas de crash natif
+        # Pile Python en cas de plantage natif ; jamais celle des autres threads
+        # (voir error_log._open_crash_buffer)
+        faulthandler.enable(all_threads=False)
     os.environ["QT_LOGGING_RULES"] = "qt.text.font.db=false"
 
     app = QApplication(sys.argv)

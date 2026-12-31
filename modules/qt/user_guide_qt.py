@@ -21,7 +21,9 @@ from PySide6.QtWidgets import (
     QScrollArea, QWidget, QFrame, QSizePolicy, QTextBrowser,
 )
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtGui import (
+    QColor, QDesktopServices, QFont, QIcon, QTextCharFormat, QTextCursor,
+)
 
 from modules.qt.file_picker_qt import ask_directory, ask_save_file, file_filter
 from modules.qt.localization import _
@@ -75,9 +77,24 @@ def _section_text(content_key):
     return _(content_key)
 
 
+# Textes dont la deuxième ligne est un avertissement, affiché en gras et en
+# rouge. La ligne est repérée par sa position : aucun mot n'est commun à toutes
+# les langues.
+_WARNING_TEXTS = ("help.batch_page_tags_content", "help.batch_page_weight_content")
+_WARNING_LINE = 1
+
+
+def _warning_line(content_key):
+    """Numéro de la ligne d'avertissement d'une section simple (la première
+    clé si elle en a plusieurs), None si elle n'en a pas."""
+    first_key = content_key[0] if isinstance(content_key, tuple) else content_key
+    return _WARNING_LINE if first_key in _WARNING_TEXTS else None
+
+
 class _SelectableText(QTextBrowser):
-    def __init__(self, text: str, parent=None):
+    def __init__(self, text: str, parent=None, warning_line=None):
         super().__init__(parent)
+        self._warning_line = warning_line
         self.setOpenExternalLinks(False)
         self.setOpenLinks(False)
         self.anchorClicked.connect(lambda url: QDesktopServices.openUrl(url))
@@ -91,9 +108,24 @@ class _SelectableText(QTextBrowser):
         self.document().setDocumentMargin(0)
         self.setContentsMargins(0, 0, 0, 0)
         self._apply_theme()
-        self.setPlainText(text)
+        self._set_text(text)
         self._adjust_height()
         self.document().contentsChanged.connect(self._adjust_height)
+
+    def _set_text(self, text: str):
+        # setPlainText donne à tout le texte le format du curseur : laissé dans
+        # l'avertissement par un clic, il mettrait toute la section en rouge
+        self.setTextCursor(QTextCursor(self.document()))
+        self.setPlainText(text)
+        if self._warning_line is None:
+            return
+        cursor = QTextCursor(self.document().findBlockByNumber(self._warning_line))
+        cursor.movePosition(QTextCursor.EndOfBlock, QTextCursor.KeepAnchor)
+        fmt = QTextCharFormat()
+        fmt.setFontWeight(QFont.Bold)
+        # Rouge du thème, lisible sur fond clair comme sur fond sombre
+        fmt.setForeground(QColor(get_current_theme()["memory_red"]))
+        cursor.mergeCharFormat(fmt)
 
     def _apply_theme(self):
         theme = get_current_theme()
@@ -107,7 +139,7 @@ class _SelectableText(QTextBrowser):
 
     def retranslate(self, text: str):
         self._apply_theme()
-        self.setPlainText(text)
+        self._set_text(text)
 
     def _adjust_height(self):
         doc_h = int(self.document().size().height()) + 4
@@ -687,7 +719,8 @@ class _HelpDialog(AppWindowMixin, QDialog):
                                                   self._open_full_7zip)
             else:
                 pady = (5, 10) if title_key == "help.credits" else (0, 10)
-                w = _SelectableText(_section_text(content_key))
+                w = _SelectableText(_section_text(content_key),
+                                    warning_line=_warning_line(content_key))
                 w.setContentsMargins(20, pady[0], 20, pady[1])
                 section.add_widget(w)
                 sw = {"text": (w, content_key)}

@@ -788,6 +788,13 @@ def make_thread_excepthook(journal, previous):
 _CRASH_TITLE_KEYS = {"app": "error_log.entry.crash_app",
                      "pdf": "error_log.entry.crash_pdf"}
 
+# RPC_E_WRONG_THREAD sans pile Python : exception levée et rattrapée par
+# Windows dans ses propres threads (fenêtre de fichiers ouverte par l'assistant
+# d'impression, dans notre process). Suivie d'une pile, elle est gardée.
+_HARMLESS_CRASH_RE = re.compile(
+    r"^Windows fatal exception: code 0x8001010e\s*(?=^Windows fatal exception: |^Fatal Python error: |\Z)",
+    re.MULTILINE)
+
 
 def _crash_name(kind, pid, version):
     safe_version = re.sub(r"[^0-9A-Za-z.]", "_", version or "?")
@@ -819,7 +826,11 @@ def _open_crash_buffer(folder, kind, version):
     # (fichier d'un process précédent de même pid, pas encore ramassé)
     _crash_file = open(path, "a", encoding="utf-8", errors="replace")
     _hide(path)
-    faulthandler.enable(file=_crash_file, all_threads=True)
+    # Pile du seul thread en cause : faulthandler se déclenche aussi pour des
+    # exceptions que Windows gère lui-même (_HARMLESS_CRASH_RE), et lit alors
+    # les piles sans arrêter les threads. Avec all_threads=True, il lirait
+    # celle d'un thread en train de travailler, et ferait planter le process.
+    faulthandler.enable(file=_crash_file, all_threads=False)
     atexit.register(_close_crash_buffer, path)
     return path
 
@@ -842,7 +853,8 @@ def collect_crash_buffers(folder=None):
     """Verse dans le journal la trace des fichiers de secours laissés par un
     process qui a planté, puis les supprime. Un fichier encore ouvert par un
     process vivant (dont le nôtre) ne peut pas être supprimé : il est laissé.
-    Un fichier vide (process arrêté sans plantage) est seulement supprimé.
+    Un fichier vide (process arrêté sans plantage), ou qui ne contient que des
+    exceptions sans gravité (_HARMLESS_CRASH_RE), est seulement supprimé.
     Ne lève jamais."""
     try:
         folder = folder or log_dir()
@@ -862,6 +874,7 @@ def collect_crash_buffers(folder=None):
             os.remove(path)
         except OSError:
             continue  # process encore vivant (fichier ouvert), ou déjà ramassé par un autre
+        text = _HARMLESS_CRASH_RE.sub("", text)
         if text.strip():
             title = _text(_CRASH_TITLE_KEYS.get(kind, "error_log.entry.crash_other"))
             append_entry(title, text, folder=folder, version=version, pid=pid, when=when)

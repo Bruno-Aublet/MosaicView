@@ -16,6 +16,7 @@
 start() n'est pas appelée ici : elle installerait les hooks et faulthandler
 dans le process des tests. Ses éléments sont testés un par un.
 """
+import ast
 import collections
 import datetime
 import multiprocessing
@@ -182,6 +183,52 @@ def test_crash_buffer_is_collected_with_its_header_then_removed(tmp_path):
     assert "error_log.entry.crash_pdf" in header and "MosaicView 1.8.12" in header
     assert "('pid', 4242)" in header
     assert "Access violation" in entries[0][1]
+
+
+_HARMLESS = "Windows fatal exception: code 0x8001010e\n\n"
+
+
+def test_crash_buffer_with_only_harmless_exceptions_writes_nothing(tmp_path):
+    """Exceptions que Windows lève et rattrape dans ses propres threads : pas
+    un plantage."""
+    path = tmp_path / error_log._crash_name("app", 4242, "1.8.12")
+    path.write_text(_HARMLESS * 3, encoding="utf-8")
+    error_log.collect_crash_buffers(str(tmp_path))
+    assert not path.exists()
+    assert error_log.existing_log_path(str(tmp_path)) is None
+
+
+def test_real_crash_among_harmless_exceptions_is_kept(tmp_path):
+    """Seules les exceptions sans pile sont retirées : un plantage, et une
+    exception du même code suivie d'une pile Python, restent."""
+    stack = 'Stack (most recent call first):\n  File "a.py", line 1 in f\n'
+    with_stack = _HARMLESS + stack
+    crash = "Windows fatal exception: access violation\n\n" + stack
+    path = tmp_path / error_log._crash_name("app", 4242, "1.8.12")
+    path.write_text(_HARMLESS * 2 + with_stack + _HARMLESS + crash + _HARMLESS, encoding="utf-8")
+    error_log.collect_crash_buffers(str(tmp_path))
+    entries = _entries(tmp_path)
+    assert len(entries) == 1
+    assert entries[0][1].count("0x8001010e") == 1
+    assert entries[0][1].count("access violation") == 1
+    assert entries[0][1].count("Stack (most recent call first)") == 2
+
+
+def test_faulthandler_never_reads_the_other_threads():
+    """all_threads=True (valeur par défaut) lit la pile de threads en train de
+    travailler, à chaque exception que Windows gère lui-même : plantage."""
+    root = Path(__file__).resolve().parent.parent
+    calls = []
+    for path in [root / "MosaicView.py", *(root / "modules").rglob("*.py")]:
+        source = path.read_text(encoding="utf-8")
+        if "faulthandler" not in source:
+            continue
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "faulthandler.enable":
+                calls.append(path.name)
+                values = [kw.value for kw in node.keywords if kw.arg == "all_threads"]
+                assert [ast.unparse(v) for v in values] == ["False"], f"{path.name}:{node.lineno}"
+    assert sorted(calls) == ["MosaicView.py", "error_log.py"]
 
 
 @pytest.mark.skipif(os.name != "nt", reason="fichier ouvert non supprimable : propre à Windows")

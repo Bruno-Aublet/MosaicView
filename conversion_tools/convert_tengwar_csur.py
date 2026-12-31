@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import os
+import unicodedata
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODE_SCRIPT = os.path.join(BASE, 'glaemscribe_js', 'transcribe.js')
@@ -70,7 +71,7 @@ PRESERVE_RE = re.compile(
     r'|Ctrl|Alt|Shift'                                 # modificateurs clavier (Ctrl seul : nom de touche keys.ctrl)
     r'|(?<![A-Za-z])X(?![A-Za-z])'                    # X isolé (X18+)
     r'|\*'                                              # astérisque (filtres fichiers)
-    r'|[↷↶⇄⇅⤺⤻↻↺←→«»©×•⚠️✓…–—−≠≥≤☠°]'            # symboles UI (· exclu : géré par Glaemscribe)
+    r'|[↷↶⇄⇅⤺⤻↻↺←→►▼☀🌙«»©×•⚠️✓…–—−≠≥≤☠°]'            # symboles UI (· exclu : géré par Glaemscribe)
     r'|️'                                         # sélecteur variation emoji
     r'|[/\-_.,;:!()\[\]{}@#%&*+=<>?|\\]'              # ponctuation ASCII
     r'|\n'                                             # sauts de ligne
@@ -79,7 +80,47 @@ PRESERVE_RE = re.compile(
 )
 
 
+# Caractère que Glaemscribe met à la place d'une lettre inconnue du mode
+UNKNOWN = '☠'
+
+
+def _strip_accents(word):
+    return ''.join(c for c in unicodedata.normalize('NFD', word)
+                   if not unicodedata.combining(c))
+
+
+def _nearest_letters(word):
+    """Lettres absentes d'un des modes elfiques (z en sindarin, j et yy en
+    quenya) remplacées par les plus proches."""
+    word = _strip_accents(word).translate(str.maketrans('jJzZ', 'yYsS'))
+    return re.sub(r'([yY])[yY]', r'\1', word)
+
+
 def transcribe_batch(texts, mode):
+    """Transcrit une liste de textes. Un mot étranger que le mode ne sait pas
+    écrire (nom de langue accentué…) est réécrit avec des lettres plus
+    simples, sans ses accents puis avec les lettres les plus proches : sans
+    cela, Glaemscribe mettrait une tête de mort à la place de ses lettres."""
+    texts = list(texts)
+    results = _run_glaemscribe(texts, mode)
+    for simplify in (_strip_accents, _nearest_letters):
+        failed = [i for i, r in enumerate(results) if UNKNOWN in r]
+        if not failed:
+            break
+        words = sorted({w for i in failed for w in texts[i].split()})
+        bad = {w for w, r in zip(words, _run_glaemscribe(words, mode)) if UNKNOWN in r}
+        for i in failed:
+            texts[i] = ''.join(simplify(p) if p in bad else p
+                               for p in re.split(r'(\s+)', texts[i]))
+        for i, r in zip(failed, _run_glaemscribe([texts[i] for i in failed], mode)):
+            results[i] = r
+    remaining = [t for t, r in zip(texts, results) if UNKNOWN in r]
+    if remaining:
+        print(f"Caractères inconnus de Glaemscribe ({mode}) : {ascii(remaining)}")
+    return results
+
+
+def _run_glaemscribe(texts, mode):
     """Appelle Node.js pour transcrire une liste de textes."""
     result = subprocess.run(
         ['node', NODE_SCRIPT, mode, CHARSET],

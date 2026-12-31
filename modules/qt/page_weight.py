@@ -72,11 +72,10 @@ class CompressedCbz:
 class Original:
     """BD de l'utilisateur dont le CBZ lu est la copie de travail, ou un ZIP
     sous une autre extension que .cbz. signature : utils.file_signature relevée
-    avant la lecture de ses pages ; keep : ne jamais la supprimer."""
+    avant la lecture de ses pages."""
     path: str
     signature: tuple
     size: int
-    keep: bool = False
 
 
 @dataclass
@@ -272,7 +271,7 @@ def compress_cbz_pages(path, target_bytes, find_reference, open_writer, *, perma
         return result
     result.system_files = system_files
     result.after = os.path.getsize(destination)
-    if not replaced and not original.keep:
+    if not replaced:
         try:
             delete_source(target, original.path, permanent=permanent,
                           source_signature=original.signature)
