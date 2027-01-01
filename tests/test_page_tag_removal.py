@@ -4,7 +4,9 @@ de vraies archives CBZ, CBT et CB7.
 
 - une page n'est retirée que si elle est identique à l'octet près, quels que
   soient son nom et sa place ;
-- une BD sans tag, ou faite seulement de tags, reste intacte ;
+- une BD sans tag reste intacte ; une BD faite seulement de tags est supprimée
+  entièrement, sauf si elle contient un autre fichier que ceux qui accompagnent
+  une BD, si un fichier ne se lit pas, ou si des pages manquent peut-être ;
 - un CBZ est remplacé sous son nom, une BD d'un autre format devient un CBZ, et
   l'original n'est supprimé qu'ensuite ;
 - ComicInfo.xml suit les pages qui restent ;
@@ -28,13 +30,14 @@ import ast_loader
 import pytest
 from PIL import Image
 
-from modules.qt import page_tag_removal, page_tags, utils
+from modules.qt import page_tag_removal, page_tags, removed_tags, utils
 from modules.qt.archive_members import _get_7z_exe, open_archive
 from modules.qt.archive_names import IMAGE_EXTS, natural_key
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.batch_claims import BatchClaims, free_name_candidates
 from modules.qt.comic_info import comic_info_without_pages
 from modules.qt.page_tag_removal import remove_tags
+from modules.qt.removed_tags import RemovedTags
 from modules.qt.system_files import OnlySystemFilesError
 from modules.qt.temp_files import exception_text, log_text, unique_log_path
 
@@ -77,7 +80,8 @@ BATCH = ast_loader.load(
      "_BatchInterrupted", "_BatchCancelled", "_raise_if_batch_stopped",
      "_interruptible_zip_writer", "_start_batch_thread", "_claim_file", "log_line", "log_title",
      "_copy_pages_to_cbz", "_flat_names", "_unique_flat_name", "_normalized_page_bytes",
-     "_name_and_size", "_write_system_files", "_system_files_details", "_SYSTEM_FILES_LISTED"},
+     "_name_and_size", "_write_system_files", "write_sections", "_system_files_details",
+     "_SYSTEM_FILES_LISTED"},
     log_text=log_text, format_file_size=lambda n: f"{n} o", os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
     contextlib=contextlib, exception_text=exception_text, _=_tr, _wt=_tr)
 
@@ -225,12 +229,50 @@ def test_permanent_delete_never_uses_the_recycle_bin(tmp_path, trash):
     assert len(members_of(tmp_path / "b.cbz")) == 1
 
 
-def test_comic_made_only_of_tags_is_left_alone(tmp_path, trash):
-    path = zip_file(tmp_path / "a.cbz", [("001.jpg", TAG), ("002.png", OTHER_TAG),
-                                         ("ComicInfo.xml", b"<a/>")])
+@pytest.mark.parametrize("make, name", [(zip_file, "a.cbz"), (tar_file, "a.cbt"),
+                                        (seven_file, "a.cb7")])
+@pytest.mark.parametrize("permanent", [False, True])
+def test_comic_made_only_of_tags_is_deleted(tmp_path, trash, make, name, permanent):
+    path = make(tmp_path / name, [("001.jpg", TAG), ("002.png", OTHER_TAG),
+                                  ("ComicInfo.xml", b"<a/>"), ("Aaaa.nfo", b"Aaaa")])
     before = open(path, "rb").read()
+    result = run(path, permanent=permanent)
+    assert result.deleted and sorted(result.removed) == ["001.jpg", "002.png"]
+    assert result.before == len(before) and result.after == 0
+    assert list(tmp_path.iterdir()) == []
+    assert trash == ([] if permanent else [(name, before)])
+
+
+@pytest.mark.parametrize("other", ["Aaaa.pdf", "Aaaa.cbz", "Aaaa.xyz", "Aaaa"])
+def test_comic_with_tags_and_another_document_only_loses_its_tags(tmp_path, trash, other):
+    path = zip_file(tmp_path / "a.cbz", [("001.jpg", TAG), (other, b"Aaaa")])
     result = run(path)
-    assert result.only_tags and not result.removed
+    assert not result.deleted and result.removed == ("001.jpg",)
+    assert members_of(path) == [(other, b"Aaaa")]
+
+
+def test_comic_made_of_tags_with_an_unreadable_file_is_kept(tmp_path, trash):
+    path = zip_file(tmp_path / "a.cbz", [("001.jpg", TAG), ("ComicInfo.xml", b"<Aaaa/>")])
+    damaged = open(path, "rb").read().replace(b"<Aaaa/>", b"<Aaab/>")
+    with open(path, "wb") as f:
+        f.write(damaged)
+    with pytest.raises(Exception):
+        run(path)
+    assert open(path, "rb").read() == damaged and trash == []
+
+
+def test_comic_made_of_tags_but_much_heavier_than_them_is_kept(tmp_path, trash):
+    """Des pages que la liste de l'archive ne cite plus s'y trouvent peut-être."""
+    path = str(tmp_path / "a.cbz")
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("001.jpg", TAG)
+        zf.fp.seek(zf.start_dir)
+        zf.fp.write(b"x" * 200_000)
+        zf.start_dir = zf.fp.tell()
+        zf.writestr("002.jpg", TAG)
+    before = open(path, "rb").read()
+    with pytest.raises(page_tag_removal.ContentMissingError):
+        run(path)
     assert open(path, "rb").read() == before and trash == []
 
 
@@ -244,11 +286,10 @@ def test_system_files_go_even_without_a_tag(tmp_path, trash, make, name):
     assert [n for n, _data in trash] == [name]
 
 
-def test_comic_made_of_tags_and_system_files_keeps_its_tags(tmp_path, trash):
+def test_comic_made_of_tags_and_system_files_is_deleted(tmp_path, trash):
     path = zip_file(tmp_path / "a.cbz", [("001.jpg", TAG), ("__MACOSX/._001.jpg", b"x")])
-    result = run(path)
-    assert result.only_tags and not result.removed and len(result.system_files) == 1
-    assert members_of(path) == [("001.jpg", TAG)]
+    assert run(path).deleted
+    assert not os.path.exists(path) and [n for n, _data in trash] == ["a.cbz"]
 
 
 def test_comic_made_only_of_system_files_is_refused(tmp_path, trash):
@@ -366,9 +407,11 @@ class _Signals:
 
 
 @pytest.fixture
-def lot(tmp_path):
+def lot(tmp_path, tmp_path_factory, monkeypatch):
     """run(permanent) : lot exécuté sur les BD de tmp_path ; rend (données du
     résumé, texte du journal)."""
+    kept = str(tmp_path_factory.mktemp("kept"))
+    monkeypatch.setattr(removed_tags, "get_mosaicview_temp_dir", lambda: kept)
     logs = tmp_path / "logs"
     logs.mkdir()
     summaries = []
@@ -386,11 +429,11 @@ def lot(tmp_path):
     ns = ast_loader.load(
         "batch_page_tags_qt.py",
         {"_run_remove_tags", "_write_log", "_comics_of", "_COMIC_EXTS", "_COMIC_KINDS",
-         "_KEPT_ONLY_TAGS", "_KEPT_OTHER_FORMAT"},
+         "_KEPT_OTHER_FORMAT"},
         os=os, gc=gc, _=_tr, log_if_unexpected=lambda e: None, natural_key=natural_key,
         free_name_candidates=free_name_candidates, walk_without_links=utils.walk_without_links,
         detect_archive_type=detect_archive_type, remove_tags=remove_tags,
-        tag_index=lambda: (TAGS, 1), log_text=log_text, unique_log_path=unique_log_path,
+        tag_index=lambda: (TAGS, 1), unique_log_path=unique_log_path, RemovedTags=RemovedTags,
         exception_text=exception_text, zip_compression_kwargs=utils.zip_compression_kwargs,
         get_config_manager=lambda: types.SimpleNamespace(get_zip_compression_level=lambda: 0),
         QApplication=types.SimpleNamespace(processEvents=lambda: None),
@@ -402,7 +445,8 @@ def lot(tmp_path):
         **{n: BATCH[n] for n in ("_failure_text", "_is_disk_full", "_stop_for_disk_full",
                                  "_claim_file", "_interruptible_zip_writer",
                                  "_start_batch_thread", "log_line", "log_title",
-                                 "_copy_pages_to_cbz", "_name_and_size", "_write_system_files")})
+                                 "_copy_pages_to_cbz", "_name_and_size", "_write_system_files",
+                                 "write_sections")})
 
     def run_lot(permanent=False):
         ns["_run_remove_tags"](None, ns["_comics_of"]([str(tmp_path)]), [str(tmp_path)],
@@ -424,16 +468,20 @@ def test_lot_counts_each_comic_and_logs_what_it_removed(tmp_path, lot, trash):
     (tmp_path / "f.pdf").write_bytes(b"%PDF-1.4")
     data, log = lot.run()
     assert {k: data[k] for k in ("total", "cleaned_count", "pages_count", "unchanged_count",
-                                 "converted_count", "only_tags_count")} == {
-        "total": 5, "cleaned_count": 2, "pages_count": 3, "unchanged_count": 2,
-        "converted_count": 1, "only_tags_count": 1}
+                                 "converted_count", "deleted", "not_done", "cancelled")} == {
+        "total": 5, "cleaned_count": 2, "pages_count": 3, "unchanged_count": 1,
+        "converted_count": 1, "deleted": ["d.cbz"], "not_done": [], "cancelled": False}
     assert 0 < data["after"] < data["before"]
-    assert sorted(name for name, _data in trash) == ["a.cbz", "b.cbt"]
+    assert sorted(name for name, _data in trash) == ["a.cbz", "b.cbt", "d.cbz"]
     for line in ("a.cbz: 2.jpg", "a.cbz: 3.png", "b.cbt: 2.jpg", "e.cbz: ",
-                 "d.cbz: dialogs.batch_page_tags.kept_only_tags",
-                 "dialogs.page_tags.damaged_tags count=1"):
+                 "deleted_comics", "- d.cbz", "dialogs.page_tags.damaged_tags count=1"):
         assert line in log
+    # Une BD sans tag est comptée, jamais citée
+    assert "c.cbz" not in log
     assert data["errors_count"] == 2
+    # Fenêtre « Tags supprimés » : la BD supprimée entièrement compte aussi
+    kept = data["removed_tags"]
+    assert [(t.count, kept.read(t.content)) for t in kept.tags()] == [(3, TAG), (1, OTHER_TAG)]
 
 
 def test_lot_says_when_the_original_could_not_be_deleted(tmp_path, lot, monkeypatch):
@@ -453,8 +501,8 @@ def test_cancelled_lot_leaves_the_current_comic_alone(tmp_path, lot, trash):
     def cancel(_name):
         lot.prog.cancel_event.set()
     lot.prog.set_filename = cancel
-    lot.ns["_run_remove_tags"](None, [path], [str(tmp_path)],
-                               {"get_mosaicview_temp_dir": lambda: str(tmp_path / "logs")}, False)
-    for thread in list(BATCH["_batch_threads"]):
-        thread.join(60)
+    data, log = lot.run()
     assert open(path, "rb").read() == before and trash == []
+    # Le résumé s'affiche, et le journal cite la BD non traitée
+    assert data["cancelled"] and data["not_done"] == ["a.cbz"] and data["total"] == 0
+    assert "cancelled_line" in log and "- a.cbz" in log

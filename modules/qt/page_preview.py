@@ -5,8 +5,9 @@ qualité.
 
 Aucune dépendance Qt, rien n'est jamais écrit sur le disque. La compression est
 celle de la commande qui suivra : page_weight pour le lot « Réduire le poids des
-pages des BD » (ComicPages), target_size ou image_ops pour « Convertir ou
-compresser » (DocumentPages).
+pages des BD » (ComicPages), page_cleaning pour « Nettoyer et alléger les BD »
+(CleanedPages), target_size ou image_ops pour « Convertir ou compresser »
+(DocumentPages).
 
 Une source de pages :
   open()                          nombre de pages et page montrée en premier
@@ -33,12 +34,15 @@ from modules.qt.entries import page_size
 from modules.qt.image_ops import convert_image_data
 from modules.qt.localization import _
 from modules.qt.page_weight import examine_page, lighten_page
-from modules.qt.target_size import ABOVE, convert_page_to_target, page_count, reference_size
+from modules.qt.target_size import (ABOVE, START_QUALITY, convert_page_to_target, page_count,
+                                    reference_size)
 
 # Pages d'une archive lues pour connaître la forme d'une page simple. Le lot les
 # lit toutes ; quelques-unes, réparties dans la BD, donnent la même forme sans
 # faire attendre
 _SAMPLE_PAGES = 7
+# Davantage quand les dimensions décident aussi si une page est inhabituelle
+_SAMPLE_PAGES_SIZE = 15
 
 # Délai de réponse du process PDF pour une page
 _PDF_TIMEOUT = 120
@@ -50,6 +54,9 @@ COMPRESSED = "compressed"        # dans le poids maximum, ou à la qualité choi
 TOO_HEAVY = "above"              # compressée, encore au-dessus
 UNCHANGED = "unchanged"          # trop lourde, mais la compresser ne l'allégerait pas
 FAILED = "failed"                # échec (PreviewResult.failure)
+SMALL = "small"                  # déjà assez petite et assez légère : non modifiée
+TAG = "tag"                      # page d'un tag enregistré : elle sera supprimée
+UNUSUAL = "unusual"              # dimensions inhabituelles : l'utilisateur sera consulté
 
 
 class PreviewError(Exception):
@@ -84,13 +91,16 @@ class PreviewPage:
 class PreviewResult:
     """data : octets de la page compressée, None si elle reste telle quelle.
     pages, limit : nombre de pages de l'image, et poids auquel elle a droit.
-    failure, format : échec de image_ops.convert_image_data et format visé."""
+    failure, format : échec de image_ops.convert_image_data et format visé.
+    asked : résultat sous réserve de la réponse de l'utilisateur, consulté à la
+    fin du lot."""
     outcome: str
     data: bytes = None
     pages: int = 1
     limit: int = 0
     failure: dict = None
     format: str = ""
+    asked: bool = False
 
 
 def _size_of(data):
@@ -126,6 +136,8 @@ def _sample(count, wanted=_SAMPLE_PAGES):
 class ComicPages:
     """Pages d'une BD du lot « Réduire le poids des pages des BD »."""
 
+    _SAMPLE = _SAMPLE_PAGES
+
     def __init__(self, path, find_reference, should_stop):
         """find_reference : voir target_size.reference_size. should_stop() :
         lecture à abandonner."""
@@ -134,6 +146,8 @@ class ComicPages:
         self._should_stop = should_stop
         self._kind = None
         self._names = []
+        self._sizes = []            # poids annoncés, None si inconnu
+        self._tags = frozenset()    # rangs des tags, hors de la recherche d'une page simple
         self._ref_size = None       # connue à la première compression
         self._pdf = None            # (process, file d'entrée, canal de sortie)
         self._pdf_first = None      # première page d'un PDF, lue par open()
@@ -160,6 +174,7 @@ class ComicPages:
             listed = {}
             _list_7z_members(self._path, listed)
             sizes = [listed.get(name) for name in self._names]
+        self._sizes = sizes
         return len(pages), _heaviest(sizes)
 
     @staticmethod
@@ -193,8 +208,8 @@ class ComicPages:
         """Dimensions d'une page simple (celles d'un PDF : _read_pdf)."""
         sizes = []
         with open_archive(self._path, self._kind) as archive:
-            members = self._images(archive)
-            for i in _sample(len(members)):
+            members = [m for i, m in enumerate(self._images(archive)) if i not in self._tags]
+            for i in _sample(len(members), self._SAMPLE):
                 if self._should_stop():
                     raise PreviewStopped()
                 try:
@@ -249,6 +264,100 @@ class ComicPages:
             from modules.qt.pdf_loading_qt import _kill_pdf_process
             engine, self._pdf = self._pdf, None
             _kill_pdf_process(*engine)
+
+
+class CleanedPages(ComicPages):
+    """Pages d'une BD du lot « Nettoyer et alléger les BD » : tags signalés,
+    dimensions réduites, puis poids. La page montrée en premier est la plus
+    lourde parmi celles qui ne sont ni un tag ni de dimensions inhabituelles."""
+
+    _SAMPLE = _SAMPLE_PAGES_SIZE
+
+    def __init__(self, path, find_reference, should_stop, steps, load_tags):
+        """steps : page_cleaning.CleaningSteps, sans son poids, donné à chaque
+        compression. load_tags() : page_tags.TagIndex, None pour garder les
+        tags ; appelée dans le thread de l'aperçu."""
+        super().__init__(path, find_reference, should_stop)
+        self._steps = steps
+        self._load_tags = load_tags
+
+    def open(self):
+        from modules.qt.page_tag_removal import _tag_positions
+        count, heaviest = super().open()
+        if self._kind == "DJVU":
+            raise PreviewError(lambda: _("dialogs.batch_page_weight.kept_to_convert"))
+        tags = self._load_tags()
+        if tags is not None:
+            with open_archive(self._path, self._kind) as archive:
+                self._tags = frozenset(_tag_positions(archive, self._images(archive), tags))
+        return count, self._first_shown(count, heaviest)
+
+    def _first_shown(self, count, heaviest):
+        """Rang de la page montrée en premier ; à défaut de page habituelle, la
+        plus lourde de celles qui ne sont pas un tag."""
+        ranks = [i for i in range(count) if i not in self._tags]
+        if not ranks:
+            return heaviest
+        if not any(self._sizes[i] is None for i in ranks):
+            ranks.sort(key=lambda i: -self._sizes[i])
+        if not (self._steps.dimension and self._steps.detect):
+            return ranks[0]
+        self._ref_size = self._reference()
+        for i in ranks:
+            if self._should_stop():
+                raise PreviewStopped()
+            try:
+                size = _size_of(self.read(i).data)
+            except Exception:
+                continue    # repli : page illisible, une autre est montrée
+            if size and not self._case(size).questions():
+                return i
+        return ranks[0]
+
+    def _case(self, size):
+        """Questions que pose une page de cette taille, seule."""
+        from modules.qt.page_multiples import WIDTH, PagesCase
+        target = self._steps.dimension
+        targets = (target, None) if self._steps.axis == WIDTH else (None, target)
+        return PagesCase({0: size}, {0: ""}, self._ref_size, targets, shrink_only=True)
+
+    def compress(self, page, target_bytes, should_stop):
+        from modules.qt.page_cleaning import CleanedCbz, _changed_page, _Plan
+        from modules.qt.page_dimensions import _examine, _reduced_size
+        from modules.qt.page_multiples import single_page
+        if page.index in self._tags:
+            return PreviewResult(TAG)
+        if not self._steps.dimension:
+            return super().compress(page, target_bytes, should_stop)
+        if self._ref_size is None:
+            self._ref_size = self._reference()
+        info = _examine(page.name, page.data)
+        ref, multiple, asked = self._ref_size, 1, False
+        if info.size and ref and self._steps.detect:
+            case = self._case(info.size)
+            if case.questions():
+                return PreviewResult(UNUSUAL)
+            multiple = case.multiples()[0].get(self._steps.axis, 0)
+            asked = case.wide       # réponse proposée d'office, à confirmer
+            if case.wide and case.doubles:
+                ref = single_page(ref, True)
+        new_size = info.size and _reduced_size(info.size, self._steps.dimension,
+                                               self._steps.axis, multiple)
+        pages = page_count(info.size, ref)
+        limit = target_bytes * pages
+        plan = _Plan([], {0: info}, {0: new_size} if new_size else {}, {0: limit}, set(), set())
+        done = CleanedCbz()
+        entry, _resized, _lighter, _quality = _changed_page(
+            page.name, page.data, 0, plan, START_QUALITY, done, should_stop)
+        if done.failures:
+            return PreviewResult(FAILED, None, pages, limit, done.failures[0],
+                                 plan.weight_format(0), asked)
+        if done.above:
+            outcome = (NOT_COMPRESSED if info.several_images
+                       else UNCHANGED if entry is None else TOO_HEAVY)
+        else:
+            outcome = SMALL if entry is None else COMPRESSED
+        return PreviewResult(outcome, entry and entry["bytes"], pages, limit, asked=asked)
 
 
 class DocumentPages:

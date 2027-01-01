@@ -15,7 +15,7 @@ from modules.qt.entries import animation_play_duration, gif_playback_delay
 
 Methods = ast_loader.load_methods(
     "image_viewer_qt.py", "ImageViewer",
-    {"toggle_gif_playback", "_schedule_gif_frame", "_animate_gif_frame"},
+    {"toggle_gif_playback", "_schedule_gif_frame", "_animate_gif_frame", "_page_geometry"},
     gif_playback_delay=gif_playback_delay,
     get_gif_frame=lambda entry, index: types.SimpleNamespace(
         index=index, size=(8, 8), mode="RGB", info={}),
@@ -42,7 +42,8 @@ class Viewer(Methods):
         self._gif_timer = types.SimpleNamespace(start=self.delays.append, stop=lambda: None)
         self._play_pause_btn = types.SimpleNamespace(setText=lambda text: None)
         self._canvas = types.SimpleNamespace(
-            width=lambda: 800, height=lambda: 600, pan_offset_x=0, pan_offset_y=0,
+            width=lambda: 800, height=lambda: 600, page_area=lambda: (0, 0, 800, 600),
+            pan_offset_x=0, pan_offset_y=0,
             set_pixmap_and_geometry=lambda pixmap, *geometry: self.shown.append(pixmap.index))
 
     def play(self, ticks):

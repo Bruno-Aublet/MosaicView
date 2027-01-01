@@ -136,6 +136,7 @@ Mots du lexique précédent **confirmés** : `latya-` « ouvrir », `hya` « ou 
 | Concept | Mot | Statut (source) | À ne pas employer |
 |---|---|---|---|
 | métadonnées | `istalë` | néo ! (NQ-Wiki : « information ») | `Métanótë` |
+| détails (explications à déplier) | `amba istalë` (« davantage d'information ») | construit (`amba` « plus » + `istalë`) | |
 | série | `téma` | attesté (« série, rangée ») | `Lindelë` (= musique) |
 | éditeur (maison) | `etantamo` | construit (`etanta-` « publier », néo ! Luinyelle + agent `-mo`) | `Antanor` |
 | éditeur (personne) | `tengwistando` | construit (`tengwista-` « éditer », néo + `-ndo`) | |
@@ -195,6 +196,7 @@ Mots du lexique précédent **confirmés** : `latya-` « ouvrir », `hya` « ou 
 | certain, connu | `sinwa` | attesté | `tanca` (= attache, rivet) |
 | inverser (sélection) ; remplacer | `Quapta` (« échanger ») | néo | |
 | désélectionner | `Lerya` (« libérer ») | attesté | |
+| nettoyer (une BD) ; nettoyage | `Poita` ; `poitië` | recensé par Eldamo | |
 | chercher ; trouver | `Cesa` ; `hir-` | attesté | |
 | scanner (numériser) ; scanner (appareil) | `Henta` ; `hentama` | attesté (« examiner, lire, scanner ») ; construit (`-ma`) | `Cenila`, `Cenil` |
 | télécharger, importer | `Tulta` (« faire venir ») | attesté | |

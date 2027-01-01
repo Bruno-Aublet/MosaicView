@@ -1,24 +1,29 @@
 ---
 name: batch-processing
-description: Fonctionnement commun des traitements par lot, lots DjVu, vérification des extensions, conversion complète en CBZ, poids des pages (examine_page). Utiliser pour batch_dialogs_qt.py, batch_page_weight_qt.py, page_weight.py, batch_claims.py, drop_handler_qt.py, tout nouveau lot.
+description: Traitements par lot, lots DjVu, vérification des extensions, conversion complète en CBZ, nettoyage, poids et dimensions des pages. Utiliser pour batch_dialogs_qt.py, batch_clean_qt.py, page_cleaning.py, batch_page_weight_qt.py, batch_page_size_qt.py, batch_claims.py, tout nouveau lot.
 ---
 
 # Traitements par lot (batch) — MosaicView
 
-Huit traitements qui parcourent un **dossier entier** (récursivement) et agissent sur chaque fichier trouvé, avec confirmation → progression → résumé, plus la **conversion complète en CBZ** (« Convertir les BD en CBZ »), qui enchaîne la vérification des extensions, les six conversions et la recompression (voir « Conversion complète en CBZ » dans « Spécificités par flux ») et le lot **« Réduire le poids des pages des BD »**, qui n'en fait pas partie (section dédiée du même nom). Le lot **« Supprimer les tags dans toutes les BD d'un dossier »** n'en fait pas partie non plus : skill `page-tags`. Deux points d'entrée : le menu **Fichier > Batch**, et le **drag & drop d'un dossier** sur l'application.
+Huit traitements qui parcourent un **dossier entier** (récursivement) et agissent sur chaque fichier trouvé, avec confirmation → progression → résumé, plus la **conversion complète en CBZ** (« Convertir les BD en CBZ »), qui enchaîne la vérification des extensions, les six conversions et la recompression (voir « Conversion complète en CBZ » dans « Spécificités par flux ») et les lots **« Redimensionner les pages des BD »** et **« Réduire le poids des pages des BD »**, qui n'en font pas partie (annexes `dimensions-pages.md` et `poids-pages.md`). Le lot **« Supprimer les tags dans toutes les BD d'un dossier »** n'en fait pas partie non plus : skill `page-tags`. Ces trois derniers lots forment un second groupe, **« Nettoyer et alléger les BD »** (annexe `nettoyage.md`). Deux points d'entrée : le menu **Fichier > Batch**, et le **drag & drop d'un dossier** sur l'application.
 
 ## Les fichiers
 
 | Fichier | Rôle |
 |---|---|
+| `modules/qt/batch_clean_qt.py` | Lot « Nettoyer et alléger les BD » : réglages, boucle (héritée du lot des dimensions), journal, résumé. |
+| `modules/qt/page_cleaning.py` | Sans Qt : tags, dimensions et poids d'une BD en une seule réécriture (`clean_cbz_pages`). |
 | `modules/qt/batch_page_weight_qt.py` | Lot « Réduire le poids des pages des BD » : fenêtre de réglage, boucle, journal, résumé. |
 | `modules/qt/page_weight.py` | Sans Qt : allège les pages d'une BD (`compress_cbz_pages`). |
+| `modules/qt/batch_page_size_qt.py` | Lot « Redimensionner les pages des BD » : fenêtre de réglage, boucle, fenêtre de questions, journal, résumé. |
+| `modules/qt/page_dimensions.py` | Sans Qt : réduit les dimensions des pages d'une BD (`resize_cbz_pages`). |
+| `modules/qt/page_multiples.py`, `page_multiples_qt.py` | Pages multiples et questions sur les pages inhabituelles, communes à ce lot et à la fenêtre de redimensionnement (skill `page-resize`). |
 | `modules/qt/batch_page_tags_qt.py` | Lot « Supprimer les tags dans toutes les BD d'un dossier » : confirmation, boucle, journal, résumé (skill `page-tags`). |
 | `modules/qt/page_tag_removal.py` | Sans Qt : retire d'une BD les pages identiques à un tag enregistré (skill `page-tags`). |
 | `modules/qt/batch_dialogs_qt.py` | Conversions CBR/CB7/CBT/DjVu/PDF/IMG → CBZ, et recompression ZIP en lot. Le plus gros fichier, très répétitif (flux de conversion de même structure). |
 | `modules/qt/converted_cbz.py` | Sans Qt : « écrire, relire, supprimer » d'une conversion en CBZ, commun aux lots, à l'import de métadonnées, au panneau et à la Bibliothèque (voir « Écrire, relire, supprimer »). |
 | `modules/qt/batch_metadata_dialog_qt.py` | Import de métadonnées ComicVine en lot (orchestre l'ouverture séquentielle de la fenêtre ComicVine pour chaque fichier). |
-| `modules/qt/batch_drop_dialog_qt.py` | Fenêtre de choix du traitement (`BatchDropDialog`), affichée au dépôt de dossier(s) et par « Convertir les BD en CBZ » (menu ou icône), après le choix du dossier ; les autres entrées du menu lancent directement leur traitement. |
+| `modules/qt/batch_drop_dialog_qt.py` | Fenêtre de choix du traitement (`BatchDropDialog`), affichée au dépôt de dossier(s) et par « Convertir les BD en CBZ » (menu ou icône) ou « Nettoyer et alléger les BD » (menu), après le choix du dossier ; les autres entrées du menu lancent directement leur traitement. |
 
 Un huitième traitement (**Bibliothèque**) ne vit pas dans ces fichiers : il ouvre `LibraryWindow` avec un `NewDbDialog` pré-rempli — voir skill `library`.
 
@@ -34,6 +39,8 @@ Le détail est dans des fichiers annexes de ce dossier. **Avant de modifier du c
 | `flux.md` | Particularités de chaque lot (dont le lot DjVu, sans skill dédié) | « Spécificités par flux » |
 | `chaines.md` | Vérification des extensions, conversion complète, lots lancés par la Bibliothèque, résumé unique | « Vérification des extensions », « Conversion complète en CBZ », « Convertir les BD en CBZ », « Lots lancés sur une liste de fichiers par la Bibliothèque » |
 | `poids-pages.md` | Lot du poids maximum par page | « Réduire le poids des pages des BD » |
+| `dimensions-pages.md` | Lot des dimensions des pages, questions à la fin du lot | « Redimensionner les pages des BD » |
+| `nettoyage.md` | Groupe tags, dimensions et poids en une seule réécriture ; BD citées ou seulement comptées dans les journaux | « Nettoyer et alléger les BD » |
 
 « Plus haut », « plus bas », « ci-dessus » ou « ci-dessous » peuvent désigner un passage d'un autre de ces fichiers : le retrouver par ce tableau. Une nouvelle information va dans l'annexe de son sujet, pas ici.
 
@@ -48,7 +55,7 @@ Le détail est dans des fichiers annexes de ce dossier. **Avant de modifier du c
 3. Dans `panel_widget.py` : ajouter `_get_batch_callbacks()`-compatible méthode `_batch_convert_xyz_to_cbz(self)` sur le modèle de `_batch_convert_cbt_to_cbz`.
 4. Dans `menubar_callbacks_qt.py` : ajouter l'entrée dans le dict de callbacks (`"batch_convert_xyz_to_cbz": mw._batch_convert_xyz_to_cbz`).
 5. Dans `menubar_qt.py` : ajouter `_add_action(batch_menu, _("menu.batch_xyz_to_cbz"), callbacks.get("batch_convert_xyz_to_cbz"))` près des 5 autres (sous-menu `batch_menu` de `_populate_file_menu`).
-6. Dans `batch_drop_dialog_qt.py` (`BatchDropDialog`) : une conversion vers CBZ que la conversion complète doit enchaîner s'ajoute à `STEPS` (type, clé `buttons.*` de son libellé : la case à cocher est créée et retraduite d'après cette liste), et à la chaîne : `_CONVERT_ALL_EXTENSIONS`/`CONVERT_ALL_KINDS`, `_convert_all_steps`, `_start_convert_all_step`, `_CONVERT_ALL_LABELS`, `_convert_all_details` (clé `dialogs.batch_all.detail_*`), avec le paramètre `own_log` et `_chained_lot_data` dans son `_run_*`. Un traitement hors du groupe (comme l'import de métadonnées) est un bouton radio de plus, ajouté à `_btn_group`, à `_choices` et à `_retranslate()`.
+6. Dans `batch_drop_dialog_qt.py` (`BatchDropDialog`) : une conversion vers CBZ que la conversion complète doit enchaîner s'ajoute à `STEPS` (type, clé `buttons.*` de son libellé : la case à cocher est créée et retraduite d'après cette liste), et à la chaîne : `_CONVERT_ALL_EXTENSIONS`/`CONVERT_ALL_KINDS`, `_convert_all_steps`, `_start_convert_all_step`, `_CONVERT_ALL_LABELS`, `_convert_all_details` (clé `dialogs.batch_all.detail_*`), avec le paramètre `own_log` et `_chained_lot_data` dans son `_run_*`. Un traitement des pages s'ajoute plutôt au groupe « Nettoyer et alléger les BD » (`nettoyage.md`, « Ajouter une étape »). Un traitement hors des groupes (comme l'import de métadonnées) est un bouton radio de plus, ajouté à `_btn_group`, à `_choices` et à `_retranslate()`.
 7. Dans `drop_handler_qt.py` (`show_batch_choice`) : ajouter une fonction `_make_batch_xyz()` sur le modèle de `_make_batch_cbt` (scan récursif sur `dirs`, garde "aucun fichier", appel à `batch_convert_xyz_to_cbz_confirm(parent, files, dirs[0], batch_callbacks, directories=dirs)`), puis l'ajouter au dict `single` (traitement du groupe, clé = son type de `STEPS`) ou au dict `callbacks` (choix exclusif, clé `'batch_' + choix`).
 8. Respecter les 9 règles UI Qt obligatoires du CLAUDE.md pour toute nouvelle fenêtre (`_XyzSummaryDialog` notamment) : non-modale, thème, langue à la volée, barre de titre dessinée par Qt (`FramedWindowMixin`, titre posé une fois par sa clé avec `set_window_title`, skill `window-title` — toutes les fenêtres des lots l'ont : confirmations, progression, résumés, choix du mode des images, dépôt d'un dossier, import des métadonnées en lot), centrage sur le panneau source.
 

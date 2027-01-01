@@ -1022,6 +1022,14 @@ class PanelWidget(QWidget):
     def _batch_recompress_cbz(self):
         _qt_batch_recompress(self, self._get_batch_callbacks())
 
+    def _batch_clean_comics(self):
+        from modules.qt.batch_clean_qt import batch_clean_comics
+        batch_clean_comics(self, self._get_batch_callbacks())
+
+    def _batch_resize_pages(self):
+        from modules.qt.batch_page_size_qt import batch_resize_pages
+        batch_resize_pages(self, self._get_batch_callbacks())
+
     def _batch_compress_pages(self):
         from modules.qt.batch_page_weight_qt import batch_compress_pages
         batch_compress_pages(self, self._get_batch_callbacks())

@@ -61,6 +61,7 @@ Grammaire : `joq` relie des noms (`JPG, WEBP joq AVIF`), `pagh` relie des propos
 | ordinateur | `De'wI'` | canon (TKD) | `qul De'wI'` |
 | bureau (de Windows) / documents / téléchargements / images (dossiers de Windows) | `ghItlh raS` (« bureau », meuble) / `ghItlhmey` (« manuscrits ») / `Hevlu'pu'bogh 'a'baqa'mey` (« fichiers reçus ») / `mIlloghmey` | canon (qep'a' 29, 2022) / canon (TKD) / construit (`Hev` « recevoir ») / canon | |
 | données | `De'` | canon (TKD) | |
+| détails (explications à déplier) | `latlh De'` (« information supplémentaire ») | construit (`latlh` + `De'`) | |
 | base de données | `qawHaq` | canon (TKD : « banques de données ») | `De'wI' Soj` (= nourriture d'ordinateur) |
 | fichiers temporaires | `'a'baqa'mey ru'` | construit (`ru'` canon « être temporaire ») | |
 | registre Windows | `Windows ta` | canon (`ta` TKD : « registre, archive ») | |
@@ -267,6 +268,9 @@ Grammaire : `joq` relie des noms (`JPG, WEBP joq AVIF`), `pagh` relie des propos
 | rester | `ratlh` | canon | |
 | dépasser (une limite) ; s'approcher de | `juS` ; `chol` | canon (TKD) | |
 | léger (page, fichier) ; alléger ; long (durée) | `tIS` ; `tISmoH` ; `nI'` | canon (TKD) ; `tISmoH` construit (`-moH`) | `mach` (= petit en dimensions) |
+| nettoyer (une BD) | `Say'moH` (« rendre propre ») | construit (`Say'` + `-moH`) | |
+| remplacer (un fichier) | `tam` | canon | |
+| raison, motif | `meq` | canon | |
 | utiliser ; être en cours d'utilisation | `lo'` ; `lo'lu'taH` | canon (verbe ; nom `lo'` « mode » ci-dessous) | |
 | peut-être / bientôt (plus tard) | `chaq` / `tugh` (`tugh yInIDqa'` « réessayez plus tard ») | canon (adverbes, en tête de phrase) | |
 

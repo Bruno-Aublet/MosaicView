@@ -2,63 +2,25 @@
 modules/qt/effects_tool_qt.py — Outil "effets" (effects) de la barre d'outils
 flottante de la visionneuse principale (image_viewer_qt.py).
 
-Fusion progressive des visionneuses : ce module contient l'outil "effets",
-2e d'un trio de fonctions apparentées avec color_depth_tool_qt.py et
-image_mode_tool_qt.py (profondeur de couleur, effets, mode d'image). Cadré
-sur le MÊME modèle que la profondeur de couleur (skill adjust-color-depth)
-: groupe de QRadioButton, commit IMMÉDIAT au clic, pas de preview
-live (l'aperçu se fait directement dans la visionneuse) :
+Même modèle que la profondeur de couleur (color_depth_tool_qt.py) : un groupe de
+QRadioButton dont le choix (ChoicePanelMixin, choice_panel_qt.py) s'essaie dans
+la comparaison avant / après et n'est appliqué que par « Appliquer »
+(perform_effect). « Restaurer l'original » s'essaie et s'applique de même : il
+ramène la page à son état d'avant le premier effet, même après plusieurs.
+Pas de radio « Aucun effet » : « Restaurer l'original » joue déjà ce rôle.
 
-  - État initial (page affichée, aucun changement effectué) : radio
-    "Restaurer l'original" grisé/inactif ; les 3 radios d'effet (Noir et
-    blanc/Sépia/Inversion) actifs et cliquables, aucun coché. PAS de radio
-    "Aucun effet" : il ferait double emploi
-    avec "Restaurer l'original", qui joue déjà ce rôle — contrairement à la
-    profondeur de couleur, dont les 4 profondeurs sont des transformations
-    différentes de l'état d'origine sans notion de "pas de choix", "Aucun
-    effet" n'aurait été qu'un second bouton pour revenir au même résultat que
-    "Restaurer l'original".
-  - Clic sur un effet (ex. "Sépia") : commit IMMÉDIAT dans entry['bytes']
-    (perform_effect), nouvelle entrée undo/redo. Ce radio devient coché ET
-    grisé (non re-cliquable) ; les 2 autres restent cliquables (changer
-    directement vers un AUTRE effet, nouveau commit) ; "Restaurer l'original"
-    devient actif.
-  - Clic sur "Restaurer l'original" : restaure entry['bytes'] à son état
-    D'AVANT LE TOUT PREMIER changement de cette session d'outil (pas un simple
-    undo d'un cran — un enchaînement grayscale->sepia revient à l'état d'avant
-    le tout premier clic, en un seul commit). Redevient lui-même grisé ; les 3
-    radios d'effet redeviennent tous actifs, aucun coché.
+Différence avec la profondeur de couleur : aucun des 3 effets ne laisse de trace
+dans le mode PIL. L'effet que porte la page (radio coché et grisé) est donc
+mémorisé (state.effect_key_by_page), et n'est montré que si la page est encore
+celle que l'outil a produite : annulé, l'effet doit pouvoir être choisi de
+nouveau.
 
-Écart assumé par rapport à la profondeur de couleur (aucun équivalent
-possible, signalé en amont avec l'utilisateur) : PAS de verrouillage dérivé du
-mode PIL réel de l'image affichée — contrairement à _PIL_TO_DEPTH
-(color_depth_tool_qt.py), aucun des 3 effets ne laisse de trace détectable
-dans le mode PIL (grayscale/sepia restent en RGB visuellement gris/teinté,
-invert ne change pas le mode). Le radio verrouillé après un commit reflète
-donc un état MÉMORISÉ (le dernier effet appliqué cette session), pas un état
-recalculé depuis l'image — et PAS de phrase d'info "Cette page est
-actuellement en ..." sous les radios (rien d'équivalent à annoncer).
+L'original est un snapshot par page (state.effect_original_bytes_by_page, clé =
+state.page_key(current_idx), jeton qui suit la page, jamais sa position). Il
+survit au changement de page, à Annuler/Refaire et à la fermeture de la
+visionneuse, et n'est retiré qu'une fois restauré (ou à la fermeture du fichier).
 
-Contrairement aux 8 modes d'ajustement à réglette (dict state.
-*_value_by_history_index, indexé par (page, point d'historique), RESYNCHRONISÉ à
-chaque changement de page/undo-redo), l'état ici n'est PAS dérivé de
-l'historique undo/redo : c'est un snapshot "avant premier changement" par
-page, qui doit SURVIVRE au changement de page ET à un Ctrl+Z/Ctrl+Y pendant
-que l'outil est actif (même raison que color_depth : "sinon il y a un risque
-de confusion pour l'utilisateur"). Stocké sur state (state.
-effect_original_bytes_by_page : dict[int, bytes], clé = state.page_key(
-current_idx), jeton qui suit la page, jamais sa position), PAS sur ImageViewer, jamais
-vidé/réinitialisé au changement de page ni à un undo/redo, seulement quand
-"Restaurer l'original" est cliqué pour cette page précise (ou à la fermeture
-du fichier). Le radio coché/verrouillé (quel effet, ou None si aucun changement
-n'a encore été fait sur cette page) est lui aussi mémorisé par page dans ce
-même mécanisme — voir state.effect_key_by_page ci-dessous.
-
-Pas de bouton "Valider"/"Annuler" flottant (comme la profondeur de couleur) :
-chaque clic est déjà un commit complet, il ne peut jamais y avoir de travail
-"en attente" à valider plus tard. Ne contribue pas à
-ImageViewer._has_unvalidated_work(). Pas de bi-mode, icône fixe
-(BTN_Effects.png), pas de grisage conditionnel selon le format.
+Pas de bi-mode, icône fixe (BTN_Effects.png), pas de grisage selon le format.
 """
 
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QRadioButton, QButtonGroup
@@ -67,6 +29,7 @@ from PySide6.QtCore import Qt
 from modules.qt.localization import _
 from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
+from modules.qt.choice_panel_qt import RESTORE, ChoicePanelMixin, restorable_bytes
 from modules.qt.clone_tool_qt import floating_options_panel_style
 
 _EFFECT_KEYS = ('grayscale', 'sepia', 'invert')
@@ -81,15 +44,12 @@ _EFFECT_LABEL_KEYS = {
 # Panneau flottant des radios d'effet
 # ─────────────────────────────────────────────────────────────────────────────
 
-class _EffectsOptionsPanel(QWidget):
+class _EffectsOptionsPanel(ChoicePanelMixin, QWidget):
     """Panneau flottant avec les 4 radios (Restaurer l'original + Noir et
     blanc/Sépia/Inversion), affiché sous la barre d'outils uniquement quand
     l'outil "effects" est actif — même principe que _ColorDepthOptionsPanel
     (jamais inséré dans le layout de ImageViewer, indépendant du timer
-    d'auto-masquage de la barre).
-
-    Pas de radio "Aucun effet" (écarté explicitement, voir docstring de
-    module) : "Restaurer l'original" joue déjà ce rôle.
+    d'auto-masquage de la barre). Choix en cours : ChoicePanelMixin.
 
     Contrairement à _ColorDepthOptionsPanel, une seule ligne suffit (3 radios
     d'effet aux libellés courts + Restaurer l'original, pas de découpage sur 2
@@ -116,12 +76,9 @@ class _EffectsOptionsPanel(QWidget):
         # (skill adjust-color-depth) : setAutoExclusive(False) permanent,
         # jamais ajouté à self._group, pour éviter que Qt ne le coche
         # automatiquement au premier addButton() d'un groupe exclusif vide.
-        # Ce n'est pas un choix d'EFFET parmi d'autres, c'est une action
-        # "annuler tout" séparée.
         self._restore_radio = QRadioButton()
         self._restore_radio.setAutoExclusive(False)
         self._restore_radio.setEnabled(False)
-        self._restore_radio.toggled.connect(self._on_restore_toggled)
         row.addWidget(self._restore_radio)
 
         self._group = QButtonGroup(self)
@@ -130,10 +87,10 @@ class _EffectsOptionsPanel(QWidget):
         self._effect_radios: dict[str, QRadioButton] = {}
         for key in _EFFECT_KEYS:
             radio = QRadioButton()
-            radio.toggled.connect(lambda checked, k=key: self._on_effect_toggled(k, checked))
             row.addWidget(radio)
             self._group.addButton(radio)
             self._effect_radios[key] = radio
+        self._init_choices(self._effect_radios)
         row.addStretch(1)
 
         self.hide()
@@ -212,63 +169,6 @@ class _EffectsOptionsPanel(QWidget):
         if really_left:
             self._viewer._toolbar.resume_hide()
 
-    # ── Réglage ──────────────────────────────────────────────────────────────
-
-    def sync_to_page_state(self, has_original_saved: bool, locked_key: str | None):
-        """Positionne les 4 radios sans déclencher de commit (blockSignals) —
-        reflète l'état mémorisé de la page courante : has_original_saved
-        pilote l'activation de "Restaurer l'original", locked_key (dernier
-        effet appliqué cette session pour cette page, None si aucun changement)
-        pilote quel radio est coché+grisé (aucun si None). Appelé au
-        changement de page, à la sélection de l'outil, et après un
-        commit/une restauration/un undo-redo.
-
-        Contrairement à _ColorDepthOptionsPanel, locked_key n'est jamais
-        dérivé du mode PIL réel de l'image (aucun effet ne laisse de trace
-        détectable dans le mode) — c'est une valeur mémorisée par page (voir
-        state.effect_key_by_page dans EffectsViewerMixin._sync_effects_panel).
-
-        Même piège que _ColorDepthOptionsPanel :
-        bloquer les signaux du QButtonGroup NE bloque PAS le signal toggled
-        de chaque QRadioButton individuellement — blockSignals doit être posé
-        sur CHAQUE radio, sinon un setChecked() ici redéclenche
-        perform_effect()/perform_restore_effect() en pleine resynchronisation
-        silencieuse.
-
-        PIÈGE SUPPLÉMENTAIRE, propre à ce panneau (contrairement à
-        _ColorDepthOptionsPanel, qui a toujours un radio coché après un
-        commit puisqu'un mode PIL réel correspond toujours à l'une des 4
-        profondeurs) : quand locked_key redevient None (après "Restaurer
-        l'original"), AUCUN des 3 radios ne doit rester coché. Un
-        QButtonGroup exclusif refuse silencieusement de décocher un radio par
-        setChecked(False) tant qu'aucun AUTRE bouton du groupe n'est coché à
-        sa place — Qt n'autorise à changer l'état "coché" d'un groupe
-        exclusif qu'en cochant un autre membre, jamais en décochant
-        explicitement celui déjà coché. Sans setExclusive(False) temporaire
-        ici, le radio du dernier effet appliqué resterait donc visuellement
-        coché après une restauration, alors qu'aucun effet n'est plus en
-        cours."""
-        all_radios = [self._restore_radio] + list(self._effect_radios.values())
-        for radio in all_radios:
-            radio.blockSignals(True)
-        self._restore_radio.setEnabled(has_original_saved)
-        self._restore_radio.setChecked(False)
-        self._group.setExclusive(False)
-        for key, radio in self._effect_radios.items():
-            radio.setEnabled(key != locked_key)
-            radio.setChecked(key == locked_key)
-        self._group.setExclusive(True)
-        for radio in all_radios:
-            radio.blockSignals(False)
-
-    def _on_effect_toggled(self, key: str, checked: bool):
-        if checked:
-            self._viewer.perform_effect(key)
-
-    def _on_restore_toggled(self, checked: bool):
-        if checked:
-            self._viewer.perform_restore_effect()
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Mixin canvas — état de l'outil (hérité par _ViewerCanvas)
@@ -288,7 +188,7 @@ class EffectsCanvasMixin:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Mixin viewer — commit immédiat dans l'historique du panneau (hérité par ImageViewer)
+# Mixin viewer — choix à essayer + commit dans l'historique du panneau (hérité par ImageViewer)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class EffectsViewerMixin:
@@ -296,20 +196,36 @@ class EffectsViewerMixin:
     la logique de l'outil "effects" au viewer, sans que son code vive dans
     image_viewer_qt.py. Suppose que l'hôte a déjà self._canvas
     (_ViewerCanvas), self.callbacks, self.current_idx, self._toolbar (avec
-    _effects_panel)."""
+    _effects_panel), et la comparaison avant / après (CompareViewerMixin)."""
+
+    def _effect_original(self):
+        """Octets que « Restaurer l'original » rétablirait, ou None."""
+        from modules.qt import state as _state_module
+        state = self.callbacks.get('state') or _state_module.state
+        return restorable_bytes(state, state.effect_original_bytes_by_page,
+                                "effect", self.current_idx)
+
+    def _effect_settings(self):
+        """Réglages à essayer (viewer_compare_qt.py), None si rien ne change."""
+        return self._toolbar._effects_panel.choice_settings("effect", self._effect_original())
+
+    def _apply_effect(self):
+        """Bouton « Appliquer »."""
+        choice = self._toolbar._effects_panel.choice
+        if choice == RESTORE:
+            return self.perform_restore_effect()
+        return self.perform_effect(choice)
 
     def perform_effect(self, key: str, skip_history: bool = False):
-        """skip_history : propagé à apply_image_adjustments().
-
-        Clic sur un radio d'effet : commit IMMÉDIAT dans entry['bytes']
-        (pattern skill apply-image-operation, variante A complète) —
-        réutilise apply_image_adjustments() (image_processing_qt.py). Devient
-        sa propre entrée d'historique.
+        """Applique un effet à la page (bouton « Appliquer », ou lecture de
+        macro) et rend vrai si c'est fait. Pattern du skill
+        apply-image-operation, par apply_image_adjustments(), qui reçoit
+        skip_history.
 
         Avant ce commit, si aucun snapshot "avant premier changement" n'existe
         encore pour CETTE page (state.effect_original_bytes_by_page), on le
         capture maintenant — c'est ce que "Restaurer l'original" restaurera
-        plus tard, quel que soit le nombre de clics d'effet intermédiaires
+        plus tard, quel que soit le nombre d'effets appliqués entre-temps
         (voir docstring de module). Mémorise aussi la clé d'effet choisie
         (state.effect_key_by_page) : contrairement à la profondeur de
         couleur, ce choix n'est pas déductible du mode PIL de l'image."""
@@ -364,12 +280,12 @@ class EffectsViewerMixin:
             return False
 
     def perform_restore_effect(self, skip_history: bool = False, _skip_macro_capture: bool = False):
-        """Clic sur "Restaurer l'original" : restaure entry['bytes'] au
-        snapshot capturé avant le tout premier changement d'effet de cette
-        session d'outil sur cette page — un NOUVEAU commit (ajoute une entrée
-        undo/redo, ne dépile pas l'historique), pas un undo. Retire ensuite
-        l'entrée du dict pour cette page (et la clé d'effet mémorisée) : un
-        nouveau clic sur un effet recommencera un nouveau snapshot.
+        """"Restaurer l'original", une fois appliqué : restaure entry['bytes']
+        au snapshot capturé avant le tout premier effet de cette page — un
+        NOUVEAU commit (ajoute une entrée undo/redo, ne dépile pas
+        l'historique), pas un undo. Retire ensuite l'entrée du dict pour cette
+        page (et la clé d'effet mémorisée) : le prochain effet capturera un
+        nouveau snapshot.
 
         skip_history/_skip_macro_capture : voir
         ColorDepthViewerMixin.perform_restore_color_depth (même contrat)."""
@@ -448,21 +364,15 @@ class EffectsViewerMixin:
         (Ctrl+Z ne vide PAS le snapshot ni la clé mémorisée, voir docstring de
         module).
 
-        Contrairement à _sync_color_depth_panel, locked_key n'est PAS
-        retrouvé depuis le mode PIL réel de l'image (aucun effet ne laisse de
-        trace détectable dans le mode) — c'est state.effect_key_by_page, None
-        par défaut si aucun changement n'a encore été fait sur cette page (ne
-        coche alors aucun des 3 radios d'effet)."""
+        L'effet montré comme actuel (state.effect_key_by_page) ne l'est que si
+        la page est encore celle que l'outil a produite (voir docstring de
+        module). Un choix qui attend « Appliquer » est gardé, et s'essaie sur
+        la page où l'on arrive."""
         from modules.qt import state as _state_module
         state = self.callbacks.get('state') or _state_module.state
-        panel = self._toolbar._effects_panel
 
-        page_key = state.page_key(self.current_idx)
-        has_original_saved = False
-        if 0 <= self.current_idx < len(state.images_data):
-            has_original_saved = state.restore_is_available(
-                state.effect_original_bytes_by_page, "effect", page_key,
-                state.images_data[self.current_idx].get('bytes'))
-        locked_key = state.effect_key_by_page.get(page_key)
-
-        panel.sync_to_page_state(has_original_saved, locked_key)
+        has_effect = self._effect_original() is not None
+        locked_key = (state.effect_key_by_page.get(state.page_key(self.current_idx))
+                      if has_effect else None)
+        self._toolbar._effects_panel.set_page_choices(
+            has_effect, locked_key, self._compare_keeps_setting("effects"))

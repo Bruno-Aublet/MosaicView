@@ -13,7 +13,20 @@ Le canvas `_ViewerCanvas.paintEvent` étire le pixmap à l'affichage plutôt que
 target = QRectF(self.display_offset_x, self.display_offset_y, self.display_width, self.display_height)
 painter.drawPixmap(target, pm, QRectF(pm.rect()))
 ```
-avec `pm` stocké à résolution source (page simple, ou image combinée pour le mode double page) — c'est Qt (`SmoothPixmapTransform`) qui fait l'étirement à chaque frame, quel que soit le niveau de zoom, rapide par construction. **Si un futur bug de lag réapparaît, vérifier en premier qu'aucun `.resize()` PIL n'a été réintroduit dans le chemin de zoom** (un `Image.resize()` PIL complet à chaque cran de zoom est nettement plus coûteux) — c'est la régression la plus probable.
+avec `pm` (`_current_pixmap`) stocké à résolution source (page simple, ou image combinée pour le mode double page) — c'est Qt (`SmoothPixmapTransform`) qui fait l'étirement à chaque frame, quel que soit le niveau de zoom.
+
+Deux façons de changer l'affichage, à ne pas confondre :
+
+- **`display_image(keep_crop_rect=True)`** refait l'image (copie et conversion PIL → `QPixmap`, collage des deux pages en double page). Seulement quand l'image change : page, mode de lecture, retouche, aperçu d'un réglage. Arrête aussi la lecture d'une image animée (`_stop_gif`).
+- **`_place_page()`** replace l'image déjà prête (`_ViewerCanvas.set_geometry_only`) et resynchronise les overlays (`_sync_tool_overlays`, affichage d'une seule page). C'est le chemin du zoom et du déplacement au clic droit (`_ViewerCanvas.mouseMoveEvent`).
+
+**Si un lag réapparaît au zoom ou au déplacement, vérifier en premier qu'aucun `display_image()` ni `.resize()` PIL n'est revenu dans ces deux chemins** : refaire l'image coûte de quelques dizaines à plusieurs centaines de millisecondes à chaque cran ou mouvement.
+
+La place et la taille à l'écran se calculent uniquement par `_page_geometry(w, h, cw, ch)`, et l'échelle ajustée à la fenêtre par `_fit_level`, communs à la page simple, à la double page, aux images animées et au zoom. Un calcul à part (autre hauteur de zone, par exemple) ferait sauter l'image au zoom suivant. `_clone_refresh_display` et `_blur_refresh_display` ont leur propre calcul, à garder identique à celui du mode simple page.
+
+### Réduction soignée
+
+Sous 100 %, le lissage de `QPainter` seul crénelle les traits. `_ViewerCanvas.reduce_page()` prépare donc une version réduite avec soin (`_reduced_pixmap`, `Qt.SmoothTransformation`, en pixels d'écran réels), que `paintEvent` utilise si sa taille est celle de l'affichage (`_reduced_size`) ; sinon il étire l'image source. Elle est trop coûteuse pour chaque cran : `_reduce_timer` la lance `_REDUCE_DELAY_MS` après le dernier changement d'image ou d'échelle. Au changement de page et à l'ouverture, `_settle_new_page` la fait tout de suite, sinon chaque page apparaîtrait d'abord moins nette. Pas de réduction pendant la lecture d'une image animée.
 
 **Fond de la visionneuse (canvas + `QDialog`)** : suit le thème via `theme['canvas_bg']` (`get_current_theme()`, `state.py`), les mêmes valeurs que le fond du canvas de la mosaïque (`#f5f5f5` clair / `#2b2b2b` sombre, voir skill `mosaic-thumbnails` et `dark-mode`) plutôt qu'un noir fixe. Posé à l'`__init__` de `_ViewerCanvas` (`setStyleSheet`) et dans le `paintEvent` (`fillRect`), puis réappliqué dans `ImageViewer._retranslate()` (`self._canvas.setStyleSheet(...)` + style du `QDialog`) pour suivre un changement de thème en direct sans fermer/rouvrir la visionneuse — même pattern que les autres couleurs de cette fenêtre.
 
@@ -21,15 +34,15 @@ avec `pm` stocké à résolution source (page simple, ou image combinée pour le
 
 Le pan (clic droit + glisser) est un offset stocké séparément (`pan_offset_x/y`) et **additionné** au centrage géométrique à chaque redessin :
 ```python
-x = self._offset.x() + (self.width() - w) // 2
+offset_x = (cw - final_w) // 2 + self._canvas.pan_offset_x   # _page_geometry
 ```
-**Piège à ne pas réintroduire** : si le calcul d'offset ignore le pan et repart du centrage pur à chaque zoom, l'image se recentre à chaque cran de molette. Vérifier ce pattern avant de toucher au calcul d'offset.
+Le zoom modifie lui-même le pan, pour garder un point de la page en place (voir « Zoom »). Le pan est gardé d'une page à l'autre, sauf sur un axe où la nouvelle page tient dans la fenêtre : `_settle_new_page` l'y remet à 0.
 
 ### Piège transversal — overlays interactifs qui se désynchronisent de l'image au pan/zoom/resize
 
 Les outils crop/straighten/clone de la visionneuse principale dessinent chacun un **overlay superposé positionné** en plus de l'image elle-même : le rectangle de recadrage (`CropCanvasMixin`), le trait de référence du redressage manuel (`StraightenCanvasMixin`), le marqueur de source du tampon de clonage (`CloneCanvasMixin`) — tous les trois dans `_ViewerCanvas` via leurs mixins respectifs. Dans tous les cas, l'overlay est interactif (tracé/déplacé à la souris) donc naturellement défini au départ en **coordonnées widget** — mais si ces coordonnées ne sont jamais reconverties après un pan, un zoom, ou un redimensionnement de la fenêtre, l'overlay reste figé à sa position écran pendant que l'image glisse/zoome/se recentre dessous, donnant l'impression qu'il "ne suit pas" l'image.
 
-**Pattern correct pour les 3 overlays existants** : stocker la position de l'overlay en coordonnées **image** (stables, indépendantes de l'affichage) en plus des coordonnées widget dérivées pour le dessin, et **reconvertir explicitement à chaque pan, zoom, et redimensionnement** — pas seulement au tracé initial. La reconversion se fait systématiquement en tête du `paintEvent` du canvas (`paint_crop_rect`/`paint_straighten_line`/`paint_clone_marker`, appelées depuis `_ViewerCanvas.paintEvent`), pas dupliquée dans chaque handler séparément — Qt rappelle `paintEvent` automatiquement après pan/zoom/resize.
+**Pattern correct pour les 3 overlays existants** : stocker la position de l'overlay en coordonnées **image** (stables, indépendantes de l'affichage) en plus des coordonnées widget dérivées pour le dessin, et **reconvertir explicitement à chaque pan, zoom, et redimensionnement** — pas seulement au tracé initial. Le trait et le marqueur sont reconvertis au dessin (`paint_straighten_line`/`paint_clone_marker`, appelées depuis `_ViewerCanvas.paintEvent`, que Qt rappelle après pan/zoom/resize). Le rectangle de recadrage et les blocs de texte (des widgets, pas un dessin) le sont par `ImageViewer._sync_tool_overlays()`, appelée par `_display_single_page` et `_place_page` : tout nouveau chemin qui change la place ou l'échelle de la page passe par l'une des deux.
 
 **Si un nouvel overlay interactif est ajouté à un futur outil de la barre**, vérifier explicitement les trois cas avant de considérer la fonctionnalité terminée :
 1. **Pan** (clic droit maintenu) — l'overlay doit se redessiner à jour à chaque `mouseMoveEvent` de pan, pas seulement au relâchement.
@@ -38,16 +51,26 @@ Les outils crop/straighten/clone de la visionneuse principale dessinent chacun u
 
 Même exigence pour un overlay **transitoire** (qui n'existe que pendant un geste, pas affiché en dehors) : l'aperçu de ligne droite du tampon de flou (Shift+clic, `BlurCanvasMixin.paint_blur_line_preview`, voir skill `blur-stamp`) stocke ses deux extrémités en coordonnées image et les reconvertit dans `paintEvent`, exactement comme les 3 overlays persistants ci-dessus — la nature transitoire de l'aperçu ne dispense pas de la reconversion.
 
-## Raccourcis clavier zoom
+## Zoom
 
-- `Ctrl+Plus` / `Ctrl+Minus` : `adjust_zoom(+0.1)` / `adjust_zoom(-0.1)` (pas de bouton +/- à l'écran, Ctrl+molette aussi disponible).
-- `Ctrl+0` : ajuste le zoom à la fenêtre (`fit_zoom_to_window()`).
-- `Ctrl+1` : zoom à 100% = taille réelle des pixels de l'image (`reset_zoom()`).
-- Molette seule : navigation entre pages (ou scroll vertical en mode `webtoon`, voir plus haut).
+Calculs sans Qt dans `modules/qt/viewer_zoom.py` ; application par `ImageViewer._zoom_to(level, pos)`, seul chemin de tous les zooms. Tests : `tests/test_viewer_zoom.py`.
+
+- **Ctrl+molette** : `adjust_zoom(delta / 120, position)`, autour du curseur. Proportionnel au geste : une molette fine ou un pavé tactile envoie des fractions de cran.
+- **`Ctrl+Plus` / `Ctrl+Minus`** et menu contextuel : `adjust_zoom(1)` / `adjust_zoom(-1)`, autour du centre de la fenêtre.
+- **`Ctrl+0`** : `fit_zoom_to_window()`, ajuste à la fenêtre et recentre.
+- **`Ctrl+1`** : `reset_zoom()`, 100 % = taille réelle des pixels de l'image, autour du centre de la fenêtre.
+- **Molette seule** : navigation entre pages (ou scroll vertical en mode `webtoon`, voir `lecture.md`).
+
+Règles :
+
+- **Un cran multiplie l'échelle** par `ZOOM_STEP` (`stepped_zoom`), entre `MIN_ZOOM` et `MAX_ZOOM`. Jamais un nombre de points ajouté : brutal à petite échelle, presque invisible à grande échelle. L'aperçu de la compression et la visionneuse des tags (`page_preview_qt._ImagePane`) emploient ces mêmes constantes.
+- **Place de la page** (`zoomed_start`, axe par axe) : centrée si elle tient dans la fenêtre ; sinon le point visé reste en place, sans découvrir plus de vide qu'avant aux bords de la page (curseur dans la marge). Le vide laissé par un déplacement voulu est gardé.
+- **Webtoon** (`from_edge=True`) : hauteur comptée depuis le haut de la page, défilement toujours borné à ses bords ; seule la largeur est centrée.
+- **Indicateur de zoom** : uniquement par `_show_zoom_level()`.
 
 ## Sémantique du zoom : 100% = taille réelle des pixels
 
-Dans ces visionneuses, `zoom_level = 1.0` signifie 1 pixel image = 1 pixel écran — jamais un multiple de la taille "ajustée à la fenêtre". Le fit-to-window est un calcul ponctuel (au premier affichage, ou sur demande via `fit_to_window()`/`fit_zoom_to_window()`), pas la référence du pourcentage affiché. Ne jamais réintroduire un calcul du type `final_w = img_w * ratio_fit * zoom_level` (upscale caché au-delà de la résolution native, source de lag et de confusion sur ce que "100%" veut dire).
+Dans ces visionneuses, `zoom_level = 1.0` signifie 1 pixel image = 1 pixel écran — jamais un multiple de la taille "ajustée à la fenêtre". Le fit-to-window est un calcul ponctuel (au premier affichage, ou sur demande via `fit_zoom_to_window()`), pas la référence du pourcentage affiché. Ne jamais réintroduire un calcul du type `final_w = img_w * ratio_fit * zoom_level` (upscale caché au-delà de la résolution native, source de lag et de confusion sur ce que "100%" veut dire).
 
 ## Fit-to-window qui suit le redimensionnement de la fenêtre
 

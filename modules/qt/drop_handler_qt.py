@@ -44,11 +44,13 @@ def handle_dropped_paths(parent, paths: list, load_files_callback, batch_callbac
 
 # ─────────────────────────────────────────────────────────────────────────────
 
-def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False):
+def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False,
+                      preselect="all"):
     """Fenêtre de choix du traitement par lot des dossiers `dirs`
     (BatchDropDialog), puis le traitement choisi. Appelée au dépôt de
     dossiers et par le menu Fichier > Batch > « Convertir les BD
-    en CBZ » (from_menu, un dossier choisi)."""
+    en CBZ » ou « Nettoyer et alléger les BD » (from_menu, un dossier choisi ;
+    preselect : groupe choisi d'avance, 'all' ou 'clean')."""
     # Normalise les chemins (toLocalFile() produit des / sur Windows → chemins mixtes)
     dirs = [os.path.normpath(d) for d in dirs]
 
@@ -234,6 +236,10 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
         run_extension_check(parent, files, dirs[0], batch_callbacks, directories=dirs,
                             ignored_count=count_ignored_files(dirs, files))
 
+    def _make_batch_page_size():
+        from modules.qt.batch_page_size_qt import resize_pages_in
+        resize_pages_in(parent, dirs, batch_callbacks)
+
     def _make_batch_page_weight():
         from modules.qt.batch_page_weight_qt import compress_pages_in
         compress_pages_in(parent, dirs, batch_callbacks)
@@ -264,11 +270,25 @@ def show_batch_choice(parent, dirs: list, batch_callbacks: dict, from_menu=False
         from modules.qt.batch_dialogs_qt import convert_all_to_cbz
         convert_all_to_cbz(parent, dirs, batch_callbacks, directories=dirs, steps=steps)
 
-    callbacks = {
-        'batch_all':         _make_batch_all,
-        'batch_page_weight': _make_batch_page_weight,
-        'batch_page_tags':   _make_batch_page_tags,
-        'batch_metadata':    _make_batch_metadata,
-        'batch_library':     _make_batch_library,
+    single_clean = {
+        'page_tags':   _make_batch_page_tags,
+        'page_size':   _make_batch_page_size,
+        'page_weight': _make_batch_page_weight,
     }
-    show_batch_drop_dialog(parent, dirs, callbacks, from_menu=from_menu)
+
+    def _make_batch_clean(steps):
+        """Étapes cochées du groupe : une seule lance son propre lot, plusieurs
+        sont faites ensemble, en une seule réécriture par BD."""
+        if len(steps) == 1:
+            single_clean[steps[0]]()
+            return
+        from modules.qt.batch_clean_qt import clean_comics_in
+        clean_comics_in(parent, dirs, batch_callbacks, steps)
+
+    callbacks = {
+        'batch_all':      _make_batch_all,
+        'batch_clean':    _make_batch_clean,
+        'batch_metadata': _make_batch_metadata,
+        'batch_library':  _make_batch_library,
+    }
+    show_batch_drop_dialog(parent, dirs, callbacks, from_menu=from_menu, preselect=preselect)

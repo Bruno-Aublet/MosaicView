@@ -1,4 +1,5 @@
 import os
+import re
 import threading
 
 from PySide6.QtWidgets import QAbstractSpinBox, QLineEdit, QMenu, QScrollBar, QSlider
@@ -427,6 +428,39 @@ def _units_text(key, **params):
     """Texte traduit d'une unité de taille (units.*)."""
     from modules.qt.localization import _
     return _(key, **params)
+
+
+def wrap_to_width(text, metrics, width):
+    """`text` avec des retours à la ligne entre les mots, pour que chaque ligne
+    tienne dans `width` pixels (`metrics` : QFontMetrics du widget, police déjà
+    posée). Une case à cocher ne va pas à la ligne d'elle-même : la fin d'un
+    texte trop long serait coupée. Les retours du texte sont gardés."""
+    lines = []
+    for paragraph in text.split("\n"):
+        line = ""
+        for word in paragraph.split(" "):
+            longer = f"{line} {word}" if line else word
+            if line and metrics.horizontalAdvance(longer) > width:
+                lines.append(line)
+                line = word
+            else:
+                line = longer
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def breakable_path(path):
+    """Chemin à afficher dans un QLabel à retour à la ligne : raccourci à ses 60
+    derniers caractères, avec un espace de largeur nulle (U+200B) aux endroits où
+    la ligne peut être coupée : après chaque barre oblique et, dans un nom sans
+    espace, tous les 20 caractères (jamais devant un signe combinant, qui n'est
+    pas un caractère de mot pour re). Sans eux, Qt ne coupe pas un chemin, dont les deux bouts
+    sortent de la fenêtre. Pour l'affichage seulement : le résultat ne désigne
+    plus le dossier."""
+    if len(path) > 60:
+        path = "..." + path[-57:]
+    path = re.sub(r"[^\\/ ]{20}(?=\w)", lambda m: m.group() + "\u200b", path)
+    return re.sub(r"[\\/]", lambda m: m.group() + "\u200b", path)
 
 
 # Unités au-delà de l'octet : (clé de traduction, puissance de 1024, décimales)

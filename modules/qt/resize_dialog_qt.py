@@ -6,7 +6,6 @@ Deux fenêtres :
   - OutlierDialog     : fenêtre secondaire pour les pages aux dimensions aberrantes
 """
 
-import io
 import os
 import threading
 from collections import Counter
@@ -14,10 +13,10 @@ from collections import Counter
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QRadioButton, QButtonGroup, QCheckBox, QLineEdit,
-    QScrollArea, QWidget, QFrame,
+    QWidget,
 )
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QPixmap, QImage, QIcon, QCursor, QIntValidator
+from PySide6.QtGui import QIcon, QCursor, QIntValidator
 
 from modules.qt.app_window_qt import AppWindowMixin, QuestionWindowMixin
 from modules.qt.localization import _
@@ -35,6 +34,10 @@ from modules.qt.entries import (
 from modules.qt.image_ops import has_several_frames, resize_keeping_mode, transform_animated_entry
 from modules.qt.mosaic_canvas import build_qimage_for_entry
 from modules.qt.dialogs_qt import MsgDialog
+from modules.qt.page_dimensions import page_thumbnail
+from modules.qt.page_multiples import HEIGHT, WIDTH, PagesCase
+from modules.qt.page_multiples_qt import PagesCaseView
+from modules.qt.target_size import reference_size
 from modules.qt.undo_redo import entry_key
 from modules.qt.utils import format_file_size
 
@@ -123,12 +126,12 @@ def cluster_and_find_reference(dimensions, tolerance=0.10):
 # ─────────────────────────────────────────────────────────────────────────────
 
 class OutlierDialog(QuestionWindowMixin, QDialog):
-    """Dialogue secondaire pour traiter les pages aux dimensions aberrantes."""
+    """Dialogue secondaire pour traiter les pages aux dimensions aberrantes, et
+    les pages normales plus larges que hautes (page_multiples.PagesCase)."""
 
-    result_signal = Signal(object)   # dict = choix utilisateur, None = annulé
+    result_signal = Signal(object)   # PagesCase rempli par l'utilisateur, None = annulé
 
-    def __init__(self, parent, outlier_pages, target_width, target_height,
-                 reference_width, reference_height, use_custom_dimensions):
+    def __init__(self, parent, case):
         super().__init__(parent)
         self._setup_window(close_answer=None)
         self.set_window_title("dialogs.outliers.title")
@@ -138,15 +141,9 @@ class OutlierDialog(QuestionWindowMixin, QDialog):
         if os.path.exists(ico_path):
             self.setWindowIcon(QIcon(ico_path))
 
-        self._outlier_pages       = outlier_pages
-        self._target_width        = target_width
-        self._target_height       = target_height
-        self._reference_width     = reference_width
-        self._reference_height    = reference_height
-        self._use_custom_dim      = use_custom_dimensions
-
-        h = min(500, 150 + len(outlier_pages) * 120)
-        self.resize(600, h)
+        self._case = case
+        cards = len(case.questions()) + case.wide
+        self.resize(600, min(500, 150 + cards * 170))
 
         # ── Layout principal ──────────────────────────────────────────────────
         main_layout = QVBoxLayout(self)
@@ -158,16 +155,9 @@ class OutlierDialog(QuestionWindowMixin, QDialog):
         self._msg_lbl.setAlignment(Qt.AlignLeft)
         main_layout.addWidget(self._msg_lbl)
 
-        # Zone scrollable
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        self._scroll_content = QWidget()
-        self._scroll_layout  = QVBoxLayout(self._scroll_content)
-        self._scroll_layout.setContentsMargins(0, 0, 0, 0)
-        self._scroll_layout.setSpacing(6)
-        scroll.setWidget(self._scroll_content)
-        main_layout.addWidget(scroll, stretch=1)
+        self._view = PagesCaseView()
+        self._view.changed.connect(self._update_state)
+        main_layout.addWidget(self._view, stretch=1)
 
         # Boutons
         btn_row = QHBoxLayout()
@@ -185,177 +175,15 @@ class OutlierDialog(QuestionWindowMixin, QDialog):
         btn_row.addStretch()
         main_layout.addLayout(btn_row)
 
-        # Construit les widgets pour chaque page outlier
-        # _choice_groups[entry_key(page)] = {'width': QButtonGroup, 'height': QButtonGroup}.
-        # Jamais par nom : deux pages de même nom auraient une seule réponse.
-        self._choice_groups: dict[int, dict] = {}
-        self._build_page_widgets()
-
+        self._view.show_case(case)
+        self._update_state()
         self._connect_language()
 
-    # ── Construction des widgets pages ────────────────────────────────────────
-
-    def _build_page_widgets(self):
-        from PIL import Image
-
-        # Liste de fonctions () -> None qui ré-appliquent le texte traduit des
-        # widgets dynamiques (labels/radios par page). Rejouées dans _retranslate()
-        # pour que ces textes suivent le changement de langue à la volée.
-        self._retranslators = []
-
-        for page_info in self._outlier_pages:
-            entry               = page_info["entry"]
-            has_width_outlier   = page_info["has_width_outlier"]
-            has_height_outlier  = page_info["has_height_outlier"]
-
-            try:
-                img_w, img_h = page_size(entry["bytes"])
-            except Exception:
-                continue
-
-            # Cadre par page
-            frame = QFrame()
-            frame.setFrameShape(QFrame.StyledPanel)
-            frame.setLineWidth(1)
-            frame_layout = QHBoxLayout(frame)
-            frame_layout.setContentsMargins(8, 6, 8, 6)
-            frame_layout.setSpacing(8)
-
-            # Colonne gauche : texte + radio buttons
-            left_w = QWidget()
-            left_layout = QVBoxLayout(left_w)
-            left_layout.setContentsMargins(0, 0, 0, 0)
-            left_layout.setSpacing(2)
-
-            # Nom de membre d'archive : texte brut, jamais interprété en HTML
-            # (une balise <img> ferait contacter un serveur à l'affichage)
-            name_lbl = QLabel()
-            name_lbl.setTextFormat(Qt.PlainText)
-            name_lbl.setText(f"• {entry['orig_name']}")
-            name_font = _get_current_font(10)
-            name_font.setBold(True)
-            name_lbl.setFont(name_font)
-            name_lbl.setWordWrap(True)
-            left_layout.addWidget(name_lbl)
-
-            page_key = entry_key(entry)
-            self._choice_groups[page_key] = {}
-
-            # Largeur outlier
-            if has_width_outlier:
-                info_lbl = QLabel()
-                left_layout.addWidget(info_lbl)
-                def _tr_info_w(lbl=info_lbl, w=img_w):
-                    lbl.setText(f"    {_('dialogs.outliers.width')}: {w}px ({_('dialogs.outliers.unusual')})")
-                    lbl.setFont(_get_current_font(9))
-                self._retranslators.append(_tr_info_w)
-                _tr_info_w()
-
-                grp = QButtonGroup(self)
-                self._choice_groups[page_key]["width"] = grp
-
-                ratio = img_w / self._reference_width if self._reference_width else 1
-                possible_mults = [1, 2]
-                if ratio > 2.5: possible_mults.append(4)
-                if ratio > 5:   possible_mults.append(8)
-
-                for mult in possible_mults:
-                    final_size = self._target_width * mult
-                    rb = QRadioButton(f"×{mult} ({img_w} → {final_size}px)")
-                    rb.setFont(_get_current_font(9))
-                    rb.setProperty("mult_value", mult)
-                    rb.toggled.connect(self._check_all_selected)
-                    grp.addButton(rb)
-                    left_layout.addWidget(rb)
-
-                rb_skip = QRadioButton()
-                rb_skip.setProperty("mult_value", 0)
-                rb_skip.toggled.connect(self._check_all_selected)
-                grp.addButton(rb_skip)
-                left_layout.addWidget(rb_skip)
-                def _tr_skip_w(rb=rb_skip, w=img_w):
-                    rb.setText(f"{_('dialogs.outliers.skip')} ({_('dialogs.outliers.keep')} {w}px)")
-                    rb.setFont(_get_current_font(9))
-                self._retranslators.append(_tr_skip_w)
-                _tr_skip_w()
-
-            # Hauteur outlier
-            if has_height_outlier:
-                info_lbl = QLabel()
-                left_layout.addWidget(info_lbl)
-                def _tr_info_h(lbl=info_lbl, h=img_h):
-                    lbl.setText(f"    {_('dialogs.outliers.height')}: {h}px ({_('dialogs.outliers.unusual')})")
-                    lbl.setFont(_get_current_font(9))
-                self._retranslators.append(_tr_info_h)
-                _tr_info_h()
-
-                grp = QButtonGroup(self)
-                self._choice_groups[page_key]["height"] = grp
-
-                ratio = img_h / self._reference_height if self._reference_height else 1
-                possible_mults = [1, 2]
-                if ratio > 2.5: possible_mults.append(4)
-                if ratio > 5:   possible_mults.append(8)
-
-                for mult in possible_mults:
-                    final_size = self._target_height * mult
-                    rb = QRadioButton(f"×{mult} ({img_h} → {final_size}px)")
-                    rb.setFont(_get_current_font(9))
-                    rb.setProperty("mult_value", mult)
-                    rb.toggled.connect(self._check_all_selected)
-                    grp.addButton(rb)
-                    left_layout.addWidget(rb)
-
-                rb_skip = QRadioButton()
-                rb_skip.setProperty("mult_value", 0)
-                rb_skip.toggled.connect(self._check_all_selected)
-                grp.addButton(rb_skip)
-                left_layout.addWidget(rb_skip)
-                def _tr_skip_h(rb=rb_skip, h=img_h):
-                    rb.setText(f"{_('dialogs.outliers.skip')} ({_('dialogs.outliers.keep')} {h}px)")
-                    rb.setFont(_get_current_font(9))
-                self._retranslators.append(_tr_skip_h)
-                _tr_skip_h()
-
-            left_layout.addStretch()
-            frame_layout.addWidget(left_w, stretch=1)
-
-            # Vignette droite
-            try:
-                from PIL import Image as _PILImage
-                if entry.get("large_thumb_pil") is not None:
-                    thumb = entry["large_thumb_pil"].copy()
-                else:
-                    thumb = open_page_image(entry["bytes"])
-                thumb.thumbnail((150, 150), _PILImage.Resampling.LANCZOS)
-                buf = io.BytesIO()
-                thumb.save(buf, format="PNG")
-                buf.seek(0)
-                qpix = QPixmap.fromImage(QImage.fromData(buf.read()))
-                thumb_lbl = QLabel()
-                thumb_lbl.setPixmap(qpix)
-                thumb_lbl.setAlignment(Qt.AlignCenter)
-                thumb_lbl.setFixedWidth(160)
-                frame_layout.addWidget(thumb_lbl, stretch=0)
-            except Exception:
-                pass  # repli : page présentée sans vignette
-
-            self._scroll_layout.addWidget(frame)
-
-        self._scroll_layout.addStretch()
-
-    # ── Vérification que tout est sélectionné ─────────────────────────────────
-
-    def _check_all_selected(self):
-        all_ok = True
-        for dims in self._choice_groups.values():
-            for grp in dims.values():
-                if grp.checkedButton() is None:
-                    all_ok = False
-                    break
-            if not all_ok:
-                break
-        self._btn_continue.setEnabled(all_ok)
+    def _update_state(self):
+        """« Continuer » grisé tant qu'une question attend sa réponse ; le
+        message ne parle que des pages inhabituelles, s'il y en a."""
+        self._btn_continue.setEnabled(self._case.complete())
+        self._msg_lbl.setVisible(bool(self._case.questions()))
 
     # ── Retranslate ───────────────────────────────────────────────────────────
 
@@ -382,27 +210,12 @@ class OutlierDialog(QuestionWindowMixin, QDialog):
         self._btn_cancel.setFont(_get_current_font(10))
         self._btn_cancel.setStyleSheet(btn_style)
 
-        # Retraduit les labels/radios dynamiques par page (suivent la langue)
-        for _tr in getattr(self, "_retranslators", []):
-            _tr()
+        self._view.retranslate()
 
     # ── Actions ───────────────────────────────────────────────────────────────
 
     def _on_continue(self):
-        choices = {}
-        for page_key, dims in self._choice_groups.items():
-            choices[page_key] = {}
-            w_grp = dims.get("width")
-            h_grp = dims.get("height")
-            if w_grp and w_grp.checkedButton():
-                choices[page_key]["width_mult"] = w_grp.checkedButton().property("mult_value")
-            else:
-                choices[page_key]["width_mult"] = None
-            if h_grp and h_grp.checkedButton():
-                choices[page_key]["height_mult"] = h_grp.checkedButton().property("mult_value")
-            else:
-                choices[page_key]["height_mult"] = None
-        self._answer(choices)
+        self._answer(self._case)
 
     def _on_cancel(self):
         self._answer(None)
@@ -416,67 +229,28 @@ class OutlierDialog(QuestionWindowMixin, QDialog):
 _multi_page_checkbox_state = True
 
 
-def _outlier_pages_to_ask(entries, width_outliers, height_outliers, target_width, target_height):
-    """Pages à présenter dans OutlierDialog : celles dont une dimension est à la
-    fois aberrante et saisie. Une dimension non saisie suit les proportions ou
-    garde sa valeur, et une dimension normale reçoit son multiplicateur
-    automatique : il n'y a rien à demander pour elles. Une dimension aberrante
-    qui vaut déjà la cible (page redimensionnée seule auparavant) n'est pas
-    demandée non plus : elle est gardée telle quelle (_outlier_dims_at_target)."""
-    pages = []
+def _pages_case(entries, target_width, target_height):
+    """PagesCase des pages sélectionnées, None si aucune n'est lisible. Les pages
+    y sont rangées par jeton d'historique, jamais par nom : deux pages de même
+    nom auraient une seule réponse."""
+    sizes, names = {}, {}
     for entry in entries:
-        if not entry.get("bytes"):
-            continue
-        try:
-            page_w, page_h = page_size(entry["bytes"])
-        except Exception:
-            pass  # repli : page aux dimensions illisibles, signalée ensuite par le worker
-        else:
-            has_width = (bool(target_width) and page_w in width_outliers
-                         and page_w != target_width)
-            has_height = (bool(target_height) and page_h in height_outliers
-                          and page_h != target_height)
-            if has_width or has_height:
-                pages.append({"entry": entry,
-                              "has_width_outlier": has_width,
-                              "has_height_outlier": has_height})
-    return pages
+        size = _page_current_size(entry) if entry.get("bytes") else None
+        if size is not None:
+            sizes[entry_key(entry)] = size
+            names[entry_key(entry)] = entry["orig_name"]
+    if not sizes:
+        return None
+    return PagesCase(sizes, names, reference_size(sizes.values(), cluster_and_find_reference),
+                     (target_width, target_height))
 
 
-def _outlier_dims_at_target(entries, width_outliers, height_outliers, target_width, target_height):
-    """Choix « ne pas redimensionner » (0, comme dans OutlierDialog) pour chaque
-    dimension aberrante qui vaut déjà la cible : sans lui, le worker lui
-    donnerait le multiplicateur 1, et la page serait réencodée à sa propre
-    taille (perte de qualité d'un JPEG). {entry_key: {"width_mult": 0, …}}."""
-    choices = {}
-    for entry in entries:
-        if not entry.get("bytes"):
-            continue
-        try:
-            page_w, page_h = page_size(entry["bytes"])
-        except Exception:
-            pass  # repli : page aux dimensions illisibles, signalée ensuite par le worker
-        else:
-            choice = {}
-            if target_width and page_w in width_outliers and page_w == target_width:
-                choice["width_mult"] = 0
-            if target_height and page_h in height_outliers and page_h == target_height:
-                choice["height_mult"] = 0
-            if choice:
-                choices[entry_key(entry)] = choice
-    return choices
-
-
-def _merged_outlier_choices(at_target, answers):
-    """Réponses d'OutlierDialog complétées par les dimensions déjà à la cible ;
-    une dimension non demandée vaut None dans les réponses et ne remplace rien."""
-    merged = {key: dict(choice) for key, choice in at_target.items()}
-    for key, choice in answers.items():
-        target = merged.setdefault(key, {})
-        for dim, mult in choice.items():
-            if mult is not None:
-                target[dim] = mult
-    return merged
+def _case_choices(case):
+    """Multiplicateurs de chaque page, tels que les lit _ResizeWorker :
+    {entry_key: {"width_mult": …, "height_mult": …}}, 0 pour une dimension à ne
+    pas redimensionner, None pour une dimension non saisie."""
+    return {key: {"width_mult": axes.get(WIDTH), "height_mult": axes.get(HEIGHT)}
+            for key, axes in case.multiples().items()}
 
 
 def _page_current_size(entry):
@@ -1305,50 +1079,17 @@ class ResizeDialog(AppWindowMixin, QDialog):
             else:
                 scale_factor = (100 + pct_value) / 100
 
-        # ── Clustering / outliers (dimensions custom uniquement) ──────────────
+        # ── Pages multiples (dimensions custom uniquement) ────────────────────
         multi_page = (
             self._multi_page_cb.isChecked()
             if self._multi_page_cb is not None
             else False
         )
-
-        all_widths  = []
-        all_heights = []
+        case = None
         if use_custom_dim and multi_page and len(selected_entries) > 1:
-            for entry in selected_entries:
-                if entry.get("bytes"):
-                    try:
-                        page_w, page_h = page_size(entry["bytes"])
-                        all_widths.append(page_w)
-                        all_heights.append(page_h)
-                    except Exception:
-                        pass  # repli : page aux dimensions illisibles hors du calcul de référence
+            case = _pages_case(selected_entries, target_width, target_height)
 
-        reference_width  = None
-        reference_height = None
-        width_mapping    = {}
-        height_mapping   = {}
-        width_outliers   = set()
-        height_outliers  = set()
-        has_diff_widths  = False
-        has_diff_heights = False
-
-        if use_custom_dim and all_widths:
-            reference_width,  width_mapping,  width_outliers  = cluster_and_find_reference(all_widths)
-            reference_height, height_mapping, height_outliers = cluster_and_find_reference(all_heights)
-            has_diff_widths  = len(set(all_widths))  > 1
-            has_diff_heights = len(set(all_heights)) > 1
-
-        # ── Dialogue outliers si nécessaire ───────────────────────────────────
-        outlier_pages = []
-        at_target = {}
-        if use_custom_dim and multi_page and (width_outliers or height_outliers):
-            outlier_pages = _outlier_pages_to_ask(
-                selected_entries, width_outliers, height_outliers, target_width, target_height)
-            at_target = _outlier_dims_at_target(
-                selected_entries, width_outliers, height_outliers, target_width, target_height)
-
-        def _finish_resize(outlier_choices):
+        def _finish_resize():
             # Réponse différée de la fenêtre des dimensions aberrantes : même
             # garde qu'à l'entrée de _on_ok.
             if state.operation_running():
@@ -1375,37 +1116,34 @@ class ResizeDialog(AppWindowMixin, QDialog):
             # Sauvegarde des bytes originaux pour restauration en cas d'annulation
             original_bytes = {id(e): e["bytes"] for e in pages if e.get("bytes")}
 
+            multiple = case is not None
+            # La hauteur saisie d'après les pages actuelles ne convient plus à
+            # une largeur doublée : elle suit les proportions de chaque page
+            height = (None if multiple and case.doubles and target_width and not free_ratio
+                      else target_height)
             _start_resize_worker(
                 canvas, pages, state,
-                use_custom_dim, target_width, target_height, scale_factor,
-                multi_page, len(pages),
-                has_diff_widths, has_diff_heights,
-                reference_width, reference_height,
-                width_mapping, height_mapping,
-                outlier_choices,
+                use_custom_dim, target_width, height, scale_factor,
+                multiple, len(case.sizes) if multiple else len(pages),
+                multiple, multiple,
+                case.ref[0] if multiple else None, case.ref[1] if multiple else None,
+                {}, {},
+                _case_choices(case) if multiple else {},
                 original_bytes,
                 save_state_fn, render_mosaic_fn, update_button_text, refresh_status_fn,
                 pushed_before=pushed_before,
                 free_ratio=free_ratio,
             )
 
-        if use_custom_dim and multi_page and (width_outliers or height_outliers) and outlier_pages:
-            odlg = OutlierDialog(
-                self,
-                outlier_pages,
-                target_width, target_height,
-                reference_width, reference_height,
-                use_custom_dim,
-            )
-
-            def _on_outlier(result):
-                if result is None:
-                    return   # annulé → on reste dans ResizeDialog
-                _finish_resize(_merged_outlier_choices(at_target, result))
-
-            odlg.ask_async(_on_outlier)
+        if case is not None and case.asks():
+            shown = case.pages_to_show()
+            case.thumbs = {entry_key(e): page_thumbnail(e["bytes"])
+                           for e in selected_entries if entry_key(e) in shown}
+            # None : annulé → on reste dans ResizeDialog
+            OutlierDialog(self, case).ask_async(
+                lambda answered: _finish_resize() if answered is not None else None)
         else:
-            _finish_resize(at_target)
+            _finish_resize()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

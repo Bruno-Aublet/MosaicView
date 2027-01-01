@@ -28,7 +28,7 @@ import ast_loader
 SHOWN = []
 
 Base = ast_loader.load_methods(
-    "image_viewer_qt.py", "ImageViewer", {"_display_single_page"},
+    "image_viewer_qt.py", "ImageViewer", {"_display_single_page", "_fit_level", "_page_geometry"},
     _state_module=types.SimpleNamespace(state=None), ensure_image_loaded=ensure_image_loaded,
     animation_play_count=animation_play_count, open_page_image=open_page_image,
     _compose_on_checkerboard=lambda img: img, _pil_to_qpixmap=lambda img: SHOWN.append(img) or img,
@@ -46,14 +46,17 @@ class Viewer(Base):
     def __init__(self, state):
         self.callbacks = {"state": state}
         self._sharpness_preview_img = None
+        self._compare_tool = None
         self.current_idx, self.page_mode = 0, "single"
         self._zoom_initialized, self.zoom_level = False, 1.0
         self._play_pause_btn = _Button()
         self.placed = []
         self._canvas = types.SimpleNamespace(
-            width=lambda: 400, height=lambda: 300, pan_offset_x=0, pan_offset_y=0,
-            crop_rel_x1=None, has_line=False, has_text_blocks=False,
+            page_area=lambda: (0, 0, 400, 300), pan_offset_x=0, pan_offset_y=0,
             set_pixmap_and_geometry=lambda pixmap, x, y, w, h: self.placed.append((w, h)))
+
+    def _sync_tool_overlays(self):
+        pass
 
     def _stop_gif(self):
         pass

@@ -5,13 +5,13 @@ description: Calcul des « Niveaux noir/blanc » (seuil, point noir, gamma, poin
 
 # Ajustement "Niveaux noir/blanc" — MosaicView
 
-Outil de la barre d'outils de la visionneuse principale. Seul point d'entrée : l'icône "Niveaux" (`BTN_Levels.png`) de la barre d'outils flottante de `ImageViewer`, voir skill `viewers` section "Le cas des niveaux" pour l'intégration complète (panneau à 2 lignes/7 contrôles, pipettes, curseur custom, undo/redo unifié). **Ce skill-ci ne couvre que la formule PIL de traitement**, dans `image_processing_qt.py` — c'est le seul moteur de calcul, partagé, dont dépend l'outil.
+Outil de la barre d'outils de la visionneuse principale. Seul point d'entrée : l'icône "Niveaux" (`BTN_Levels.png`) de la barre d'outils flottante de `ImageViewer`, voir skill `viewers` section "Le cas des niveaux" pour l'intégration complète (panneau à 2 lignes/7 contrôles, pipettes, curseur custom), et `comparaison.md` pour la comparaison avant / après et « Appliquer ». **Ce skill-ci ne couvre que la formule PIL de traitement**, dans `image_processing_qt.py` — c'est le seul moteur de calcul, partagé, dont dépend l'outil.
 
 ## Où
 
 - Traitement : `image_processing_qt.py::apply_adjustments()`, blocs `# ── Seuil ──` et `# ── Niveaux avancés ──`
 - Calcul auto : `image_processing_qt.py::compute_auto_levels(image_bytes)`
-- Intégration barre d'outils (UI, pipettes, panneau flottant, undo/redo) : `modules/qt/levels_tool_qt.py` — voir skill `viewers`
+- Intégration barre d'outils (UI, pipettes, panneau flottant) : `modules/qt/levels_tool_qt.py` — voir skill `viewers`
 
 ## Seuil (`threshold`) — indépendant des 3 autres
 
@@ -39,7 +39,7 @@ Une seule LUT 256 valeurs (`point()`) appliquée identiquement aux 3 canaux R/G/
 
 **Mode de couleur conservé — `_gray_result(img, source_mode, effect)`** : ces blocs travaillent en RGB, mais une page grise n'y reste pas : stockée sur trois canaux, elle serait plus lourde pour la même image, et son mode changerait sans que l'utilisateur l'ait choisi (outils Mode d'image, Profondeur de couleur). Juste avant la remise de l'alpha, hors aperçu (`for_preview`, gardé en RGB pour l'affichage), une page `L`, `LA` ou `1`, ou l'effet Noir et blanc, repasse en `L` (`R = G = B` : valeurs exactes) ; une page `1` revient en `1` si le résultat n'a que du noir et du blanc. Une page en couleurs reste en RGB, le sépia aussi, et une palette n'est jamais refaite, ce qui pourrait dégrader ses couleurs. Testé par `tests/test_image_formats.py`.
 
-`gamma` : flottant `0.10..3.00`, défaut `1.0` — dans `levels_tool_qt.py::_LevelsOptionsPanel`, le slider est un entier `10..300` divisé par 100 (`round(val / 100.0, 2)`), même mapping que l'ancien panneau classique.
+`gamma` : flottant `0.10..3.00`, défaut `1.0` — dans `levels_tool_qt.py::_LevelsOptionsPanel`, le slider est un entier `10..300` divisé par 100 (`round(val / 100.0, 2)`).
 
 ## Ajustement automatique (`compute_auto_levels`)
 
@@ -49,20 +49,20 @@ def compute_auto_levels(image_bytes):
 ```
 Calcule les valeurs de point noir/blanc via les percentiles 1%/99% de la luminance moyenne (`arr.mean(axis=1)` sur les 3 canaux, triés, indexés à `1%`/`99%` de la population de pixels). Clampé à `black ∈ [0, 254]`, `white ∈ [black+1, 255]` (garantit toujours `white > black`, évite une division par zéro dans la LUT). Retourne `(0, 255)` (= no-op) en cas d'exception.
 
-**Point d'entrée unique** : `LevelsViewerMixin.perform_auto_levels()` (`levels_tool_qt.py`), appelé par le bouton "Auto" du panneau flottant — calcule sur la page réellement affichée dans la visionneuse (`entry['bytes']` courant, pas un aperçu figé), met à jour les 2 sliders point noir/point blanc, puis commit immédiatement (même geste qu'un clic pipette, pas de relâchement à attendre).
+**Point d'entrée unique** : `LevelsViewerMixin.perform_auto_levels()` (`levels_tool_qt.py`), appelé par le bouton "Auto" du panneau flottant — calcule sur la page elle-même (`entry['bytes']`, jamais l'essai en cours), met à jour les 2 sliders point noir/point blanc, puis relance l'essai ; la page n'est modifiée qu'au clic sur « Appliquer ».
 
 ## Pipettes — clic sur l'image dans la visionneuse principale
 
-Comportement de référence identique à l'ancien mode `'levels'` (repris tel quel) : cliquer sur l'image avec une pipette armée fixe `black_point` ou `white_point` à la **luminance du pixel cliqué** (`int(sum(pixel[:3]) / 3)` si RGB, valeur brute si niveaux de gris). Implémentation actuelle : `LevelsCanvasMixin.levels_pipette_click()` (`levels_tool_qt.py`), appelée depuis `_ViewerCanvas.mousePressEvent` — conversion écran→image via `display_offset_x/y`/`display_width/height` (même calcul que le crop, pas l'ancien calcul zoom/offset du viewer annexe). Gamma n'a pas de pipette (aucun pixel ne "possède" une valeur de gamma) — voir skill `viewers` pour la justification complète et le détail du curseur custom (icône + croix de visée évidée + hotspot).
+Cliquer sur la page du côté « Après » avec une pipette armée fixe `black_point` ou `white_point` à la **luminance du pixel de la page d'origine** à cet endroit (`int(sum(pixel[:3]) / 3)` si RGB, valeur brute si niveaux de gris), puis relance l'essai. Ailleurs, le clic est sans effet et le curseur grisé. Code : `LevelsCanvasMixin.levels_pipette_click()` (`levels_tool_qt.py`), appelée depuis `_ViewerCanvas.mousePressEvent` — conversion écran→image via `display_offset_x/y`/`display_width/height` (même calcul que le crop). Gamma n'a pas de pipette (aucun pixel ne "possède" une valeur de gamma) — voir skill `viewers` pour la justification complète et le détail du curseur custom (icône + croix de visée évidée + hotspot).
 
 ## Modifier cette fonction
 
 - Formule seuil/LUT → blocs correspondants de `apply_adjustments()` (`image_processing_qt.py`).
 - Percentiles de l'auto-niveaux → `compute_auto_levels()` (actuellement 1%/99%, codés en dur `int(len(arr) * 0.01)`).
-- Comportement des pipettes/panneau flottant/undo — `levels_tool_qt.py`, voir skill `viewers` section "Le cas des niveaux" pour le détail complet (undo/redo unifié avec l'historique du panneau).
+- Comportement des pipettes et du panneau flottant → `levels_tool_qt.py`, voir skill `viewers` section "Le cas des niveaux".
 
 ## Références croisées
 
-- `viewers` — section "Le cas des niveaux" : intégration complète dans la barre d'outils (panneau 2 lignes/7 contrôles, pipettes, curseur custom, undo/redo unifié — voir pièges connus : hotspot du curseur, croix de visée pleine masquant le pixel visé, reset du pan après commit, police CSUR manquante sur 3 boutons).
+- `viewers` — section "Le cas des niveaux" : intégration complète dans la barre d'outils (panneau 2 lignes/7 contrôles, pipettes limitées au côté « Après », curseur custom et ses pièges).
 - `adjust-brightness-contrast` — objectif visuel proche (assombrir/éclaircir) mais formule `ImageEnhance` distincte, appliquée plus tôt dans le pipeline.
 - `adjust-color-depth` — mode `'1'` (binarisation à seuil fixe 128), à ne pas confondre avec le seuil réglable de cette section.

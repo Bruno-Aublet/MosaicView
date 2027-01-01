@@ -24,7 +24,10 @@ Base = ast_loader.load_methods(
 
 class Viewer(Base):
     def __init__(self, img, kind="zone", tolerance=10):
-        self.img = img
+        self.source = img
+        self.current_idx = 0
+        self._transp_work_img_by_page = {}
+        self._transp_base_bytes_by_page = {}
         self.previews = 0
         self._toolbar = types.SimpleNamespace(
             _transparency_panel=types.SimpleNamespace(transparency_type=kind, tolerance=tolerance))
@@ -32,7 +35,11 @@ class Viewer(Base):
                                              _update_cancel_btn_state=lambda: None)
 
     def _get_or_init_transp_work_img(self):
-        return self.img
+        return self._transp_work_img_by_page.setdefault(0, self.source)
+
+    @property
+    def result(self):
+        return self._transp_work_img_by_page[0]
 
     def _update_transparency_preview(self):
         self.previews += 1
@@ -82,32 +89,47 @@ def test_click_gives_the_same_result_as_a_pixel_by_pixel_walk(kind, seed):
     expected = reference(img, kind, 15, px, py)
     viewer = Viewer(img, kind, 15)
     assert viewer.apply_transparency_click(px, py) is True
-    assert img.tobytes() == expected.tobytes()
+    assert viewer.result.tobytes() == expected.tobytes()
     assert viewer.previews == 1
+
+
+def test_each_click_gives_a_new_image_and_keeps_the_previous_ones():
+    img = Image.new("RGBA", (2, 1), (9, 9, 9, 255))
+    img.putpixel((1, 0), (200, 200, 200, 255))
+    viewer = Viewer(img, "zone", 0)
+    viewer.apply_transparency_click(0, 0)
+    first = viewer.result
+    viewer.apply_transparency_click(1, 0)
+    # Une image peut être en cours d'encodage pour la comparaison
+    assert [image.getpixel((1, 0))[3] for image in (img, first, viewer.result)] == [255, 255, 0]
+    assert viewer.result.getpixel((0, 0))[3] == 0
 
 
 def test_zone_does_not_cross_a_diagonal():
     img = Image.new("RGBA", (3, 3), (0, 0, 0, 255))
     for point in ((0, 0), (1, 1), (2, 2)):
         img.putpixel(point, (255, 255, 255, 255))
-    Viewer(img, "zone", 0).apply_transparency_click(0, 0)
-    assert img.getpixel((0, 0))[3] == 0
-    assert img.getpixel((1, 1))[3] == 255
+    viewer = Viewer(img, "zone", 0)
+    viewer.apply_transparency_click(0, 0)
+    assert viewer.result.getpixel((0, 0))[3] == 0
+    assert viewer.result.getpixel((1, 1))[3] == 255
 
 
 def test_zone_goes_around_an_obstacle():
     img = Image.new("RGBA", (5, 5), (255, 255, 255, 255))
     for y in range(4):
         img.putpixel((2, y), (0, 0, 0, 255))
-    Viewer(img, "zone", 0).apply_transparency_click(0, 0)
-    assert img.getpixel((4, 0))[3] == 0
-    assert img.getpixel((2, 0))[3] == 255
+    viewer = Viewer(img, "zone", 0)
+    viewer.apply_transparency_click(0, 0)
+    assert viewer.result.getpixel((4, 0))[3] == 0
+    assert viewer.result.getpixel((2, 0))[3] == 255
 
 
 def test_colors_stay_under_the_transparency():
     img = Image.new("RGBA", (4, 4), (12, 34, 56, 255))
-    Viewer(img, "global", 0).apply_transparency_click(1, 1)
-    assert img.getpixel((2, 2)) == (12, 34, 56, 0)
+    viewer = Viewer(img, "global", 0)
+    viewer.apply_transparency_click(1, 1)
+    assert viewer.result.getpixel((2, 2)) == (12, 34, 56, 0)
 
 
 def test_click_on_a_transparent_pixel_or_outside_does_nothing():
@@ -117,14 +139,16 @@ def test_click_on_a_transparent_pixel_or_outside_does_nothing():
     assert viewer.apply_transparency_click(9, 9) is False
     assert viewer.apply_transparency_click(-1, 0) is False
     assert viewer.previews == 0
+    assert viewer._transp_work_img_by_page == {}    # rien à appliquer
 
 
 def test_global_macro_step_uses_its_recorded_color():
     img = Image.new("RGBA", (2, 1), (9, 9, 9, 255))
     img.putpixel((1, 0), (200, 200, 200, 255))
-    Viewer(img).apply_transparency_click(None, None, override_type="global",
-                                         override_tolerance=0, override_color=(200, 200, 200))
-    assert img.getpixel((0, 0))[3] == 255 and img.getpixel((1, 0))[3] == 0
+    viewer = Viewer(img)
+    viewer.apply_transparency_click(None, None, override_type="global",
+                                    override_tolerance=0, override_color=(200, 200, 200))
+    assert viewer.result.getpixel((0, 0))[3] == 255 and viewer.result.getpixel((1, 0))[3] == 0
 
 
 NavigateBase = ast_loader.load_methods("image_viewer_qt.py", "ImageViewer",
@@ -159,7 +183,6 @@ def test_transparency_preview_is_restored_after_the_other_tools_are_reset(curren
     viewer = Navigator(current)
     viewer.navigate(1)
     restore = viewer.steps.index("_restore_transparency_for_page")
-    resets = [i for i, step in enumerate(viewer.steps)
-              if step.startswith("_reset_") and step.endswith("_preview")]
-    assert len(resets) == 6 and restore > max(resets)
+    assert viewer.steps.count("_reset_compare_tools") == 1
+    assert viewer.steps.index("_reset_compare_tools") < restore
     assert restore < viewer.steps.index("display_image")

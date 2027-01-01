@@ -15,15 +15,16 @@ from PIL import Image
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QCheckBox, QProgressBar, QFrame, QSizePolicy,
-    QApplication, QRadioButton, QButtonGroup,
+    QApplication, QRadioButton, QButtonGroup, QScrollArea, QStyle, QWidget,
 )
 from PySide6.QtCore import Qt, QMetaObject, Q_ARG, QObject, Signal
-from PySide6.QtGui import QPixmap, QImage, QDesktopServices, QCursor
+from PySide6.QtGui import QPixmap, QImage, QDesktopServices, QCursor, QKeySequence
 from PySide6.QtCore import QUrl
 
 from modules.qt.file_picker_qt import ask_directory
 from modules.qt.localization import _, _wt
-from modules.qt.utils import (estimate_archive_copy_size, format_file_size, walk_without_links,
+from modules.qt.utils import (breakable_path, _copy_to_clipboard, estimate_archive_copy_size,
+                              format_file_size, walk_without_links, wrap_to_width,
                               WrittenFileCheckError)
 from modules.qt.temp_files import unique_log_path, log_text, exception_text
 from modules.qt.state import get_current_theme
@@ -31,6 +32,7 @@ from modules.qt.config_manager import get_config_manager
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 from modules.qt.dialogs_qt import ErrorDialog, InfoDialog
 from modules.qt.app_window_qt import AppWindowMixin
+from modules.qt.framed_window_qt import TITLE_BAR_HEIGHT
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.archive_members import _check_member_size, open_archive
 from modules.qt.archive_names import open_zip, read_zip_member, IMAGE_EXTS
@@ -151,6 +153,18 @@ def _system_files_details(removed):
             text += f"… (+{len(names) - _SYSTEM_FILES_LISTED})"
         lines.append(f"{name}: {text}")
     return lines
+
+
+def write_sections(lf, sections):
+    """Sections du journal `lf` : (titre traduit terminé par un saut de ligne,
+    lignes), dans l'ordre ; une section sans ligne n'est pas écrite."""
+    for title, lines in sections:
+        if lines:
+            lf.write(f"\n{'='*60}\n")
+            lf.write(title)
+            lf.write(f"{'='*60}\n\n")
+            for line in lines:
+                lf.write(f"  - {log_text(line)}\n")
 
 
 def _write_system_files(lf, removed):
@@ -346,6 +360,21 @@ def _start_batch_thread(target, parent, claims, prog, signals):
     return thread
 
 
+# Lots sans thread en cours, qui attendent les réponses de l'utilisateur :
+# [(fenêtre des questions, panneau qui a lancé le lot)]
+_waiting_batches = []
+
+
+def register_waiting_batch(window, parent):
+    """Le lot du panneau `parent` attend les réponses de la fenêtre `window` :
+    running_batch_panel() le compte comme un lot en cours."""
+    _waiting_batches.append((window, parent))
+
+
+def unregister_waiting_batch(window):
+    _waiting_batches[:] = [(w, p) for w, p in _waiting_batches if w is not window]
+
+
 def running_batch_panel():
     """Panneau ayant lancé un lot encore en cours (le premier trouvé s'il y en
     a plusieurs), ou None si aucun lot ne tourne. Sert à MainWindow.closeEvent
@@ -354,6 +383,8 @@ def running_batch_panel():
     for t in _batch_threads:
         if t.is_alive():
             return _batch_thread_parents.get(t)
+    if _waiting_batches:
+        return _waiting_batches[0][1]
     return None
 
 
@@ -425,7 +456,9 @@ def _log_label_text(data, link_text, error_text=None):
     lines = [html.escape(line) for line in _disk_full_lines(data["disk_full"])] \
         if data.get("disk_full") else []
     if data.get("log_path"):
-        link = f'<a href="#">{link_text}</a>'
+        # Couleur dans la balise : celle de la feuille de style du libellé ne
+        # vaut pas pour un lien, illisible sur le thème sombre
+        link = f'<a href="#" style="color:#4A9EFF;">{link_text}</a>'
         if not lines:
             return link
         lines.append(link)
@@ -767,16 +800,30 @@ def _pil_to_qimage(img, w, h, callbacks):
         return None
 
 
+class _DirLabel(QLabel):
+    """Lien vers un dossier, affiché par utils.breakable_path."""
+
+    def keyPressEvent(self, event):
+        """Ctrl+C sur une partie sélectionnée : copiée sans les espaces
+        invisibles, avec lesquels le chemin collé ne désignerait rien."""
+        if event.matches(QKeySequence.Copy) and self.hasSelectedText():
+            _copy_to_clipboard(self.selectedText().replace("\u200b", ""))
+            return
+        super().keyPressEvent(event)
+
+
 def _add_dir_links(layout, data):
     """Ajoute des liens cliquables vers les dossiers dans le layout."""
     from modules.qt.utils import setup_path_label_context_menu
     dirs = data.get("directories") or [data.get("directory", "")]
     for d in dirs:
-        display = d if len(d) <= 60 else "..." + d[-57:]
+        display = breakable_path(d)
         # Lien : chemin échappé (un nom de dossier peut contenir « & »)
-        lbl = QLabel()
+        lbl = _DirLabel()
         lbl.setTextFormat(Qt.RichText)
-        lbl.setText(f'<a href="file:///{html.escape(d, quote=True)}">{html.escape(display)}</a>')
+        # Couleur dans la balise, comme _log_label_text
+        lbl.setText(f'<a href="file:///{html.escape(d, quote=True)}" style="color:#4A9EFF;">'
+                    f'{html.escape(display)}</a>')
         lbl.setTextInteractionFlags(Qt.TextBrowserInteraction)
         lbl.setCursor(QCursor(Qt.PointingHandCursor))
         lbl.setStyleSheet("color: #4A9EFF;")
@@ -791,6 +838,118 @@ def _add_dir_links(layout, data):
 # Dialog de confirmation (commun aux 3 flux)
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def _separator_line():
+    """Trait horizontal entre deux parties d'une fenêtre de réglages."""
+    line = QFrame()
+    line.setFixedHeight(1)
+    line.setStyleSheet("QFrame { background: #aaaaaa; border: none; }")
+    return line
+
+
+def _files_explanation(dirs, *lines):
+    """Partie « Fichiers » des explications repliées : dossiers traités, lignes
+    propres au lot, puis fichiers système."""
+    return (_("dialogs.batch_settings.files"),
+            [breakable_path(", ".join(dirs)), *lines, *_system_files_note()])
+
+
+class _Explanations(QWidget):
+    """Explications d'une fenêtre de réglages, repliées à l'ouverture sous une
+    ligne « Détails » cliquable. sections_fn : fonction () -> [(titre, [lignes])]
+    en textes traduits, toujours autant de parties. toggled : émis après un clic
+    sur la ligne."""
+
+    toggled = Signal()
+
+    _LEAST_HEIGHT = 120     # hauteur gardée même sur un très petit écran
+
+    def __init__(self, sections_fn):
+        super().__init__()
+        self._sections_fn = sections_fn
+        self._full_height = 0
+        self.expanded = False
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self._button = QPushButton()
+        self._button.setFlat(True)
+        self._button.setAutoDefault(False)
+        self._button.setCursor(Qt.PointingHandCursor)
+        self._button.clicked.connect(lambda _checked=False: self._toggle())
+        layout.addWidget(self._button, alignment=Qt.AlignCenter)
+        self._area = QScrollArea()
+        self._area.setFrameShape(QFrame.NoFrame)
+        self._area.setWidgetResizable(True)
+        self._content = QWidget()
+        self._content.setObjectName("explanations")
+        content = QVBoxLayout(self._content)
+        content.setContentsMargins(0, 0, 0, 0)
+        content.setSpacing(4)
+        self._labels = []       # (titre, texte) de chaque partie
+        for index in range(len(sections_fn())):
+            if index:
+                content.addSpacing(8)
+            pair = (QLabel(), QLabel())
+            for label in pair:
+                label.setTextFormat(Qt.PlainText)
+                label.setAlignment(Qt.AlignCenter)
+                label.setWordWrap(True)
+                content.addWidget(label)
+            self._labels.append(pair)
+        content.addStretch()
+        self._area.setWidget(self._content)
+        self._area.hide()
+        layout.addWidget(self._area)
+
+    def _toggle(self):
+        self.expanded = not self.expanded
+        self._show_button_text()
+        self._area.setVisible(self.expanded)
+        self.toggled.emit()
+
+    def _show_button_text(self):
+        # ► (U+25BA) et non ▶ (U+25B6) : Windows dessine ▶ comme un emoji
+        self._button.setText(f"{'▼' if self.expanded else '►'} "
+                             + _("dialogs.batch_settings.details"))
+
+    def retranslate(self, theme, width):
+        self._show_button_text()
+        self._button.setFont(_get_current_font(10))
+        self._button.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {theme['text']}; border: none; "
+            f"padding: 2px 8px; }} "
+            f"QPushButton:hover, QPushButton:focus {{ background: {theme['separator']}; }}")
+        self.setStyleSheet(
+            f"QScrollArea {{ background: {theme['bg']}; border: none; }}"
+            f"QWidget#explanations {{ background: {theme['bg']}; }}")
+        # Place de l'ascenseur toujours déduite : les textes ne seraient sinon
+        # plus à la bonne hauteur dès qu'il apparaît
+        text_width = width - self.style().pixelMetric(QStyle.PM_ScrollBarExtent)
+        for pair, (title, lines) in zip(self._labels, self._sections_fn()):
+            for label, text, bold in ((pair[0], title, True), (pair[1], "\n".join(lines), False)):
+                label.setText(text)
+                label.setFont(_get_current_font(9, bold=bold))
+                label.setStyleSheet(f"color: {theme['text']};")
+                # Remise à 0 d'abord : heightForWidth ne descend pas sous le
+                # minimum déjà posé
+                label.setMinimumHeight(0)
+                label.setMinimumHeight(label.heightForWidth(text_width))
+        layout = self._content.layout()
+        layout.activate()
+        self._full_height = (layout.totalHeightForWidth(text_width) if layout.hasHeightForWidth()
+                             else layout.totalSizeHint().height())
+        self._area.setFixedHeight(self._full_height)
+
+    def area_height(self):
+        """Hauteur occupée par les explications, 0 quand elles sont repliées."""
+        return self._area.minimumHeight() if self.expanded else 0
+
+    def limit_height(self, room):
+        """Hauteur que la fenêtre peut laisser aux explications sans dépasser de
+        l'écran : au-delà, elles défilent."""
+        self._area.setFixedHeight(min(self._full_height, max(room, self._LEAST_HEIGHT)))
+
+
 class _ConfirmDialog(AppWindowMixin, QDialog):
     """
     Fenêtre de confirmation avant le lancement d'une conversion batch.
@@ -800,7 +959,7 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
 
     def __init__(self, parent, title_key, msg_key, count, directory,
                  total_size, checkbox_key, tooltip_key, start_key, callbacks, files=(),
-                 details_fn=None, choice=None):
+                 details_fn=None, choice=None, explain_fn=None, warning_fn=None):
         """files : fichiers d'origine que le lot supprimera ; ceux qui ne
         peuvent pas aller à la Corbeille (recycle_bin.trash_problem_count) sont
         signalés tant que la case de suppression définitive n'est pas cochée.
@@ -809,7 +968,12 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
         ligne par étape).
         choice : widget de réglage propre au lot, placé au-dessus de la case ;
         sa méthode retranslate(theme, largeur) est appelée avec celle de la
-        fenêtre."""
+        fenêtre, puis, s'il l'a, limit_height(hauteur restant à l'écran).
+        explain_fn : explications repliées sous « Détails » (_Explanations).
+        La fenêtre est alors découpée en parties par des traits : taille dans le
+        message (msg_key cite {size}), réglage, puis lignes de details_fn.
+        warning_fn : avec explain_fn, fonction () -> avertissement traduit, ou
+        une chaîne vide, affiché sous ces lignes."""
         super().__init__(parent)
         self._setup_window()
         self.set_window_title(title_key)
@@ -825,6 +989,7 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
         self._callbacks    = callbacks
         self._details_fn   = details_fn
         self._choice       = choice
+        self._warning_fn   = warning_fn
         self.confirmed     = False
 
         self.setFixedWidth(500)
@@ -845,23 +1010,40 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
             self._details_lbl.setTextFormat(Qt.PlainText)
             self._details_lbl.setWordWrap(True)
             self._details_lbl.setAlignment(Qt.AlignCenter)
-            layout.addWidget(self._details_lbl)
+            if explain_fn is None:
+                layout.addWidget(self._details_lbl)
 
         self._size_lbl = QLabel()
         self._size_lbl.setTextFormat(Qt.PlainText)
         self._size_lbl.setAlignment(Qt.AlignCenter)
         layout.addWidget(self._size_lbl)
+        self._size_lbl.setVisible(explain_fn is None)
 
+        if explain_fn is not None:
+            layout.addWidget(_separator_line())
         if choice is not None:
             layout.addSpacing(6)
             layout.addWidget(choice)
 
         layout.addSpacing(6)
 
+        self._explanations = self._warning_lbl = None
+        if explain_fn is not None:
+            layout.addWidget(_separator_line())
+            if self._details_lbl is not None:
+                layout.addWidget(self._details_lbl)
+            self._warning_lbl = QLabel()
+            self._warning_lbl.setTextFormat(Qt.PlainText)
+            self._warning_lbl.setWordWrap(True)
+            self._warning_lbl.setAlignment(Qt.AlignCenter)
+            layout.addWidget(self._warning_lbl)
+
         self._chk = QCheckBox()
         layout.addWidget(self._chk, alignment=Qt.AlignCenter)
         # Avertissement de la suppression définitive, au survol de la case
         self._overlay_tip = None
+        self._disabled_tip_key = None
+        self._explained_buttons = ()    # boutons dont l'info-bulle dit pourquoi ils sont grisés
         if tooltip_key:
             from modules.qt.overlay_tooltip_qt import OverlayTooltip
             self._overlay_tip = OverlayTooltip(self)
@@ -876,17 +1058,22 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
         layout.addWidget(self._trash_lbl)
         self._chk.toggled.connect(self._update_trash_warning)
 
+        if explain_fn is not None:
+            self._explanations = _Explanations(explain_fn)
+            self._explanations.toggled.connect(self.refit)
+            layout.addWidget(self._explanations)
+
         layout.addSpacing(6)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
         self._start_btn  = QPushButton()
-        self._start_btn.setFixedWidth(110)
+        self._start_btn.setMinimumWidth(110)
         self._start_btn.clicked.connect(self._on_start)
         self._start_btn.setDefault(True)
         btn_row.addWidget(self._start_btn)
         self._cancel_btn = QPushButton()
-        self._cancel_btn.setFixedWidth(110)
+        self._cancel_btn.setMinimumWidth(110)
         self._cancel_btn.clicked.connect(self._on_cancel)
         btn_row.addWidget(self._cancel_btn)
         btn_row.addStretch()
@@ -894,6 +1081,10 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
 
         self.rejected.connect(self._on_cancel)
         self._connect_language()
+        if self._explanations is not None:
+            # Hauteur exacte posée ici : sans taille déjà choisie, show_nonmodal
+            # passe par adjustSize, qui laisse du vide entre les lignes
+            self.refit()
         self._start_btn.setFocus()
 
     def _retranslate(self):
@@ -903,10 +1094,12 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
         btn_style = (
             f"QPushButton {{ background: {theme['toolbar_bg']}; color: {theme['text']}; "
             f"border: 1px solid #aaaaaa; padding: 4px 8px; }} "
-            f"QPushButton:hover {{ background: {theme['separator']}; }}"
+            f"QPushButton:hover {{ background: {theme['separator']}; }} "
+            f"QPushButton:disabled {{ color: {theme['disabled']}; }}"
         )
-        display_dir = self._directory if len(self._directory) <= 60 else "..." + self._directory[-57:]
-        self._msg_lbl.setText(_(self._msg_key).format(count=self._count, directory=display_dir))
+        self._msg_lbl.setText(_(self._msg_key).format(count=self._count,
+                                                      directory=breakable_path(self._directory),
+                                                      size=format_file_size(self._total_size)))
         self._msg_lbl.setFont(font)
         # Hauteur réservée à toutes les lignes des textes. Remise à 0 d'abord : heightForWidth ne descend pas sous le minimum déjà posé
         self._msg_lbl.setMinimumHeight(0)
@@ -920,8 +1113,10 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
         self._size_lbl.setFont(font)
         if self._choice is not None:
             self._choice.retranslate(theme, self.width() - 40)
-        self._chk.setText(_(self._checkbox_key))
         self._chk.setFont(font)
+        # Place de la case et de sa marge déduite
+        self._chk.setText(wrap_to_width(_(self._checkbox_key), self._chk.fontMetrics(),
+                                        self.width() - 70))
         if self._overlay_tip is not None:
             tip = html.escape(_(self._tooltip_key)).replace("\n", "<br>")
             self._overlay_tip.set_tracked_html(
@@ -929,6 +1124,7 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
                 f'<tr><td>{tip}</td></tr></table>', self._chk)
             self._overlay_tip.force_refresh_visible(self._chk)
             self._overlay_tip.apply_theme()
+        self._update_disabled_tips()
         self._start_btn.setText(_(self._start_key))
         self._start_btn.setFont(font)
         self._start_btn.setStyleSheet(btn_style)
@@ -946,17 +1142,121 @@ class _ConfirmDialog(AppWindowMixin, QDialog):
                                       count=self._no_trash_count, total=self._count))
             self._trash_lbl.setMinimumHeight(0)
             self._trash_lbl.setMinimumHeight(self._trash_lbl.heightForWidth(self.width() - 40))
+        if self._explanations is not None:
+            warning = self._warning_fn() if self._warning_fn is not None else ""
+            self._warning_lbl.setVisible(bool(warning))
+            # Avertissement non bloquant : couleur du texte, gras italique
+            warn_font = _get_current_font(9)
+            warn_font.setBold(True)
+            warn_font.setItalic(True)
+            self._warning_lbl.setFont(warn_font)
+            self._warning_lbl.setStyleSheet(f"color: {theme['text']};")
+            self._warning_lbl.setText(warning)
+            self._warning_lbl.setMinimumHeight(0)
+            if warning:
+                self._warning_lbl.setMinimumHeight(
+                    self._warning_lbl.heightForWidth(self.width() - 40))
+            self._explanations.retranslate(theme, self.width() - 40)
+        self._limit_heights()
+
+    def _limit_heights(self):
+        """Laisse au réglage du lot et aux explications la hauteur que les autres
+        textes n'occupent pas : les boutons resteraient sinon hors de l'écran."""
+        scrolling = hasattr(self._choice, "limit_height")
+        expanded = self._explanations is not None and self._explanations.expanded
+        if not scrolling and not expanded:
+            return
+        height = self.height()
+        screen = self.screen() or QApplication.primaryScreen()
+        room = screen.availableGeometry().height()
+        if scrolling:
+            # Réglage remis à sa hauteur entière, avant de partager la place
+            self._choice.limit_height(room)
+        self._activate_layouts()
+        room -= self._needed_height()
+        if scrolling:
+            room += self._choice.minimumHeight()
+        if expanded:
+            room += self._explanations.area_height()
+            self._explanations.limit_height(
+                room - (self._choice.minimumHeight() if scrolling else 0))
+            room -= self._explanations.area_height()
+        if scrolling:
+            self._choice.limit_height(room)
+        self._activate_layouts()
+        if self.height() > height:
+            # Mesurés à leur hauteur entière, les textes ont agrandi la fenêtre,
+            # que Qt ne rétrécit jamais de lui-même
+            self._resize_total_height(height)
+
+    def _activate_layouts(self):
+        """Hauteurs recalculées tout de suite, de l'intérieur vers l'extérieur :
+        le layout de la fenêtre garderait sinon l'ancienne hauteur d'un widget
+        dont le contenu vient de changer, jusqu'au tour suivant de la boucle
+        d'événements."""
+        for widget in (self._choice, self._explanations):
+            if widget is not None and widget.layout() is not None:
+                widget.layout().activate()
+                widget.updateGeometry()
+        self.layout().invalidate()
+        self.layout().activate()
+
+    def refit(self):
+        """Ajuste la fenêtre à son contenu, qui vient de changer de hauteur, et
+        la remonte si son bas sortait de l'écran."""
+        self._limit_heights()
+        self._activate_layouts()
+        needed = self._needed_height()
+        if needed is None:
+            self.adjustSize()
+        else:
+            self._resize_total_height(needed)
+        room = (self.screen() or QApplication.primaryScreen()).availableGeometry()
+        frame = self.geometry()
+        if frame.bottom() > room.bottom():
+            self.move(frame.left(), max(room.top(), room.bottom() - frame.height() + 1))
 
     def _update_trash_warning(self, checked):
         """Case « sans passer par la corbeille » cochée : l'avertissement ne
         dit plus rien de nouveau."""
         if self._no_trash_count:
             self._trash_lbl.setVisible(not checked)
-            self.adjustSize()
+            if self._explanations is not None:
+                self.refit()
+            else:
+                self.adjustSize()
 
     @property
     def permanent_delete(self):
         return self._chk.isChecked()
+
+    def set_start_enabled(self, enabled):
+        """Bouton de lancement grisé tant que le réglage du lot (choice) est
+        incomplet."""
+        self._start_btn.setEnabled(enabled)
+        self._update_disabled_tips()
+
+    def explain_disabled(self, key, *buttons):
+        """Info-bulle (clé de traduction) du bouton de lancement et de `buttons`
+        tant qu'ils sont grisés. Demande une fenêtre créée avec tooltip_key, et
+        set_start_enabled appelé après tout changement d'état de `buttons`."""
+        self._disabled_tip_key = key
+        self._explained_buttons = (self._start_btn, *buttons)
+        for button in self._explained_buttons:
+            self._overlay_tip.track(button)
+        self._update_disabled_tips()
+
+    def _update_disabled_tips(self):
+        for button in self._explained_buttons:
+            tip = ""
+            if not button.isEnabled():
+                tip = ('<table style="max-width:360px;white-space:normal;"><tr><td>'
+                       f'{html.escape(_(self._disabled_tip_key))}</td></tr></table>')
+            self._overlay_tip.set_tracked_html(tip, button)
+            if tip:
+                self._overlay_tip.force_refresh_visible(button)
+            elif self._overlay_tip.is_visible_for(button):
+                self._overlay_tip.hide_tooltip()
 
     def _on_start(self):
         self.confirmed = True
@@ -995,7 +1295,8 @@ class _ProgressDialog(AppWindowMixin, QDialog):
 
         self.setFixedWidth(450)
         height = 440 if has_page_bar else 390
-        self.setFixedHeight(height if has_thumbnail else height - 210)
+        self._base_height = height if has_thumbnail else height - 210
+        self.setFixedHeight(self._base_height)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 15, 20, 15)
@@ -1027,6 +1328,7 @@ class _ProgressDialog(AppWindowMixin, QDialog):
 
             self._page_lbl = QLabel("")
             self._page_lbl.setTextFormat(Qt.PlainText)
+            self._page_lbl.setWordWrap(True)
             self._page_lbl.setAlignment(Qt.AlignCenter)
             layout.addWidget(self._page_lbl)
 
@@ -1063,6 +1365,18 @@ class _ProgressDialog(AppWindowMixin, QDialog):
             f"border: 1px solid #aaaaaa; padding: 4px 16px; }} "
             f"QPushButton:hover {{ background: {theme['separator']}; }} "
             f"QPushButton:disabled {{ color: {theme['separator']}; }}")
+        self.setFixedHeight(self._base_height)
+        self._grow_to_texts()
+
+    def _grow_to_texts(self):
+        """Agrandit la fenêtre si ses textes n'y tiennent plus (nom long, grande
+        police), sans la réduire ensuite : elle changerait de taille à chaque
+        page. Seul un changement de langue ou de police la ramène à sa hauteur
+        de départ."""
+        needed = self._needed_height()
+        if needed is not None and needed > self.height():
+            # setFixedHeight ajoute lui-même la barre de titre
+            self.setFixedHeight(needed - TITLE_BAR_HEIGHT)
 
     def request_cancel(self):
         """Annuler, ou fermeture de la fenêtre pendant le lot : le fichier en
@@ -1078,6 +1392,7 @@ class _ProgressDialog(AppWindowMixin, QDialog):
         fixe, ou fonction () -> str comme set_progress (nom suivi du poids)."""
         self._filename_fn = name if callable(name) else (lambda n=name: n)
         self._filename_lbl.setText(self._filename_fn())
+        self._grow_to_texts()
         self._thumb_lbl.clear()
 
     def set_progress(self, text):
@@ -1093,6 +1408,7 @@ class _ProgressDialog(AppWindowMixin, QDialog):
             self._page_bar.setValue(int(value))
             self._page_fn = text if callable(text) else (lambda t=text: t)
             self._page_lbl.setText(self._page_fn())
+            self._grow_to_texts()
 
     def set_thumbnail(self, image):
         """`image` : QImage créée par le thread du lot (_pil_to_qimage), ou None."""
@@ -3522,12 +3838,12 @@ class _ImgModeDialog(AppWindowMixin, QDialog):
         btn_row = QHBoxLayout()
         btn_row.addStretch()
         self._ok_btn = QPushButton()
-        self._ok_btn.setFixedWidth(110)
+        self._ok_btn.setMinimumWidth(110)
         self._ok_btn.setDefault(True)
         self._ok_btn.clicked.connect(self._on_ok)
         btn_row.addWidget(self._ok_btn)
         self._cancel_btn = QPushButton()
-        self._cancel_btn.setFixedWidth(110)
+        self._cancel_btn.setMinimumWidth(110)
         self._cancel_btn.clicked.connect(self._on_cancel)
         btn_row.addWidget(self._cancel_btn)
         btn_row.addStretch()
@@ -4474,12 +4790,12 @@ class _RecompressConfirmDialog(AppWindowMixin, QDialog):
         btn_row = QHBoxLayout()
         btn_row.addStretch()
         self._start_btn = QPushButton()
-        self._start_btn.setFixedWidth(110)
+        self._start_btn.setMinimumWidth(110)
         self._start_btn.clicked.connect(self._on_start)
         self._start_btn.setDefault(True)
         btn_row.addWidget(self._start_btn)
         self._cancel_btn = QPushButton()
-        self._cancel_btn.setFixedWidth(110)
+        self._cancel_btn.setMinimumWidth(110)
         self._cancel_btn.clicked.connect(self._on_cancel)
         btn_row.addWidget(self._cancel_btn)
         btn_row.addStretch()
@@ -4498,9 +4814,8 @@ class _RecompressConfirmDialog(AppWindowMixin, QDialog):
             f"border: 1px solid #aaaaaa; padding: 4px 8px; }} "
             f"QPushButton:hover {{ background: {theme['separator']}; }}"
         )
-        display_dir = self._directory if len(self._directory) <= 60 else "..." + self._directory[-57:]
         self._msg_lbl.setText(_("dialogs.batch_recompress.confirm_message").format(
-            count=self._count, directory=display_dir, level=self._level)
+            count=self._count, directory=breakable_path(self._directory), level=self._level)
             + "\n\n" + "\n".join(_system_files_note()))
         self._msg_lbl.setFont(font)
         self._msg_lbl.setMinimumHeight(self._msg_lbl.heightForWidth(460))

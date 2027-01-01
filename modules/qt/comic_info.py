@@ -1101,6 +1101,26 @@ def comic_info_with_page_weights(data, weights):
     return _serialize_comic_xml(root, source_bytes) if changed else data
 
 
+def comic_info_with_page_files(data, files):
+    """ComicInfo.xml `data` dont les attributs ImageWidth, ImageHeight et
+    ImageSize suivent les pages redimensionnées. files : {position de la page :
+    (largeur, hauteur, octets)}. Seuls les attributs déjà écrits sont mis à
+    jour ; rendu à l'identique s'il n'y a rien à changer, ou si le fichier n'est
+    lisible que réparé."""
+    if not files or not data or not comic_info_strictly_readable(data):
+        return data
+    root, source_bytes = _comic_tree(data)
+    changed = False
+    for page in root.findall('Pages/Page'):
+        index = page.get('Image', '')
+        if index.isdecimal() and int(index) in files:
+            for attr, value in zip(_PAGE_FILE_ATTRS, files[int(index)]):
+                if page.get(attr) is not None:
+                    page.set(attr, str(value))
+                    changed = True
+    return _serialize_comic_xml(root, source_bytes) if changed else data
+
+
 def comic_info_without_pages(data, removed, page_count):
     """ComicInfo.xml `data` d'une BD dont les pages aux positions `removed`
     (<Page Image="N">) sont retirées : leurs <Page> disparaissent, les
@@ -1126,6 +1146,44 @@ def comic_info_without_pages(data, removed, page_count):
         count.text = str(page_count)
         changed = True
     return _serialize_comic_xml(root, source_bytes) if changed else data
+
+
+def comic_info_with_pages_back(data, original, back, page_count):
+    """ComicInfo.xml `data` d'une BD où des pages reviennent, l'inverse de
+    comic_info_without_pages. back : {nouvelle position: position dans le
+    ComicInfo.xml d'origine `original`, ou None s'il manque}. Les <Page>
+    présentes sont renumérotées, celles des pages revenues reprises de
+    `original`, et un PageCount déjà écrit devient `page_count`. Rendu à
+    l'identique si le fichier n'est lisible que réparé."""
+    if not back or not data or not comic_info_strictly_readable(data):
+        return data
+    root, source_bytes = _comic_tree(data)
+    described = {}
+    if original and comic_info_strictly_readable(original):
+        old_pages = _comic_tree(original)[0].find('Pages')
+        described = {page.get('Image', ''): page
+                     for page in (old_pages if old_pages is not None else ())}
+    returned = {new: described[str(old)] for new, old in sorted(back.items())
+                if str(old) in described}
+    pages = root.find('Pages')
+    if pages is None and returned:
+        pages = ET.SubElement(root, 'Pages')
+    for page in pages if pages is not None else ():
+        index = page.get('Image', '')
+        if index.isdecimal():
+            number = int(index)
+            for new in sorted(back):
+                number += new <= number
+            page.set('Image', str(number))
+    for new, page in returned.items():
+        page.set('Image', str(new))
+        place = sum(1 for other in pages if other.get('Image', '').isdecimal()
+                    and int(other.get('Image')) < new)
+        pages.insert(place, page)
+    count = root.find('PageCount')
+    if count is not None:
+        count.text = str(page_count)
+    return _serialize_comic_xml(root, source_bytes)
 
 
 def page_entries(state):

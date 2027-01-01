@@ -2,47 +2,19 @@
 modules/qt/image_mode_tool_qt.py — Outil "mode d'image" (image_mode) de la
 barre d'outils flottante de la visionneuse principale (image_viewer_qt.py).
 
-Fusion progressive des visionneuses : ce module contient l'outil "mode
-d'image", 3e d'un trio de fonctions apparentées avec color_depth_tool_qt.py
-et effects_tool_qt.py (profondeur de couleur, effets, mode d'image). Cadré
-sur le MÊME modèle que la profondeur de couleur (skill adjust-color-depth)
-— contrairement à Effets, ce mode a un vrai équivalent PIL détectable, donc
-le pattern de verrouillage EST dérivé du mode réel de l'image, exactement
-comme color_depth_tool_qt.py :
+Même modèle que la profondeur de couleur (color_depth_tool_qt.py) : un groupe de
+QRadioButton dont le choix (ChoicePanelMixin, choice_panel_qt.py) s'essaie dans
+la comparaison avant / après et n'est appliqué que par « Appliquer »
+(perform_image_mode). Le radio du mode PIL actuel de la page est coché et grisé
+tant qu'aucun autre choix n'est en cours : pas de radio « Ne pas modifier », il
+ferait double emploi. « Restaurer l'original » s'essaie et s'applique de même :
+il ramène la page à son état d'avant le premier changement de mode, même après
+plusieurs.
 
-  - État initial (page affichée, aucun changement effectué) : radio
-    "Restaurer l'original" grisé/inactif ; le radio correspondant au mode PIL
-    DÉJÀ COURANT de la page affichée est lui aussi grisé/inactif dès
-    l'ouverture du panneau (pas seulement après un commit de CET outil) —
-    ex. une page déjà en RGBA affiche son radio "RGBA" grisé d'emblée ; les
-    6 autres radios de mode restent actifs et cliquables. PAS de radio
-    "Ne pas modifier"/"unchanged" : un radio verrouillé sur le mode réel joue déjà ce rôle,
-    exactement comme pour la profondeur de couleur — cliquer un mode DÉJÀ
-    actif n'aurait aucun effet, il est donc simplement grisé plutôt que
-    proposé comme un 8e choix redondant.
-  - Clic sur un mode (ex. "CMYK") : commit IMMÉDIAT dans entry['bytes']
-    (perform_image_mode), nouvelle entrée undo/redo. Ce radio devient coché ET
-    grisé (non re-cliquable, le mode réel correspond désormais à lui) ; les
-    autres restent cliquables (changer directement vers un AUTRE mode,
-    nouveau commit) ; "Restaurer l'original" devient actif.
-  - Clic sur "Restaurer l'original" : restaure entry['bytes'] à son état
-    D'AVANT LE TOUT PREMIER changement de cette session d'outil (pas un simple
-    undo d'un cran — un enchaînement RGB->CMYK->L revient à l'état d'avant le
-    tout premier clic, en un seul commit). Redevient lui-même grisé ; le radio
-    verrouillé redevient celui du mode PIL réel (redevenu l'original).
-
-Contrairement aux 8 modes d'ajustement à réglette (dict state.
-*_value_by_history_index, indexé par (page, point d'historique), RESYNCHRONISÉ à
-chaque changement de page/undo-redo), l'état ici n'est PAS dérivé de
-l'historique undo/redo : c'est un snapshot "avant premier changement" par
-page, qui doit SURVIVRE au changement de page ET à un Ctrl+Z/Ctrl+Y pendant
-que l'outil est actif (même raison que color_depth/effects : "sinon il y a un
-risque de confusion pour l'utilisateur"). Stocké sur state (state.
-image_mode_original_bytes_by_page : dict[int, bytes], clé = state.page_key(
-current_idx), jeton qui suit la page, jamais sa position), PAS sur ImageViewer,
-jamais vidé/réinitialisé au changement de page ni à un undo/redo, seulement
-quand "Restaurer l'original" est cliqué pour cette page précise (ou à la
-fermeture du fichier).
+L'original est un snapshot par page (state.image_mode_original_bytes_by_page,
+clé = state.page_key(current_idx), jeton qui suit la page, jamais sa position).
+Il survit au changement de page, à Annuler/Refaire et à la fermeture de la
+visionneuse, et n'est retiré qu'une fois restauré (ou à la fermeture du fichier).
 
 Interaction avec la profondeur de couleur (skill adjust-color-depth) : le
 bloc "Mode d'image" de apply_adjustments() (image_processing_qt.py)
@@ -50,11 +22,9 @@ s'exécute toujours AVANT celui de la profondeur de couleur — si les deux
 outils sont utilisés sur la même page dans la visionneuse, la profondeur de
 couleur garde le dernier mot sur le mode PIL final.
 
-Pas de bouton "Valider"/"Annuler" flottant (comme la profondeur de couleur et
-les effets) : chaque clic est déjà un commit complet, il ne peut jamais y
-avoir de travail "en attente" à valider plus tard. Ne contribue pas à
-ImageViewer._has_unvalidated_work(). Pas de bi-mode, icône fixe
-(BTN_Image_Mode.png), pas de grisage conditionnel selon le format.
+Pas de bi-mode, icône fixe (BTN_Image_Mode.png), pas de grisage de l'icône selon
+le format : ce sont les modes incompatibles avec lui qui sont bloqués un à un
+(_BLOCKED_MODE_KEYS_BY_EXT).
 """
 
 import io
@@ -65,6 +35,7 @@ from PySide6.QtCore import Qt
 from modules.qt.localization import _
 from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
+from modules.qt.choice_panel_qt import RESTORE, ChoicePanelMixin, restorable_bytes
 from modules.qt.clone_tool_qt import floating_options_panel_style, BlockableRadioButton
 
 # Correspondance mode PIL -> clé image_mode (skill adjust-image-mode). Ne couvre QUE les 7 modes
@@ -120,17 +91,12 @@ _BLOCKED_MODE_KEYS_BY_EXT = {
 # Panneau flottant des radios de mode d'image
 # ─────────────────────────────────────────────────────────────────────────────
 
-class _ImageModeOptionsPanel(QWidget):
+class _ImageModeOptionsPanel(ChoicePanelMixin, QWidget):
     """Panneau flottant avec les 8 radios (Restaurer l'original + les 7
     modes), affiché sous la barre d'outils uniquement quand l'outil
     "image_mode" est actif — même principe que _ColorDepthOptionsPanel
     (jamais inséré dans le layout de ImageViewer, indépendant du timer
-    d'auto-masquage de la barre).
-
-    Contrairement aux panneaux à réglette(s), aucun état de valeur "en cours
-    de réglage" : chaque radio de mode, une fois coché, est immédiatement
-    grisé (commit déjà effectué, non re-sélectionnable) — voir docstring de
-    module pour le détail du verrouillage."""
+    d'auto-masquage de la barre). Choix en cours : ChoicePanelMixin."""
 
     def __init__(self, viewer: "ImageViewer"):
         super().__init__(viewer._canvas)
@@ -177,12 +143,9 @@ class _ImageModeOptionsPanel(QWidget):
         # (skill adjust-color-depth) : setAutoExclusive(False) permanent,
         # jamais ajouté à self._group, pour éviter que Qt ne le coche
         # automatiquement au premier addButton() d'un groupe exclusif vide.
-        # Ce n'est pas un choix de MODE parmi d'autres, c'est une action
-        # "annuler tout" séparée.
         self._restore_radio = QRadioButton()
         self._restore_radio.setAutoExclusive(False)
         self._restore_radio.setEnabled(False)
-        self._restore_radio.toggled.connect(self._on_restore_toggled)
         row1.addWidget(self._restore_radio)
 
         self._group = QButtonGroup(self)
@@ -194,10 +157,10 @@ class _ImageModeOptionsPanel(QWidget):
                         'BW1': row3, 'P': row3}
         for key in _MODE_KEYS:
             radio = BlockableRadioButton()
-            radio.toggled.connect(lambda checked, k=key: self._on_mode_toggled(k, checked))
             _ROW_FOR_KEY[key].addWidget(radio)
             self._group.addButton(radio)
             self._mode_radios[key] = radio
+        self._init_choices(self._mode_radios)
         row1.addStretch(1)
         row2.addStretch(1)
         row3.addStretch(1)
@@ -229,7 +192,8 @@ class _ImageModeOptionsPanel(QWidget):
             f"border: 1px solid {theme['text']}; }} "
             f"QRadioButton::indicator:disabled, QRadioButton[blocked=\"true\"]::indicator {{ "
             f"border: 1px solid {theme['separator']}; background: {theme['bg']}; }} "
-            f"QRadioButton::indicator:checked:disabled {{ background: {accent}; "
+            f"QRadioButton::indicator:checked:disabled, "
+            f"QRadioButton[blocked=\"true\"]::indicator:checked {{ background: {accent}; "
             f"border: 1px solid {theme['separator']}; }}"
         )
         self._restore_radio.setStyleSheet(radio_style)
@@ -306,54 +270,28 @@ class _ImageModeOptionsPanel(QWidget):
 
     def sync_to_page_state(self, has_original_saved: bool, locked_key: str | None,
                             blocked_keys: set[str] = frozenset(),
-                            blocked_format_label: str = ""):
-        """Positionne les 8 radios sans déclencher de commit (blockSignals) —
-        has_original_saved pilote "Restaurer l'original", locked_key pilote
-        quel radio de mode est coché+grisé, blocked_keys grise en plus les
-        modes incompatibles avec le format d'origine (blocked_format_label =
-        nom de ce format, pour le tooltip).
+                            blocked_format_label: str = "", keep_choice: bool = False):
+        """Positionne les 8 radios sur l'état de la page courante, sans lancer
+        d'essai : has_original_saved pilote "Restaurer l'original", locked_key
+        est le mode actuel, blocked_keys grise en plus les modes incompatibles
+        avec le format d'origine (blocked_format_label = nom de ce format, pour
+        le tooltip), keep_choice garde le choix en attente
+        (ChoicePanelMixin.set_page_choices).
 
-        Bloquer les signaux du QButtonGroup ne bloque PAS le signal toggled
-        de chaque QRadioButton individuellement — sinon un setChecked() ici
-        redéclencherait un commit/une restauration en pleine resynchronisation.
-        setExclusive(False) temporaire : un QButtonGroup exclusif refuse
-        silencieusement de décocher un radio par setChecked(False) tant
-        qu'aucun autre n'est coché à sa place (cas locked_key=None).
-
-        Les radios bloqués par format restent setEnabled(True) (sinon Qt
-        cesse d'envoyer Enter/MouseMove et le tooltip ne se déclenche plus) :
         BlockableRadioButton.blocked rejette le clic dans mousePressEvent, la
         property Qt "blocked" pilote le style visuel (_apply_theme)."""
-        all_radios = [self._restore_radio] + list(self._mode_radios.values())
-        for radio in all_radios:
-            radio.blockSignals(True)
-        self._restore_radio.setEnabled(has_original_saved)
-        self._restore_radio.setChecked(False)
-        self._group.setExclusive(False)
         for key, radio in self._mode_radios.items():
             blocked = key in blocked_keys
             radio.blocked = blocked
-            radio.setEnabled(blocked or key != locked_key)
-            radio.setChecked(key == locked_key)
             radio.setCursor(Qt.ArrowCursor if blocked else Qt.PointingHandCursor)
             radio.setProperty("blocked", blocked)
             radio.style().unpolish(radio)
             radio.style().polish(radio)
-        self._group.setExclusive(True)
-        for radio in all_radios:
-            radio.blockSignals(False)
+        self.set_page_choices(has_original_saved, locked_key, keep_choice, blocked_keys)
 
         self._blocked_keys = set(blocked_keys)
         self._blocked_format_label = blocked_format_label
         self._update_blocked_tooltips()
-
-    def _on_mode_toggled(self, key: str, checked: bool):
-        if checked:
-            self._viewer.perform_image_mode(key)
-
-    def _on_restore_toggled(self, checked: bool):
-        if checked:
-            self._viewer.perform_restore_image_mode()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -374,7 +312,7 @@ class ImageModeCanvasMixin:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Mixin viewer — commit immédiat dans l'historique du panneau (hérité par ImageViewer)
+# Mixin viewer — choix à essayer + commit dans l'historique du panneau (hérité par ImageViewer)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class ImageModeViewerMixin:
@@ -382,21 +320,43 @@ class ImageModeViewerMixin:
     la logique de l'outil "image_mode" au viewer, sans que son code vive dans
     image_viewer_qt.py. Suppose que l'hôte a déjà self._canvas
     (_ViewerCanvas), self.callbacks, self.current_idx, self._toolbar (avec
-    _image_mode_panel)."""
+    _image_mode_panel), et la comparaison avant / après (CompareViewerMixin)."""
+
+    def _image_mode_original(self):
+        """Octets que « Restaurer l'original » rétablirait, ou None."""
+        from modules.qt import state as _state_module
+        state = self.callbacks.get('state') or _state_module.state
+        return restorable_bytes(state, state.image_mode_original_bytes_by_page,
+                                "image_mode", self.current_idx)
+
+    def _image_mode_settings(self):
+        """Réglages à essayer (viewer_compare_qt.py), None si rien ne change."""
+        return self._toolbar._image_mode_panel.choice_settings(
+            "image_mode", self._image_mode_original())
+
+    def _image_mode_refusal(self, entry):
+        return self._format_refusal(entry, self._toolbar._image_mode_panel.choice,
+                                    _BLOCKED_MODE_KEYS_BY_EXT,
+                                    "viewer.image_mode_panel_blocked_format")
+
+    def _apply_image_mode(self):
+        """Bouton « Appliquer »."""
+        choice = self._toolbar._image_mode_panel.choice
+        if choice == RESTORE:
+            return self.perform_restore_image_mode()
+        return self.perform_image_mode(choice)
 
     def perform_image_mode(self, key: str, skip_history: bool = False):
-        """skip_history : propagé à apply_image_adjustments().
-
-        Clic sur un radio de mode : commit IMMÉDIAT dans entry['bytes']
-        (pattern skill apply-image-operation, variante A complète) —
-        réutilise apply_image_adjustments() (image_processing_qt.py). Devient
-        sa propre entrée d'historique.
+        """Applique un mode à la page (bouton « Appliquer », ou lecture de
+        macro) et rend vrai si c'est fait. Pattern du skill
+        apply-image-operation, par apply_image_adjustments(), qui reçoit
+        skip_history.
 
         Avant ce commit, si aucun snapshot "avant premier changement" n'existe
         encore pour CETTE page (state.image_mode_original_bytes_by_page), on
         le capture maintenant — c'est ce que "Restaurer l'original"
-        restaurera plus tard, quel que soit le nombre de clics de mode
-        intermédiaires (voir docstring de module)."""
+        restaurera plus tard, quel que soit le nombre de passages de l'outil
+        entre-temps (voir docstring de module)."""
         from modules.qt import state as _state_module
         from modules.qt.image_processing_qt import apply_image_adjustments
         from modules.qt.dialogs_qt import MsgDialog
@@ -447,12 +407,11 @@ class ImageModeViewerMixin:
             return False
 
     def perform_restore_image_mode(self, skip_history: bool = False, _skip_macro_capture: bool = False):
-        """Clic sur "Restaurer l'original" : restaure entry['bytes'] au
-        snapshot capturé avant le tout premier changement de mode de cette
-        session d'outil sur cette page — un NOUVEAU commit (ajoute une entrée
-        undo/redo, ne dépile pas l'historique), pas un undo. Retire ensuite
-        l'entrée du dict pour cette page : un nouveau clic sur un mode
-        recommencera un nouveau snapshot.
+        """"Restaurer l'original", une fois appliqué : restaure entry['bytes']
+        au snapshot capturé avant le tout premier changement de mode de cette
+        page — un NOUVEAU commit (ajoute une entrée undo/redo, ne dépile pas
+        l'historique), pas un undo. Retire ensuite l'entrée du dict pour cette
+        page : le prochain passage de l'outil capturera un nouveau snapshot.
 
         skip_history/_skip_macro_capture : voir
         ColorDepthViewerMixin.perform_restore_color_depth (même contrat)."""
@@ -527,7 +486,8 @@ class ImageModeViewerMixin:
         """Resynchronise les 8 radios sur l'état de la page COURANTE — appelé
         au changement de page, à la sélection de l'outil, après chaque
         commit/restauration, et après un undo/redo externe (Ctrl+Z ne vide
-        PAS le snapshot, voir docstring de module).
+        PAS le snapshot, voir docstring de module). Un choix qui attend
+        « Appliquer » est gardé, et s'essaie sur la page où l'on arrive.
 
         locked_key (quel radio de mode apparaît coché+grisé) est retrouvé
         depuis le mode PIL RÉEL de l'image affichée (pas mémorisé
@@ -538,15 +498,11 @@ class ImageModeViewerMixin:
         state = self.callbacks.get('state') or _state_module.state
         panel = self._toolbar._image_mode_panel
 
-        has_original_saved = False
         locked_key = None
         blocked_keys: set[str] = set()
         blocked_format_label = ""
         if 0 <= self.current_idx < len(state.images_data):
             entry = state.images_data[self.current_idx]
-            has_original_saved = state.restore_is_available(
-                state.image_mode_original_bytes_by_page, "image_mode",
-                state.page_key(self.current_idx), entry.get('bytes'))
             if entry.get('bytes'):
                 try:
                     from PIL import Image
@@ -560,4 +516,6 @@ class ImageModeViewerMixin:
                 blocked_keys = blocked
                 blocked_format_label = ext.lstrip('.').upper()
 
-        panel.sync_to_page_state(has_original_saved, locked_key, blocked_keys, blocked_format_label)
+        panel.sync_to_page_state(self._image_mode_original() is not None, locked_key,
+                                 blocked_keys, blocked_format_label,
+                                 keep_choice=self._compare_keeps_setting("image_mode"))

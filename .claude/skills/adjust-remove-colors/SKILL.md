@@ -5,14 +5,14 @@ description: Outil « Suppression des couleurs » de la visionneuse (noir et bla
 
 # Ajustement "Suppression des couleurs" — MosaicView
 
-Outil de la barre d'outils flottante de la visionneuse principale — voir skill `viewers`, section "Le cas de la suppression des couleurs", pour l'intégration dans la barre (panneau flottant, preview live, commit, undo/redo). Ce skill-ci ne couvre que la formule PIL elle-même.
+Outil de la barre d'outils flottante de la visionneuse principale — voir skill `viewers`, section "Le cas de la suppression des couleurs", pour l'intégration dans la barre (panneau flottant), et `comparaison.md` pour la comparaison avant / après. Ce skill-ci ne couvre que la formule PIL elle-même.
 
 ## Où
 
 - UI : `modules/qt/remove_colors_tool_qt.py` — `_RemoveColorsOptionsPanel` (panneau flottant, réglette 0-100 + spinbox), `RemoveColorsCanvasMixin`/`RemoveColorsViewerMixin` (mixins hérités par `_ViewerCanvas`/`ImageViewer`, voir skill `viewers`)
-- Handler : `RemoveColorsViewerMixin.perform_remove_colors()` — commit réel au relâchement du slider/perte de focus de la spinbox, réutilise `apply_image_adjustments()`
-- Traitement : `image_processing_qt.py::apply_adjustments()`, bloc `# ── Suppression des couleurs ──` (seul moteur de calcul, partagé)
-- Comportement du slider après commit : reste sur la valeur appliquée (ne revient PAS à 0), même principe que brightness/saturation — voir skill `viewers`.
+- Application (bouton « Appliquer », macro) : `RemoveColorsViewerMixin.perform_remove_colors()`, par `apply_image_adjustments()` ; réglages à essayer : `_remove_colors_settings()`
+- Traitement : `image_processing_qt.py::apply_adjustments()`, bloc `# ── Suppression des couleurs ──` (seul moteur de calcul, commun à l'essai et à l'application)
+- La réglette part de 0 à chaque ouverture de l'outil.
 
 ## Ce que fait réellement ce réglage
 
@@ -49,6 +49,6 @@ Le bloc entier est autonome dans `apply_adjustments()` (`if remove_int > 0:`) �
 
 ## Références croisées
 
-- `viewers` — section "Le cas de la suppression des couleurs" : intégration dans la barre d'outils de la visionneuse principale (panneau flottant, preview live, commit automatique, undo/redo, comportement du slider après commit).
+- `viewers` — section "Le cas de la suppression des couleurs" : intégration dans la barre d'outils de la visionneuse principale (panneau flottant, comparaison avant / après).
 - `apply-image-operation` — pattern suivi par `perform_remove_colors()` pour committer dans `entry['bytes']`.
 - `adjust-effects` — l'effet "Noir et blanc" (`ImageOps.grayscale` simple) et "Sépia", des transformations bien plus simples à ne pas confondre avec ce réglage.

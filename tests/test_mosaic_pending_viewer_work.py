@@ -64,6 +64,9 @@ class Viewer(Base, RecordingBase, ViewerWork):
     def _forget_outdated_transparency_work(self):
         pass
 
+    def _compare_has_work(self):
+        return False
+
 
 @pytest.fixture
 def state(monkeypatch):

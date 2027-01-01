@@ -2,17 +2,17 @@
 modules/qt/compression_tool_qt.py — Outil "compression" (qualité JPEG) de la
 barre d'outils flottante de la visionneuse principale (image_viewer_qt.py).
 
-Fusion progressive des visionneuses : ce module contient toute la logique propre à l'outil
-"compression" — état + preview live (mixin CompressionCanvasMixin, hérité par
-_ViewerCanvas), commit de l'ajustement dans l'historique du panneau (mixin
-CompressionViewerMixin, hérité par ImageViewer), et le panneau flottant de la
-réglette (_CompressionOptionsPanel). image_viewer_qt.py ne fait qu'hériter de
-ces deux mixins et brancher l'icône de la barre d'outils — voir CLAUDE.md
-règle "ne jamais migrer le code d'un outil dans image_viewer_qt.py".
+Ce module contient toute la logique propre à l'outil "compression" : commit de
+l'ajustement dans l'historique du panneau (mixin CompressionViewerMixin,
+hérité par ImageViewer) et panneau flottant de la réglette
+(_CompressionOptionsPanel). image_viewer_qt.py ne fait qu'hériter des mixins
+et brancher l'icône de la barre d'outils — voir CLAUDE.md, règle "ne jamais
+migrer le code d'un outil dans image_viewer_qt.py".
 
-Même famille de pattern que sharpness/brightness (une réglette, PAS de
-bi-mode, reste sur la valeur commitée après relâchement) — MAIS avec une
-différence propre à cet outil, absente des 5 précédents :
+**Comparaison avant / après** (viewer_compare_qt.py) : l'outil coupe la zone
+d'affichage en deux. Le réglage n'est appliqué à la page qu'au clic sur
+« Appliquer » (perform_compression), depuis la page telle qu'elle est : dix
+essais ne font qu'une compression et une étape d'historique.
 
 **Grisage conditionnel de l'icône** : contrairement aux autres modes
 d'ajustement (toujours applicables quelle que soit l'image), la compression
@@ -33,37 +33,12 @@ diverger après plusieurs recompressions successives, ne fonctionne pas :
 detect_jpeg_quality n'est qu'une estimation, bornée à 50-100 (prévue
 uniquement pour positionner le curseur au tout premier affichage, voir le
 skill adjust-compression) — une compression à qualité 1 ressortirait à 50,
-donnant l'impression trompeuse que le réglage n'a pas été appliqué. Même principe que sharpness/brightness : le slider reste sur la
-valeur cible qui vient d'être appliquée. Voir perform_compression() et
+donnant l'impression trompeuse que le réglage n'a pas été appliqué. Voir
 _reset_compression_preview().
 detect_jpeg_quality() n'est utilisée ici que comme valeur de DÉPART (première
 ouverture de l'outil sur une page, aucun commit de CET outil encore fait à ce
 point d'historique) — jamais pour vérifier après coup ce qui vient d'être
 appliqué.
-
-Contrairement au crop/straighten/clone/texte, cet outil n'a AUCUN overlay
-interactif ni geste souris sur le canvas : c'est une réglette avec preview
-temps réel. CompressionCanvasMixin reste donc volontairement minimal
-(pas de mousePress/Move/Release à gérer, pas de paint_* à appeler depuis
-paintEvent) — même raison que SharpnessCanvasMixin (sharpness).
-
-PAS de bouton "Valider" pour cet outil (même principe que sharpness/unsharp/
-brightness/saturation/remove_colors) : le
-preview PIL n'est visible que PENDANT le déplacement du slider (valueChanged) ;
-au relâchement du clic (sliderReleased), l'ajustement est commité
-automatiquement dans entry['bytes'] (perform_compression) et devient sa
-propre entrée d'historique — pas de notion de "travail non validé" à
-conserver entre deux affichages : il n'y a plus jamais d'état intermédiaire à
-committer plus tard, contrairement au crop/straighten/texte. Conséquence :
-pas de contribution à ImageViewer._has_unvalidated_work(), pas de
-_compression_by_page, pas de persistance/reset spécifique au changement de
-page au-delà de la resynchronisation du slider lui-même.
-
-self._sharpness_preview_img (ImageViewer, défini dans sharpness_tool_qt.py)
-est RÉUTILISÉ tel quel comme champ de preview partagé pour ce mode aussi —
-un seul outil actif à la fois dans la barre, donc jamais besoin d'un preview
-sharpness/unsharp/brightness/saturation/remove_colors ET compression
-simultané. Pas de nouveau champ dédié.
 """
 
 from PySide6.QtWidgets import QWidget, QLabel, QHBoxLayout, QSlider, QSpinBox
@@ -102,13 +77,9 @@ class _CompressionOptionsPanel(QWidget):
     barre pour ne pas interrompre un réglage en cours).
 
     Réglette ET spinbox synchronisées (même valeur, deux façons de la
-    modifier). Pendant le déplacement du slider (valueChanged) ou la frappe
-    dans la spinbox : preview PIL live sans toucher entry['bytes']. Commit
-    réel via CompressionViewerMixin.perform_compression() au relâchement du
-    slider (sliderReleased) OU à la perte de focus/validation de la spinbox
-    (editingFinished) — puis les deux se resynchronisent sur la qualité JPEG
-    RÉELLE de l'image après recompression (PAS une valeur fixe, voir
-    docstring de module). Pas de bouton "Valider" pour cet outil.
+    modifier). Chaque changement relance l'essai montré à droite
+    (viewer_compare_qt.py), sans toucher à la page : seul le bouton
+    « Appliquer » la compresse.
     """
 
     _RANGE_MIN = 1
@@ -138,7 +109,6 @@ class _CompressionOptionsPanel(QWidget):
         self._slider.setFixedWidth(160)
         self._slider.valueChanged.connect(self._on_slider_changed)
         self._slider.sliderPressed.connect(self._on_slider_pressed)
-        self._slider.sliderReleased.connect(self._on_slider_released)
         layout.addWidget(self._slider)
 
         self._spin = QSpinBox()
@@ -146,7 +116,6 @@ class _CompressionOptionsPanel(QWidget):
         self._spin.setValue(self._RANGE_MAX)
         self._spin.setFixedWidth(62)
         self._spin.valueChanged.connect(self._on_spin_changed)
-        self._spin.editingFinished.connect(self._on_spin_editing_finished)
         layout.addWidget(self._spin)
 
         self.hide()
@@ -225,10 +194,8 @@ class _CompressionOptionsPanel(QWidget):
     # ── Réglage ──────────────────────────────────────────────────────────────
 
     def set_value_silent(self, value: int):
-        """Positionne slider+spinbox sur value sans redéclencher preview ni
-        commit (blockSignals) — utilisé par la resynchronisation EXIF (voir
-        docstring de module) et par la restauration après undo/redo
-        (ImageViewer._refresh_after_undo_redo)."""
+        """Positionne slider+spinbox sur value sans lancer d'essai
+        (blockSignals) : valeur de départ de la page, lecture de macro."""
         self._slider.blockSignals(True)
         self._slider.setValue(value)
         self._slider.blockSignals(False)
@@ -243,15 +210,12 @@ class _CompressionOptionsPanel(QWidget):
             self._spin.blockSignals(True)
             self._spin.setValue(value)
             self._spin.blockSignals(False)
-        self._viewer._update_compression_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_slider_pressed(self):
         # QSlider capture la souris (grab) pendant tout le drag actif — même
         # piège que _SharpnessOptionsPanel._on_slider_pressed, voir sa docstring.
         self._viewer._toolbar.pause_hide()
-
-    def _on_slider_released(self):
-        self._viewer.perform_compression()
 
     def _on_spin_changed(self, value: int):
         self.value = value
@@ -259,10 +223,7 @@ class _CompressionOptionsPanel(QWidget):
             self._slider.blockSignals(True)
             self._slider.setValue(value)
             self._slider.blockSignals(False)
-        self._viewer._update_compression_preview()
-
-    def _on_spin_editing_finished(self):
-        self._viewer.perform_compression()
+        self._viewer._compare_setting_changed()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -277,9 +238,8 @@ class CompressionCanvasMixin:
     Volontairement quasi vide : contrairement à crop/straighten/clone/texte,
     cet outil n'a aucun overlay dessiné sur le canvas ni aucun geste souris à
     intercepter — le réglage se fait entièrement via la réglette du panneau
-    flottant (_CompressionOptionsPanel), le preview via le pixmap affiché
-    normalement par ImageViewer.display_image() — même principe que
-    SharpnessCanvasMixin (sharpness), BrightnessCanvasMixin, etc.
+    flottant (_CompressionOptionsPanel), et la zone coupée en deux par
+    CompareCanvasMixin (viewer_compare_qt.py).
     """
 
     def _init_compression_state(self):
@@ -287,7 +247,7 @@ class CompressionCanvasMixin:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Mixin viewer — preview live + commit dans l'historique du panneau (hérité par ImageViewer)
+# Mixin viewer — réglages à essayer + commit dans l'historique du panneau (hérité par ImageViewer)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class CompressionViewerMixin:
@@ -295,72 +255,30 @@ class CompressionViewerMixin:
     la logique de l'outil "compression" au viewer, sans que son code vive
     dans image_viewer_qt.py. Suppose que l'hôte a déjà self._canvas
     (_ViewerCanvas, avec CompressionCanvasMixin), self.callbacks,
-    self.current_idx, self._toolbar (avec _compression_panel), et
-    self._sharpness_preview_img (champ de preview PARTAGÉ avec sharpness/
-    unsharp/brightness/saturation/remove_colors, défini dans
-    image_viewer_qt.py::ImageViewer.__init__ — un seul outil actif à la fois
-    dans la barre, jamais besoin d'un preview simultané).
+    self.current_idx, self._toolbar (avec _compression_panel), et la
+    comparaison avant / après (CompareViewerMixin).
     """
 
-    def _update_compression_preview(self):
-        """Régénère le pixmap affiché avec la valeur courante de la réglette,
-        SANS toucher entry['bytes'] — même principe que
-        RemoveColorsViewerMixin._update_remove_colors_preview(), réutilise la
-        même fonction de traitement (apply_adjustments) pour ne pas dupliquer
-        la logique de simulation JPEG (skill adjust-compression).
-
-        Le résultat est stocké dans self._sharpness_preview_img (champ
-        partagé, voir docstring de classe) : _display_single_page
-        (image_viewer_qt.py) l'utilise à la place de ensure_image_loaded(entry)
-        quand il est défini pour la page courante."""
-        from modules.qt import state as _state_module
-        from modules.qt.image_processing_qt import apply_adjustments
-
+    def _compression_settings(self):
+        """Réglages à essayer (viewer_compare_qt.py) ; None à qualité 100, où
+        rien n'est compressé."""
         value = self._toolbar._compression_panel.value
-        state = self.callbacks.get('state') or _state_module.state
-        entry = state.images_data[self.current_idx]
-        if not entry.get('bytes') or not is_compressible_entry(entry):
-            return
-        if value >= 100:
-            self._sharpness_preview_img = None
-            self.display_image(keep_crop_rect=True)
-            return
+        return None if value >= 100 else {'compression_quality': value}
 
-        from modules.qt.entries import open_page_image
-        original = open_page_image(entry['bytes'])
-        self._sharpness_preview_img = apply_adjustments(
-            original.copy(),
-            {'compression_quality': value,
-             'original_ext': entry.get('extension', '').lower()},
-            for_preview=True)
-        self.display_image(keep_crop_rect=True)
+    def _compression_refusal(self, entry):
+        """None, ou la fonction () -> str qui dit pourquoi la page ne peut pas
+        être compressée (viewer_compare_qt.py)."""
+        if is_compressible_entry(entry):
+            return None
+        return (self._single_image_refusal(entry)
+                or (lambda: _("viewer.toolbar_compression_disabled")))
 
     def perform_compression(self, skip_history: bool = False):
-        """skip_history : propagé à apply_image_adjustments(). Le garde
-        is_compressible_entry/value>=100 ci-dessous sert aussi de condition
-        d'échec pour une macro lue sur une page cible incompatible.
-
-        Relâchement du slider ou validation de la spinbox : commit réel de
-        la compression dans entry['bytes'] (pattern skill
-        apply-image-operation, variante A complète) — réutilise
-        apply_image_adjustments() (image_processing_qt.py). Devient sa
-        propre entrée d'historique, comme un commit de
-        remove_colors (pas de bouton "Valider" séparé, voir docstring de
-        module).
-
-        Le slider/spinbox NE revient PAS à une valeur fixe après ce commit
-        (même principe que perform_sharpness()/perform_brightness()) : il
-        reste sur la valeur CIBLE qui vient d'être appliquée, pour rester une
-        indication visuelle fidèle du geste effectué. **Ne PAS resynchroniser
-        sur detect_jpeg_quality(entry['bytes']) après un commit** : cette
-        fonction n'est qu'une estimation, bornée à 50-100 (ex. qualité 1
-        réellement appliquée ressortirait à 50, laissant croire que le
-        réglage n'a pas été appliqué) — elle ne sert qu'à positionner le
-        curseur au tout premier affichage (skill adjust-compression), pas à
-        vérifier une compression qui vient d'avoir lieu. Un nouveau geste après ce commit
-        recompresse à nouveau l'image déjà modifiée (le calcul repart de
-        entry['bytes'] courant, pas d'un état "absolu" mémorisé) — comportement
-        accepté explicitement, cohérent avec sharpness/unsharp/brightness."""
+        """Compresse la page à la qualité du panneau (bouton « Appliquer », ou
+        lecture de macro) et rend vrai si c'est fait. Pattern du skill
+        apply-image-operation, par apply_image_adjustments(), qui reçoit
+        skip_history. Le refus d'une page non compressible ou d'une qualité de
+        100 sert aussi d'échec pour une macro lue sur une page incompatible."""
         from modules.qt import state as _state_module
         from modules.qt.image_processing_qt import apply_image_adjustments
         from modules.qt.dialogs_qt import MsgDialog
@@ -382,10 +300,9 @@ class CompressionViewerMixin:
             # en interne : state.history_index pointe maintenant sur CE
             # commit. Mémorisé sur state (PAS sur self/ImageViewer, voir
             # state.py) pour réafficher la bonne valeur sur le slider si un
-            # undo/redo retombe pile sur ce point d'historique — même
-            # principe que sharpness_value_by_history_index. La valeur
+            # undo/redo retombe pile sur ce point d'historique. La valeur
             # mémorisée est la valeur CIBLE demandée (pas une redétection
-            # EXIF, voir docstring ci-dessus).
+            # de la qualité, voir docstring de module).
             state.compression_value_by_history_index[state.tool_value_key(self.current_idx)] = value
 
             real_idx = entry.get("_real_idx")
@@ -409,9 +326,6 @@ class CompressionViewerMixin:
             # l'utilisateur — même cause que dans levels_tool_qt.py::perform_levels.
             self.display_image(keep_crop_rect=True)
             self._toolbar.refresh_undo_redo_state()
-            # Le slider NE revient PAS à une valeur fixe après commit (voir
-            # docstring ci-dessus) — reste sur la valeur qui vient d'être
-            # appliquée (panel.value déjà à jour, rien à repositionner).
             self._macro_record_step(
                 "compression", {"quality": value},
                 "macro.step_compression", {"quality": value},
@@ -429,25 +343,15 @@ class CompressionViewerMixin:
             return False
 
     def _reset_compression_preview(self):
-        """Annule le preview visuel en cours (drag non relâché) et
-        resynchronise le slider/spinbox sur la page COURANTE (self.
-        current_idx, potentiellement déjà mise à jour par l'appelant en cas
-        de changement de page) — appelé au changement de page, à la
-        désélection de l'outil, à l'ouverture initiale de la visionneuse, et
-        après undo/redo (_refresh_after_undo_redo). Même principe que
-        _reset_sharpness_preview() : state.compression_value_by_history_index
-        retrouve la valeur CIBLE commitée par CET outil sur (page, point
-        d'historique) courants (pas une redétection EXIF, voir docstring de
-        perform_compression) ; à défaut (page jamais
-        compressée par cet outil à ce point d'historique — première
-        ouverture, ou page/point d'historique où seul un AUTRE mécanisme a pu
-        modifier le fichier), retombe sur detect_jpeg_quality(entry['bytes'])
-        de l'image telle qu'elle est actuellement, pour partir d'un point de
-        départ sensé plutôt que d'un défaut arbitraire comme 100."""
+        """Remet la réglette sur la valeur de départ de la page COURANTE (self.
+        current_idx, déjà mise à jour par l'appelant en cas de changement de
+        page) : ouverture de la visionneuse, changement de page, outil quitté,
+        « Annuler », undo/redo. state.compression_value_by_history_index
+        retrouve la qualité appliquée par cet outil à cette page et à ce point
+        d'historique ; à défaut, l'estimation detect_jpeg_quality."""
         from modules.qt import state as _state_module
         from modules.qt.image_processing_qt import detect_jpeg_quality
 
-        self._sharpness_preview_img = None
         state = self.callbacks.get('state') or _state_module.state
         panel = self._toolbar._compression_panel
 

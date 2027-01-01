@@ -80,8 +80,8 @@ WRITER_CHECKS = {
 BATCH_WRITER = "_interruptible_zip_writer"
 # Écrivains qui relisent le CBZ avant de lui donner son nom -> mot-clé qui
 # désactive cette relecture
-# (open_writer : l'un des deux, reçu en paramètre par page_weight.compress_cbz_pages
-# et page_tag_removal.remove_tags)
+# (open_writer : l'un des deux, reçu en paramètre par page_weight.compress_cbz_pages,
+# page_tag_removal.remove_tags et page_cleaning.clean_cbz_pages)
 VERIFYING_WRITERS = {BATCH_WRITER: "verify", "write_cbz": "reread", "open_writer": "verify"}
 
 
@@ -402,7 +402,9 @@ SOURCE_DELETERS = {
     "batch_dialogs_qt.py": 6,       # six lots, un delete_source chacun
     "batch_metadata_dialog_qt.py": 1,   # un delete_source
     "page_weight.py": 1,            # BD d'un autre format allégée en CBZ
+    "page_dimensions.py": 1,        # BD d'un autre format aux pages réduites, en CBZ
     "page_tag_removal.py": 1,       # BD d'un autre format débarrassée de ses tags, en CBZ
+    "page_cleaning.py": 1,          # BD d'un autre format nettoyée et allégée, en CBZ
 }
 TRASH_CALLS = ("_safe_delete", "safe_delete", "send_to_trash")
 # Suppressions par converted_cbz : delete_source exige que son premier argument
@@ -508,9 +510,10 @@ def test_common_conversion_module_deletes_a_source_only_after_its_reread():
     write_cbz relit avant de donner son nom et n'autorise la suppression
     qu'après ; la suppression (_remove_source) n'est appelée que par
     delete_source, après le contrôle de cette autorisation, par
-    reread_then_delete_source, après sa relecture, et par _trash_then_name, que
-    write_cbz seul appelle, après sa relecture ; aucune autre fonction du
-    module ne supprime ni ne met à la Corbeille."""
+    reread_then_delete_source, après sa relecture, par _trash_then_name, que
+    write_cbz seul appelle, après sa relecture, et par delete_comic_without_pages
+    (test suivant) ; aucune autre fonction du module ne supprime ni ne met à la
+    Corbeille."""
     funcs = _functions_by_qualname("converted_cbz.py")
     write = funcs["write_cbz"]
     verify = _call_lines(write, VERIFY_CALLS)
@@ -524,7 +527,8 @@ def test_common_conversion_module_deletes_a_source_only_after_its_reread():
 
     callers = {q for q, f in funcs.items() if q != "_remove_source"
                and _call_lines(f, ("_remove_source",))}
-    assert callers == {"delete_source", "reread_then_delete_source", "_trash_then_name"}, callers
+    assert callers == {"delete_source", "reread_then_delete_source", "_trash_then_name",
+                       "delete_comic_without_pages"}, callers
     trash_lines = _call_lines(write, ("_trash_then_name",))
     assert trash_lines and max(verify) < min(trash_lines) < min(allowed)
     assert {q for q, f in funcs.items() if _call_lines(f, ("_trash_then_name",))} == {"write_cbz"}
@@ -539,6 +543,25 @@ def test_common_conversion_module_deletes_a_source_only_after_its_reread():
                 or any(isinstance(n, ast.Call) and ast.unparse(n.func) == "os.remove"
                        and ast.unparse(n.args[0]) != "tmp_path" for n in ast.walk(f))}
     assert deleting == {"_remove_source"}, deleting
+
+
+def test_comic_without_pages_is_deleted_only_by_the_tag_removal():
+    """Seule suppression d'une BD sans CBZ pour la remplacer : une BD qui ne
+    contient que des tags. Elle n'est appelée que par page_tag_removal, une fois
+    le fichier reconnu inchangé, et seulement si _only_tags l'a permise."""
+    delete = _functions_by_qualname("converted_cbz.py")["delete_comic_without_pages"]
+    assert (_call_lines(delete, ("check_source_unchanged",))[0]
+            < _call_lines(delete, ("_remove_source",))[0])
+    callers = {(fname, q) for fname, _path in _scanned_files() if fname != "MosaicView.py"
+               for q, f in _functions_by_qualname(fname).items()
+               if _call_lines(f, ("delete_comic_without_pages",))}
+    assert callers == {("page_tag_removal.py", "_delete_comic")}, callers
+    removal = _functions_by_qualname("page_tag_removal.py")
+    users = {q for q, f in removal.items() if _call_lines(f, ("_delete_comic",))}
+    assert users == {"delete_if_only_tags", "remove_tags"}
+    for name in users:
+        assert (_call_lines(removal[name], ("_only_tags",))[0]
+                < _call_lines(removal[name], ("_delete_comic",))[0]), name
 
 
 def _unchecked_common_writer_calls(tree):

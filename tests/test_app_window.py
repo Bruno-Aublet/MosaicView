@@ -270,7 +270,12 @@ class _FixedWidthWindow:
     def layout(self):
         return types.SimpleNamespace(
             hasHeightForWidth=lambda: True, totalHeightForWidth=lambda width: self.needed,
-            activate=lambda: self.calls.append(("activate",)))
+            activate=self._activate)
+
+    def _activate(self):
+        # Comme un layout imbriqué de Qt : nouvelles hauteurs connues ici seulement
+        self.calls.append(("activate",))
+        self.needed = self.next_needed
 
     def minimumWidth(self):
         return self.widths[0]
@@ -289,7 +294,7 @@ class _FixedWidthWindow:
         self.size = (width, height + TITLE_BAR_HEIGHT)
 
     def _retranslate(self):
-        self.needed = self.next_needed
+        pass
 
 
 def _fixed_width_window():
@@ -324,6 +329,28 @@ def test_window_of_free_width_keeps_its_height_when_the_language_changes():
     win.widths = (200, 16777215)
     win.next_needed = 336
     signal.changed.emit("es")
+    assert win.size == (500, 321)
+
+
+def test_message_window_follows_its_texts_unless_maximized(monkeypatch):
+    # Largeur libre, mais ouverte à la taille de son contenu (fenêtre de message)
+    fake = types.ModuleType("modules.qt.dialogs_qt")
+    fake.position_dialog_on_parent = lambda dialog, parent: None
+    monkeypatch.setitem(sys.modules, "modules.qt.dialogs_qt", fake)
+    win, signal = _fixed_width_window()
+    win.widths = (200, 16777215)
+    win.isMaximized = win.isFullScreen = lambda: False
+    win.show_nonmodal()
+    assert win.size == (500, 321)
+    win.next_needed = 400    # police agrandie
+    signal.changed.emit("fr")
+    assert win.size == (500, 400)
+    win.next_needed = 321
+    signal.changed.emit("fr")
+    assert win.size == (500, 321)
+    win.isMaximized = lambda: True
+    win.next_needed = 400
+    signal.changed.emit("fr")
     assert win.size == (500, 321)
 
 

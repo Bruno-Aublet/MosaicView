@@ -48,8 +48,14 @@ Contrôles, entrée par entrée, comme le fait le chargeur (LoadWorker) :
 - « Réduire le poids des pages des BD » (cible zip, trois CBZ sur dix) :
   compress_cbz_pages refuse l'archive en la laissant intacte, ou la réécrit
   avec tous ses fichiers, lisibles, sauf ses fichiers système ;
+- « Redimensionner les pages des BD » (mêmes proportions) : de même
+  pour resize_cbz_pages, qui ne touche pas non plus à une BD en attente de
+  réponses, et ne propose jamais un choix qui agrandirait une page ;
 - « Supprimer les tags dans toutes les BD d'un dossier » (mêmes proportions) : remove_tags laisse l'archive
-  intacte, ou la réécrit sans les seules copies du tag et ses fichiers système ;
+  intacte, la réécrit sans les seules copies du tag et ses fichiers système, ou
+  la supprime si toutes ses pages sont des copies du tag ;
+- « Nettoyer et alléger les BD » (mêmes proportions) : clean_cbz_pages, avec des
+  étapes tirées au hasard, suit les règles des trois lots précédents ;
 - fichiers système (system_files, Thumbs.db…), dans toute archive de BD :
   jamais une erreur imprévue, jamais un autre fichier pris pour l'un d'eux ;
 - archives mal nommées (cible chaine, une entrée sur trois) : archive abîmée
@@ -847,18 +853,78 @@ def _check_page_weight(rng, work, data):
             raise Finding(f"{what} : fichiers perdus ou en trop")
 
 
+def _check_page_dimensions(rng, work, data):
+    """« Redimensionner les pages des BD » sur une archive abîmée :
+    refusée, ou en attente de réponses, elle reste intacte ; réécrite, elle ne
+    perd que ses fichiers système, reste lisible et aucune page n'a grandi."""
+    from modules.qt import error_log
+    from modules.qt.archive_names import open_zip
+    from modules.qt.converted_cbz import write_cbz
+    from modules.qt.page_dimensions import resize_cbz_pages
+    path = _write(work, ".size.cbz", data)
+    target, axis, detect = rng.choice((1, 5, 20, 300)), rng.randrange(2), rng.random() < 0.7
+    what = f"resize_cbz_pages({target}, {axis}, {detect})"
+
+    def resize(answered=None):
+        return resize_cbz_pages(path, target, axis, detect, lambda dims: (max(dims), {}),
+                                write_cbz, answered=answered, permanent=True)
+
+    try:
+        result = resize()
+        if result.case is not None:
+            with open(path, "rb") as f:
+                if f.read() != data:
+                    raise Finding(f"{what} : archive modifiée avant la réponse")
+            case = result.case
+            for key, asked in case.questions().items():
+                for q in asked:
+                    if any(m and m * q.target >= q.current for m in q.options):
+                        raise Finding(f"{what} : choix qui agrandirait une page")
+                    case.give(key, q.axis, rng.choice(q.options + [0]))
+            result = resize(case)
+    except Finding:
+        raise
+    except MemoryError:
+        return
+    except Exception as e:  # noqa: BLE001
+        if not error_log.is_expected_error(e):
+            raise Finding(f"{what} lève {type(e).__name__}: {e}") from e
+        result = None
+    with open(path, "rb") as f:
+        after = f.read()
+    if result is None or not (result.resized or result.system_files):
+        if after != data:
+            raise Finding(f"{what} : archive modifiée sans page réduite ni fichier système")
+        return
+    _check_cleaned(what, path, result.system_files)
+    with open_zip(path) as zf:
+        files = sum(1 for i in zf.infolist() if not i.is_dir())
+        if zf.testzip() is not None:
+            raise Finding(f"{what} : CBZ écrit illisible")
+    _write(work, ".size.cbz", data)
+    with open_zip(path) as zf:
+        if files != sum(1 for i in zf.infolist() if not i.is_dir()) - len(result.system_files):
+            raise Finding(f"{what} : fichiers perdus ou en trop")
+
+
 def _check_tag_removal(rng, work, data):
     """« Supprimer les tags dans toutes les BD d'un dossier » sur une archive abîmée, dont une page tirée au
     hasard sert de tag : refusée, ou sans tag ni fichier système, elle reste
     intacte ; réécrite, elle ne perd que des copies de ce tag et ses fichiers
-    système, et reste lisible."""
-    from modules.qt import error_log
+    système, et reste lisible ; supprimée, toutes ses pages étaient ce tag. Le tag
+    réintégré rend à la BD toutes ses pages, dans l'ordre."""
+    from modules.qt import error_log, removed_tags
     from modules.qt.archive_members import open_archive
     from modules.qt.converted_cbz import write_cbz
     from modules.qt.page_tag_removal import remove_tags
-    from modules.qt.page_tags import TagIndex, digest_of, image_part, read_proposed_pages
+    from modules.qt.page_tags import (TagIndex, digest_of, image_digest_of, image_part,
+                                      read_proposed_pages)
     from modules.qt.system_files import system_files_of
+    from modules.qt.tag_restore import NameTakenError, restore_tags
     path = _write(work, ".tags.cbz", data)
+    removed_tags.get_mosaicview_temp_dir = lambda: work
+    store = removed_tags.RemovedTags()
+    release = store.hold()
 
     def contents():
         """Pages, chacune avec son rang parmi les images, et nombre de fichiers.
@@ -878,29 +944,142 @@ def _check_tag_removal(rng, work, data):
             path, [(i, digest_of(d)) for i, d in ranked])) != images:
         raise Finding("read_proposed_pages : pages relues différentes")
     tag = rng.choice(images) if images else b"Aaaa"
+
+    def check_restored():
+        """La BD retrouve toutes ses pages, ou reste telle quelle si un nom est
+        déjà pris (deux fichiers du même nom)."""
+        if not store.comics:
+            return
+        before = None
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                before = f.read()
+        try:
+            restore_tags(store, store.comics[0], {image_digest_of(tag)}, None,
+                         zip_kwargs={"compression": 0})
+        except NameTakenError:
+            with open(path, "rb") as f:
+                if f.read() != before:
+                    raise Finding("restore_tags : BD modifiée malgré un refus") from None
+            return
+        except MemoryError:
+            return
+        except Exception as e:  # noqa: BLE001
+            raise Finding(f"restore_tags lève {type(e).__name__}: {e}") from e
+        if [d for _rank, d in contents()[0]] != images:
+            raise Finding("restore_tags : pages perdues, en trop ou déplacées")
+
     try:
         result = remove_tags(path, "CBZ", TagIndex([tag]), write_cbz, None, None,
-                             permanent=True, zip_kwargs={"compression": 0})
+                             permanent=True, zip_kwargs={"compression": 0},
+                             record=store.comic(path))
     except MemoryError:
         return
     except Exception as e:  # noqa: BLE001
         if not error_log.is_expected_error(e):
             raise Finding(f"remove_tags lève {type(e).__name__}: {e}") from e
         result = None
+    if result is not None and result.deleted:
+        _check_deleted("remove_tags", path, images, tag)
+        check_restored()
+        release()
+        return
     with open(path, "rb") as f:
         after = f.read()
     if result is None or not (result.removed or result.system_files):
         if after != data:
             raise Finding("remove_tags : archive modifiée sans tag ni fichier système supprimé")
+        release()
         return
     _check_cleaned("remove_tags", path, result.system_files)
     ranked_after, files_after = contents()
-    # Une BD qui ne contient que des tags les garde
-    kept = [d for d in images if image_part(d) != image_part(tag)] or images
+    kept = [d for d in images if image_part(d) != image_part(tag)]
     if [d for _rank, d in ranked_after] != kept:
         raise Finding("remove_tags : pages perdues, ou tags restants")
     if files_after != files - (len(images) - len(kept)) - len(result.system_files):
         raise Finding("remove_tags : fichiers perdus ou en trop")
+    check_restored()
+    release()
+
+
+def _check_deleted(what, path, images, tag):
+    """BD supprimée entièrement : toutes ses pages étaient des copies du tag."""
+    from modules.qt.page_tags import image_part
+    if os.path.exists(path):
+        raise Finding(f"{what} : BD annoncée supprimée, encore là")
+    if not images or any(image_part(d) != image_part(tag) for d in images):
+        raise Finding(f"{what} : BD supprimée alors qu'elle avait d'autres pages")
+
+
+def _check_cleaning(rng, work, data):
+    """« Nettoyer et alléger les BD » sur une archive abîmée : refusée, ou en
+    attente de réponses, elle reste intacte ; réécrite, elle ne perd que les
+    copies du tag et ses fichiers système, et reste lisible ; supprimée, toutes
+    ses pages étaient ce tag."""
+    from modules.qt import error_log
+    from modules.qt.archive_members import open_archive
+    from modules.qt.archive_names import open_zip
+    from modules.qt.converted_cbz import write_cbz
+    from modules.qt.page_cleaning import CleaningSteps, clean_cbz_pages
+    from modules.qt.page_tag_removal import delete_if_only_tags
+    from modules.qt.page_tags import TagIndex
+    from modules.qt.system_files import system_files_of
+    path = _write(work, ".clean.cbz", data)
+    try:
+        with open_archive(path, "CBZ") as archive:
+            system = system_files_of(archive)
+            images = [archive.read(m) for m in archive.images() if system.keeps(m)]
+    except Exception:  # noqa: BLE001
+        images = []         # refusée par le lecteur, contrôlé ailleurs
+    tag = rng.choice(images) if images else b"Aaaa"
+    steps = CleaningSteps(TagIndex([tag]) if rng.random() < 0.7 else None,
+                          rng.choice((None, 1, 5, 20, 300)), rng.randrange(2),
+                          rng.random() < 0.7, rng.choice((None, 1, 300, 1000)))
+    what = f"clean_cbz_pages({steps.dimension}, {steps.axis}, {steps.detect}, {steps.weight})"
+
+    def clean(answered=None):
+        return clean_cbz_pages(path, steps, lambda dims: (max(dims), {}), write_cbz,
+                               answered=answered, permanent=True)
+
+    try:
+        if steps.tags is not None and delete_if_only_tags(
+                path, "CBZ", steps.tags, permanent=True).deleted:
+            _check_deleted("delete_if_only_tags", path, images, tag)
+            return
+        result = clean()
+        if result.case is not None:
+            with open(path, "rb") as f:
+                if f.read() != data:
+                    raise Finding(f"{what} : archive modifiée avant la réponse")
+            case = result.case
+            for key, asked in case.questions().items():
+                for q in asked:
+                    case.give(key, q.axis, rng.choice(q.options + [0]))
+            result = clean(case)
+    except Finding:
+        raise
+    except MemoryError:
+        return
+    except Exception as e:  # noqa: BLE001
+        if not error_log.is_expected_error(e):
+            raise Finding(f"{what} lève {type(e).__name__}: {e}") from e
+        result = None
+    with open(path, "rb") as f:
+        after = f.read()
+    if result is None or not result.changed():
+        if after != data:
+            raise Finding(f"{what} : archive modifiée alors que rien n'est annoncé")
+        return
+    _check_cleaned(what, path, result.system_files)
+    with open_zip(path) as zf:
+        files = sum(1 for i in zf.infolist() if not i.is_dir())
+        if zf.testzip() is not None:
+            raise Finding(f"{what} : CBZ écrit illisible")
+    _write(work, ".clean.cbz", data)
+    with open_zip(path) as zf:
+        before = sum(1 for i in zf.infolist() if not i.is_dir())
+    if files != before - len(result.removed) - len(result.system_files):
+        raise Finding(f"{what} : fichiers perdus ou en trop")
 
 
 def check_zip(app, rng, seeds, work):
@@ -916,7 +1095,11 @@ def check_zip(app, rng, seeds, work):
     if kind == "CBZ" and rng.random() < 0.3:
         _check_page_weight(rng, work, data)
     if kind == "CBZ" and rng.random() < 0.3:
+        _check_page_dimensions(rng, work, data)
+    if kind == "CBZ" and rng.random() < 0.3:
         _check_tag_removal(rng, work, data)
+    if kind == "CBZ" and rng.random() < 0.3:
+        _check_cleaning(rng, work, data)
     return outcome
 
 

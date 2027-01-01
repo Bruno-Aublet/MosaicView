@@ -237,7 +237,9 @@ def test_page_names_are_plain_text():
     cases = [
         ("image_viewer_qt.py", "ImageViewer", "__init__", "self._name_label"),
         ("deskew_qt.py", "_DeskewSummaryDialog", "__init__", "lbl"),
-        ("resize_dialog_qt.py", "OutlierDialog", "_build_page_widgets", "name_lbl"),
+        ("page_multiples_qt.py", "PagesCaseView", "_add_text", "label"),
+        # Nom de la BD affichée au-dessus de ses questions
+        ("batch_page_size_qt.py", "_QuestionsDialog", "_label", "label"),
         # Fichier de macro (peut venir d'ailleurs) et noms de pages du rapport
         ("macro_tool_qt.py", "_MacroReadDialog", "__init__", "self._lbl_name"),
         ("macro_tool_qt.py", "_MacroReadDialog", "__init__", "self._lbl_desc"),

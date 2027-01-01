@@ -466,6 +466,8 @@ def test_project_exceptions_for_normal_failures_are_expected():
         assert any(isinstance(s, ast.Assign) and ast.unparse(s) == "expected_error = True"
                    for s in cls.body), f"{module}: {name}"
     from modules.qt.archive_names import ArchiveRefusedError, ArchiveToolError
+    from modules.qt.page_tag_removal import ContentMissingError
+    assert error_log.is_expected_error(ContentMissingError())
     assert error_log.is_expected_error(ArchiveRefusedError("x"))
     assert error_log.is_expected_error(ArchiveToolError("x"))
     assert isinstance(ArchiveRefusedError("x"), ValueError)

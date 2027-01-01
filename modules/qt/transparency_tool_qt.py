@@ -14,14 +14,20 @@ deux mixins et brancher l'icône de la barre d'outils — voir CLAUDE.md règle
 Contrairement aux 6 modes preview-slider purs (sharpness/brightness/
 saturation/remove_colors/compression) : cet outil a un VRAI geste souris
 comme crop/straighten/clone/texte/levels — une pipette qui capte un clic sur
-l'image. Contrairement à levels (commit immédiat par clic, pas de bouton
-"Valider") : cet outil ACCUMULE plusieurs clics dans une image de travail en
+l'image. Contrairement à levels (un clic ne règle qu'un point, essayé dans la
+comparaison avant / après) : cet outil ACCUMULE plusieurs clics dans une image de travail en
 mémoire avant validation explicite, plus proche du pattern
-crop/straighten/text/shapes (bouton "Valider" partagé, persistance du
-travail non validé par page) que du pattern levels.
+crop/straighten/text/shapes (persistance du travail non validé par page) que
+du pattern levels.
+
+Comparaison avant / après (viewer_compare_qt.py, own_work) : « Avant » montre
+la page, « Après » l'image de travail, avec le poids qu'elle aura une fois
+encodée. La pipette n'agit que sur la page du côté « Après » ; ailleurs, son
+curseur est grisé et un clic ne fait rien. Un clic vise un endroit précis de
+l'image : il n'est jamais essayé sur une autre page.
 
 Panneau flottant à une seule ligne :
-  bascule flood/global | réglette+spin tolérance || bouton pipette
+  bascule flood/global | réglette+spin tolérance
 Réutilise à l'identique la logique PIL de _apply_transparency_click (skill
 adjust-transparency) : flood fill 4-connexe en pile (pas récursif) ou
 balayage global de toute l'image, tolérance testée en
@@ -29,12 +35,10 @@ distance de Chebyshev sur les 3 canaux RGB, seul le canal alpha est modifié
 (RGB jamais touché).
 
 Image de travail par page (self._transp_work_img_by_page, ImageViewer) : un
-clic pipette mute une COPIE RGBA de l'image en mémoire, jamais entry['bytes']
-directement — la page affichée montre cette image de travail tant que
-l'outil est actif sur cette page (même principe que le preview PIL des
-modes preview-slider, mais accumulatif au lieu d'être remplacé à chaque
-geste). Validation ("Valider", bouton partagé crop/straighten/text/shapes/
-transparency) : perform_transparency() écrit l'image de travail dans
+clic pipette part d'une COPIE RGBA de la page en mémoire, jamais
+entry['bytes'] directement, et y range l'image obtenue, dont part le clic
+suivant. Elle reste en attente, et affichée, quand on quitte l'outil ou la
+page. Bouton « Appliquer » : perform_transparency() écrit l'image de travail dans
 entry['bytes'] (save_image_to_bytes, format selon l'extension d'origine —
 PNG/WEBP/AVIF/ICO/TIFF), fait save_state(), vide l'image de travail de cette page.
 
@@ -65,6 +69,8 @@ from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 from modules.qt.clone_tool_qt import floating_options_panel_style
 from modules.qt.image_ops import has_several_frames
+from modules.qt.levels_tool_qt import _LevelsOptionsPanel
+from modules.qt.viewer_compare_qt import DRAWN_IMAGE
 
 
 # Formats supportés — un canal alpha est requis (skill adjust-transparency).
@@ -154,9 +160,9 @@ class _TransparencyOptionsPanel(QWidget):
     l'outil "transparency" est sélectionné dans la barre, sans bouton à
     armer (curseur custom posé directement par set_visible_for_tool). Un
     clic sur l'image déclenche TransparencyCanvasMixin.
-    transparency_pipette_click, qui mute l'image de travail de la page
-    courante (accumulatif, PAS de commit immédiat contrairement à levels —
-    voir docstring de module)."""
+    transparency_pipette_click, qui change l'image de travail de la page
+    courante (accumulatif, écrit seulement par « Appliquer » — voir docstring
+    de module)."""
 
     _TOL_MIN, _TOL_MAX = 0, 255
 
@@ -177,18 +183,15 @@ class _TransparencyOptionsPanel(QWidget):
 
         from modules.qt.font_loader import resource_path
 
-        # Curseur pipette custom — même construction que
-        # _LevelsOptionsPanel._build_pipette_cursor (croix de visée évidée,
-        # hotspot au point de capture réel, voir sa docstring pour le détail
-        # des pièges déjà corrigés qu'il ne faut pas réintroduire ici).
-        self._cursor_pipette = None
+        self._cursors = None    # (pipette, pipette grisée)
         pipette_path = resource_path("icons/pipette_noire.png")
         pix = QPixmap(pipette_path)
         if not pix.isNull():
             icon_scaled = pix.scaled(
                 36, 36, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation)
-            self._cursor_pipette = self._build_pipette_cursor(icon_scaled)
+            build_cursor = _LevelsOptionsPanel._build_pipette_cursor
+            self._cursors = (build_cursor(icon_scaled), build_cursor(icon_scaled, greyed=True))
 
         # ── Bascule flood/global ────────────────────────────────────────────
         # Labels cliquables en plus du slider : cliquer précisément sur la
@@ -233,45 +236,11 @@ class _TransparencyOptionsPanel(QWidget):
 
         self.hide()
 
-    @staticmethod
-    def _build_pipette_cursor(icon_pixmap: QPixmap) -> QCursor:
-        """Même construction que _LevelsOptionsPanel._build_pipette_cursor
-        (icons 36×36 composée sur une toile 56×56, croix de visée évidée,
-        hotspot au point de capture réel) — voir sa docstring pour le détail
-        des 2 pièges déjà vécus et corrigés (hotspot à (0,0) qui ratait le
-        pixel visé, croix pleine qui masquait le pixel visé) : ne pas les
-        réintroduire ici."""
-        from PySide6.QtGui import QPainter, QPen, QColor
-
-        canvas_size = 56
-        canvas = QPixmap(canvas_size, canvas_size)
-        canvas.fill(Qt.transparent)
-
-        margin = 20
-        cross_x = margin
-        cross_y = canvas_size - margin
-
-        gap_to_icon = 4
-        icon_x = cross_x + gap_to_icon
-        icon_y = cross_y - gap_to_icon - icon_pixmap.height()
-
-        painter = QPainter(canvas)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        painter.drawPixmap(icon_x, icon_y, icon_pixmap)
-
-        arm = 9
-        gap = 4
-        pen_white = QPen(QColor(255, 255, 255, 230), 3)
-        pen_black = QPen(QColor(0, 0, 0, 230), 1)
-        for pen in (pen_white, pen_black):
-            painter.setPen(pen)
-            painter.drawLine(cross_x - arm, cross_y, cross_x - gap, cross_y)
-            painter.drawLine(cross_x + gap, cross_y, cross_x + arm, cross_y)
-            painter.drawLine(cross_x, cross_y - arm, cross_x, cross_y - gap)
-            painter.drawLine(cross_x, cross_y + gap, cross_x, cross_y + arm)
-        painter.end()
-
-        return QCursor(canvas, cross_x, cross_y)
+    def pipette_cursor(self, usable: bool):
+        """Curseur de l'outil, grisé là où la pipette n'a pas d'effet."""
+        if self._cursors is None:
+            return Qt.CrossCursor if usable else Qt.ForbiddenCursor
+        return self._cursors[0] if usable else self._cursors[1]
 
     def _apply_theme(self):
         theme = get_current_theme()
@@ -344,7 +313,8 @@ class _TransparencyOptionsPanel(QWidget):
             # directement dès la sélection de l'outil, sans étape d'armement
             # intermédiaire (contrairement à levels, qui doit choisir entre
             # plusieurs gestes).
-            self._viewer._canvas.setCursor(self._cursor_pipette or Qt.CrossCursor)
+            canvas = self._viewer._canvas
+            canvas.transparency_update_cursor(canvas.mapFromGlobal(QCursor.pos()))
         else:
             self.hide()
             self._viewer._canvas.setCursor(Qt.ArrowCursor)
@@ -453,18 +423,25 @@ class TransparencyCanvasMixin:
     def _init_transparency_state(self):
         pass
 
+    def transparency_update_cursor(self, pos):
+        """Curseur de l'outil : pipette, grisée hors de la page « Après »."""
+        panel = self._viewer._toolbar._transparency_panel
+        self.setCursor(panel.pipette_cursor(self.on_after_page(pos)))
+
     def transparency_pipette_click(self, event):
         """Appelé depuis _ViewerCanvas.mousePressEvent quand l'outil
         "transparency" est actif — pas de pipette à armer au préalable
         (contrairement à levels) : le clic sur l'image est le seul geste
-        possible de cet outil, donc directement pris en compte. Convertit la
+        possible de cet outil, donc directement pris en compte. Sans effet
+        ailleurs que sur la page « Après ». Convertit la
         position écran en coordonnées image (même calcul que
         levels_pipette_click), puis délègue la logique de flood fill /
         global à TransparencyViewerMixin.apply_transparency_click — la
         mutation de l'image de travail par page vit côté ImageViewer
         (self._transp_work_img_by_page), pas ici."""
         pos = event.position().toPoint()
-        if self.display_width <= 0 or self.display_height <= 0:
+        if (self.display_width <= 0 or self.display_height <= 0
+                or not self.on_after_page(pos)):
             return
         img_x = int((pos.x() - self.display_offset_x) * self._viewer._transp_work_img_size()[0] / self.display_width)
         img_y = int((pos.y() - self.display_offset_y) * self._viewer._transp_work_img_size()[1] / self.display_height)
@@ -487,9 +464,8 @@ class TransparencyViewerMixin:
     self._crop_by_page/self._shapes_by_page).
 
     Contrairement aux modes preview-slider et à levels : l'image de travail
-    ACCUMULE plusieurs clics avant validation (bouton "Valider" partagé, voir
-    _ALWAYS_VISIBLE_VALIDATE_TOOLS), pas un commit immédiat par geste (skill
-    adjust-transparency, image de travail + bouton "Appliquer").
+    ACCUMULE plusieurs clics, page par page, jusqu'au bouton « Appliquer »
+    (skill adjust-transparency).
     """
 
     def _transp_work_img_size(self) -> tuple[int, int]:
@@ -576,6 +552,7 @@ class TransparencyViewerMixin:
         du panel. En mode "global" via override_color, px/py peuvent être
         None : la macro ne capture aucune position pour ce mode (voir
         _macro_transparency_clicks), seule la couleur de référence compte."""
+        first_click = self.current_idx not in self._transp_work_img_by_page
         work_img = self._get_or_init_transp_work_img()
         img_w, img_h = work_img.size
 
@@ -586,11 +563,13 @@ class TransparencyViewerMixin:
         if override_color is not None:
             ref = tuple(override_color) + (255,)
         else:
-            if px is None or py is None or px < 0 or py < 0 or px >= img_w or py >= img_h:
-                return False
-            pixels = work_img.load()
-            ref = pixels[px, py]
-            if ref[3] == 0:
+            inside = px is not None and py is not None and 0 <= px < img_w and 0 <= py < img_h
+            ref = work_img.getpixel((px, py)) if inside else None
+            if ref is None or ref[3] == 0:
+                if first_click:
+                    # Rien n'a changé : aucun travail n'attend « Appliquer »
+                    self._transp_work_img_by_page.pop(self.current_idx, None)
+                    self._transp_base_bytes_by_page.pop(self.current_idx, None)
                 return False
 
         # Sur toute l'image d'un coup, jamais pixel par pixel en Python : une
@@ -605,7 +584,11 @@ class TransparencyViewerMixin:
             matching = _connected_zone(matching, px, py)
         alpha = channels[..., 3].copy()
         alpha[matching] = 0
+        # Une nouvelle image à chaque clic : la précédente est peut-être en
+        # cours d'encodage pour la comparaison (viewer_compare_qt.DRAWN_IMAGE)
+        work_img = work_img.copy()
         work_img.putalpha(Image.fromarray(alpha))
+        self._transp_work_img_by_page[self.current_idx] = work_img
 
         self._update_transparency_preview()
         self._canvas._update_validate_btn_state()
@@ -628,26 +611,30 @@ class TransparencyViewerMixin:
 
     def _update_transparency_preview(self):
         """Affiche l'image de travail courante (accumulée, pas encore
-        commitée) — même rôle que _update_levels_preview mais sans recalcul
-        PIL à partir de paramètres numériques : l'image de travail EST déjà
-        le résultat visuel voulu, on l'affiche telle quelle."""
+        commitée) : du côté « Après » si l'outil est ouvert, sinon (macro) à
+        la place de la page."""
         self._sharpness_preview_img = self._transp_work_img_by_page.get(self.current_idx)
-        self.display_image(keep_crop_rect=True)
+        if self._compare_tool == "transparency":
+            self._refresh_compare()
+        else:
+            self.display_image(keep_crop_rect=True)
 
-    def validate_transparency(self):
-        from modules.qt.dialogs_qt import MsgDialog
-        if self.current_idx not in self._transp_work_img_by_page:
-            dlg = MsgDialog(
-                self,
-                "messages.warnings.no_transparency_work.title",
-                "messages.warnings.no_transparency_work.message",
-            )
-            dlg.show_nonmodal()
-            return
-        self.perform_transparency()
+    # ── Comparaison avant / après (COMPARE_TOOLS, viewer_compare_qt.py) ──────
+
+    def _transparency_settings(self):
+        """Image de travail de la page affichée, None si aucun clic n'attend
+        « Appliquer »."""
+        work_img = self._transp_work_img_by_page.get(self.current_idx)
+        return None if work_img is None else {DRAWN_IMAGE: work_img}
+
+    def _transparency_refusal(self, entry):
+        refusal = self._single_image_refusal(entry)
+        if refusal is None and not is_transparency_supported_entry(entry):
+            return lambda: _("viewer.toolbar_transparency_disabled")
+        return refusal
 
     def perform_transparency(self, skip_history: bool = False) -> bool:
-        """Bouton "Valider" : commit réel de l'image de travail dans
+        """Bouton « Appliquer » : commit réel de l'image de travail dans
         entry['bytes'] (pattern skill apply-image-operation) — sauvegarde au
         format selon l'extension d'origine (ICO/WEBP/AVIF/PNG/TIFF), même
         correspondance que l'ancien _apply_transparency (skill

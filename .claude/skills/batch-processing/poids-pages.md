@@ -6,9 +6,15 @@ Annexe du skill `batch-processing` ; sommaire dans `SKILL.md`.
 
 Donne un poids maximum par page à toutes les BD d'un ou plusieurs dossiers. **Seule la compression change, jamais les dimensions des pages** (décision de l'utilisateur, non négociable). Toute règle ou limite nouvelle est annoncée à l'utilisateur avant d'être codée.
 
+**Fonctions partagées avec le lot des dimensions** (`dimensions-pages.md`) : `_copy_archive` (sans `target_bytes`, pas de contrôle par l'index des poids), `Original`, `_free_name`, `_stems_keeping_order`. Une modification de l'une d'elles vaut pour les deux lots. Le lot « Nettoyer et alléger les BD » (`nettoyage.md`) les emploie aussi, avec `_WeightChoice`, `_comics_of`, `_compress_comic` et `lighten_page`.
+
+**Journal d'un lot annulé ou arrêté** : les BD non traitées y sont citées (`not_done`), et comptées dans le résumé.
+
 **Entrées** : menu Fichier > Batch (`batch_compress_pages`) et dépôt d'un dossier (`drop_handler_qt._make_batch_page_weight`), toutes deux vers `compress_pages_in(parent, dirs, callbacks)` : `_ConfirmDialog` avec le réglage `_WeightChoice` (paramètre `choice`, champ `page_weight_field_qt.PageWeightField`, skill `image-format-conversion`) et la case de suppression définitive, décochée au départ. Puis `_run_compress_pages`, avec les briques communes des lots.
 
-**Aperçu** : bouton de `_WeightChoice(files)`, à côté du poids, vers `page_preview_qt.preview_comics(fenêtre, fichiers, champ)` ; première BD montrée, liste déroulante pour les autres. Fenêtre et règles : skill `image-format-conversion`, « Aperçu de la compression ». Le lot et l'aperçu allègent une page par la même fonction, `page_weight.lighten_page` : une règle sur les pages s'y change une seule fois.
+**Place du libellé** (`_WeightChoice.retranslate`) : à côté du champ et du bouton d'aperçu, ou au-dessus d'eux si les trois ne tiennent pas dans la largeur de la fenêtre (`_row.setDirection`, recalculé à chaque changement de langue ou de police) ; plus large que la fenêtre, il passe à la ligne par `wrap_to_width`. Les règles du lot sont sous « Détails » (`dialogs.batch_page_weight.note` pour les pages, `files_note` pour les fichiers), présentation commune décrite dans `nettoyage.md`, « Réglages ».
+
+**Aperçu** : bouton de `_WeightChoice(files)`, à droite du champ, vers `page_preview_qt.preview_comics(fenêtre, fichiers, champ)` ; première BD montrée, liste déroulante pour les autres. Fenêtre et règles : skill `image-format-conversion`, « Aperçu de la compression ». Le lot et l'aperçu allègent une page par la même fonction, `page_weight.lighten_page` : une règle sur les pages s'y change une seule fois.
 
 **Fichiers** (`_comics_of`) : `_COMIC_EXTS` (CBZ, CBR, CB7, CBT) ; `_LEFT_ASIDE_EXTS`, livres (leur texte serait perdu dans un CBZ), PDF et DjVu (`_TO_CONVERT_EXTS`), laissés tels quels, non comptés dans les fichiers traités et cités dans le journal (`_KEPT_BOOK`, `_KEPT_TO_CONVERT`) ; un livre ou un DjVu reconnu sous l'extension d'une BD est cité de même, mais compté « laissé tel quel » ; `.zip`, `.rar` et images isolées ignorés. Le vrai format (`detect_archive_type`) décide de la lecture. S'il n'y a aucune BD à traiter (dossier de PDF ou de DjVu seuls compris), le message `no_files_message` s'affiche et rien n'est lancé.
 

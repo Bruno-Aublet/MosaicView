@@ -1454,7 +1454,8 @@ def test_the_previous_cover_leaves_with_the_previous_name():
     shown = {"name": "Aaaa.cbz", "cover": "Aaaa"}
     window = types.SimpleNamespace(
         _filename_lbl=types.SimpleNamespace(setText=lambda t: shown.update(name=t)),
-        _thumb_lbl=types.SimpleNamespace(clear=lambda: shown.update(cover=None)))
+        _thumb_lbl=types.SimpleNamespace(clear=lambda: shown.update(cover=None)),
+        _grow_to_texts=lambda: None)
     window_class.set_filename(window, "Bbbb.cbz")
     assert shown == {"name": "Bbbb.cbz", "cover": None}
     window_class.set_filename(window, lambda: "Cccc.cbz (1 o)")

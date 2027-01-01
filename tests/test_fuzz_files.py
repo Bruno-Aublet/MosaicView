@@ -38,16 +38,19 @@ import pytest
 from PIL import Image
 
 import ast_loader
-from modules.qt import archive_names, entries, error_log
+from modules.qt import archive_names, entries, error_log, removed_tags
 from modules.qt.archive_members import open_archive
 from modules.qt.archive_names import open_zip, read_zip_member
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.converted_cbz import write_cbz
 from modules.qt.image_ops import convert_image_data
-from modules.qt.page_tag_removal import remove_tags
-from modules.qt.page_tags import TagIndex, image_part
+from modules.qt.page_cleaning import CleaningSteps, clean_cbz_pages
+from modules.qt.page_dimensions import resize_cbz_pages
+from modules.qt.page_tag_removal import delete_if_only_tags, remove_tags
+from modules.qt.page_tags import TagIndex, image_digest_of, image_part
 from modules.qt.page_weight import compress_cbz_pages
 from modules.qt.system_files import system_files_of
+from modules.qt.tag_restore import NameTakenError, restore_tags
 from modules.qt.target_size import ABOVE, KEPT, REACHED, convert_page_to_target
 
 SEED = 20261028
@@ -523,14 +526,53 @@ def test_damaged_cbz_pages_are_compressed_or_left_untouched(tmp_path):
     assert rewritten > 20 and cleaned > 5
 
 
-def test_damaged_cbz_loses_only_its_tags_or_is_left_untouched(tmp_path):
+def test_damaged_cbz_pages_are_reduced_or_left_untouched(tmp_path):
+    """« Redimensionner les pages des BD » (page_dimensions.resize_cbz_pages)
+    sur des archives abîmées : refusée, l'archive reste intacte ; réécrite, elle
+    garde tous ses fichiers, lisibles, sauf ses fichiers système."""
+    seeds = _image_seeds()
+    rng = random.Random(SEED + 9)
+    path = tmp_path / "a.cbz"
+    rewritten = cleaned = 0
+    for i in range(150):
+        data = _zip_seed(rng, seeds, _some_system_files(rng))
+        data = _mutate(rng, data, keep=4) if rng.random() < 0.5 else data
+        if not _small_pages(data):
+            continue
+        path.write_bytes(data)
+        msg = f"graine {SEED}, entrée {i}"
+        result = None
+        try:
+            result = resize_cbz_pages(str(path), rng.choice((1, 5, 20)), rng.randrange(2), False,
+                                      None, write_cbz, permanent=True)
+        except Exception as e:  # noqa: BLE001
+            assert error_log.is_expected_error(e), f"{msg} : {e!r}"
+        if result is None or not (result.resized or result.system_files):
+            assert path.read_bytes() == data, msg
+            continue
+        rewritten += bool(result.resized)
+        cleaned += bool(result.system_files)
+        _check_only_system_files_removed(path, result.system_files, msg)
+        with open_zip(str(path)) as after, open_zip(io.BytesIO(data)) as before:
+            assert after.testzip() is None, msg
+            assert (sum(not m.is_dir() for m in after.infolist())
+                    == sum(not m.is_dir() for m in before.infolist()) - len(result.system_files)), msg
+    assert rewritten > 20 and cleaned > 5
+
+
+def test_damaged_cbz_loses_only_its_tags_or_is_left_untouched(tmp_path, monkeypatch):
     """« Supprimer les tags dans toutes les BD d'un dossier » (page_tag_removal.remove_tags) sur des archives
     abîmées, dont une page sert de tag : refusée, l'archive reste intacte ;
     réécrite, elle ne perd que les copies de ce tag et ses fichiers système, et
-    les perd tous ; une BD qui ne contient que des tags les garde."""
+    les perd tous ; supprimée, toutes ses pages étaient des copies de ce tag. Le
+    tag réintégré (tag_restore) lui rend toutes ses pages, dans l'ordre."""
     seeds = _image_seeds()
     rng = random.Random(SEED + 8)
     path = tmp_path / "a.cbz"
+    (tmp_path / "temp").mkdir()
+    monkeypatch.setattr(removed_tags, "get_mosaicview_temp_dir", lambda: str(tmp_path / "temp"))
+    store = removed_tags.RemovedTags()
+    restored = 0
 
     def pages():
         with open_archive(str(path), "CBZ") as archive:
@@ -547,17 +589,80 @@ def test_damaged_cbz_loses_only_its_tags_or_is_left_untouched(tmp_path):
             before = pages()
             tag = rng.choice(before) if before else b"Aaaa"
             result = remove_tags(str(path), "CBZ", TagIndex([tag]), write_cbz, None, None,
-                                 permanent=True, zip_kwargs={"compression": 0})
+                                 permanent=True, zip_kwargs={"compression": 0},
+                                 record=store.comic(str(path)))
         except Exception as e:  # noqa: BLE001
             assert error_log.is_expected_error(e), f"{msg} : {e!r}"
         if result is None or not (result.removed or result.system_files):
             assert path.read_bytes() == data, msg
             continue
         rewritten += bool(result.removed)
+        others = [page for page in before if image_part(page) != image_part(tag)]
+        if result.deleted:
+            assert before and not others and not path.exists(), msg
+        else:
+            cleaned += bool(result.system_files)
+            _check_only_system_files_removed(path, result.system_files, msg)
+            assert pages() == others, msg
+        if not store.comics:
+            continue
+        try:
+            restore_tags(store, store.comics[0], {image_digest_of(tag)}, None,
+                         zip_kwargs={"compression": 0})
+        except NameTakenError:      # deux fichiers du même nom : BD laissée telle quelle
+            assert pages() == others, msg
+            store.comics.clear()
+        else:
+            restored += 1
+            assert pages() == before, msg
+    assert rewritten > 20 and cleaned > 5 and restored > 20
+
+
+def test_damaged_cbz_is_cleaned_or_left_untouched(tmp_path):
+    """« Nettoyer et alléger les BD » (page_cleaning.clean_cbz_pages) sur des
+    archives abîmées, dont une page sert de tag : refusée, l'archive reste
+    intacte ; réécrite, elle garde tous ses fichiers, lisibles, sauf les copies de
+    ce tag et ses fichiers système."""
+    seeds = _image_seeds()
+    rng = random.Random(SEED + 10)
+    path = tmp_path / "a.cbz"
+    rewritten = cleaned = 0
+    for i in range(150):
+        data = _zip_seed(rng, seeds, _some_system_files(rng))
+        data = _mutate(rng, data, keep=4) if rng.random() < 0.5 else data
+        if not _small_pages(data):
+            continue
+        path.write_bytes(data)
+        msg = f"graine {SEED}, entrée {i}"
+        result = None
+        try:
+            with open_archive(str(path), "CBZ") as archive:
+                system = system_files_of(archive)
+                before = [archive.read(m) for m in archive.images() if system.keeps(m)]
+            tags = TagIndex([rng.choice(before)]) if before and rng.random() < 0.7 else None
+            if tags is not None and delete_if_only_tags(
+                    str(path), "CBZ", tags, permanent=True).deleted:
+                assert all(tags.recognizes(page) for page in before) and not path.exists(), msg
+                continue
+            steps = CleaningSteps(tags, rng.choice((None, 1, 5, 20)), rng.randrange(2), False,
+                                  rng.choice((None, 1, 300, 1000)))
+            result = clean_cbz_pages(str(path), steps, lambda dims: (max(dims), {}), write_cbz,
+                                     permanent=True)
+        except AssertionError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            assert error_log.is_expected_error(e), f"{msg} : {e!r}"
+        if result is None or not result.changed():
+            assert path.read_bytes() == data, msg
+            continue
+        rewritten += bool(result.removed or result.resized or result.compressed)
         cleaned += bool(result.system_files)
         _check_only_system_files_removed(path, result.system_files, msg)
-        assert pages() == ([page for page in before if image_part(page) != image_part(tag)]
-                           or before), msg
+        with open_zip(str(path)) as after, open_zip(io.BytesIO(data)) as original:
+            assert after.testzip() is None, msg
+            assert (sum(not m.is_dir() for m in after.infolist())
+                    == sum(not m.is_dir() for m in original.infolist())
+                    - len(result.removed) - len(result.system_files)), msg
     assert rewritten > 20 and cleaned > 5
 
 

@@ -1681,6 +1681,31 @@ def _strong_jpeg_table(quality):
     return [max(255, detail // 2)] + [detail] * 63
 
 
+def _source_jpeg_tables(source, mode):
+    """Tables de quantification de la page d'origine, une par composante à
+    écrire dans le mode `mode`, pour réenregistrer la page avec sa propre
+    compression ; None si ce n'est pas un JPEG lisible. Une qualité estimée
+    ne les vaut pas : beaucoup de logiciels ont leurs propres tables, et la
+    page réenregistrée pourrait devenir plus lourde que l'original."""
+    if not source:
+        return None
+    try:
+        with Image.open(io.BytesIO(source)) as orig:
+            if orig.format != "JPEG":
+                return None
+            # layer : (composante, échantillonnage h, v, numéro de table)
+            tables = [list(orig.quantization[layer[3]]) for layer in orig.layer]
+    except Exception:
+        return None   # repli : qualité estimée (detect_jpeg_quality)
+    if not tables or any(len(table) != 64 for table in tables):
+        return None
+    if mode in ("RGB", "YCbCr"):
+        return tables[:3]
+    # Gris ou CMJN : la table des couleurs (Cb, Cr), plus grossière,
+    # abîmerait une composante qui porte des détails
+    return tables[:1]
+
+
 def encode_page(img, fmt, source=None, *, quality=None, dpi=_SOURCE_DPI, lossless=None,
                 subsampling=None, keep_orientation=False, optimize=True, metadata=None):
     """Bytes de l'image `img` encodée dans le format Pillow `fmt` ("JPEG",
@@ -1701,9 +1726,11 @@ def encode_page(img, fmt, source=None, *, quality=None, dpi=_SOURCE_DPI, lossles
     - métadonnées de la page d'origine (EXIF, XMP, commentaire :
       metadata_save_kwargs, orientation retirée sauf `keep_orientation`), ou
       `metadata` ((exif, xmp, comment), info_metadata) sans bytes d'origine ;
-    - qualité (JPEG, WebP, AVIF) : `quality`, sinon celle estimée de la page
-      d'origine (detect_jpeg_quality, 95 à défaut) ; JPEG : de 0 à
-      STRONGEST_JPEG_QUALITY, compression plus forte que la qualité 1 ;
+    - qualité (JPEG, WebP, AVIF) : `quality` ; sinon, d'un JPEG à un JPEG,
+      les tables de compression de la page d'origine (_source_jpeg_tables), et
+      dans les autres cas la qualité estimée (detect_jpeg_quality, 95 à
+      défaut) ; JPEG : de 0 à STRONGEST_JPEG_QUALITY, compression plus forte
+      que la qualité 1 ;
     - JPEG : sous-échantillonnage `subsampling`, sinon celui de la page
       d'origine si c'est un JPEG ;
     - WebP : sans perte si `lossless`, ou par défaut si la page d'origine
@@ -1721,12 +1748,18 @@ def encode_page(img, fmt, source=None, *, quality=None, dpi=_SOURCE_DPI, lossles
                                  keep_orientation, metadata)
     if fmt == "JPEG":
         kwargs["optimize"] = optimize
-        if quality is not None and quality < 1:
+        if quality is None:
+            tables = _source_jpeg_tables(source, out.mode)
+        else:
+            tables = [_strong_jpeg_table(quality)] * 2 if quality < 1 else None
+        if tables:
+            # Avec une qualité, Pillow multiplierait les tables par elle
             del kwargs["quality"]
-            kwargs["qtables"] = [_strong_jpeg_table(quality)] * 2
-            # Un JPEG de base n'admet pas ces tables : libjpeg écrirait un
-            # avertissement dans la console pour chaque image encodée.
-            kwargs["progressive"] = True
+            kwargs["qtables"] = tables
+            if max(map(max, tables)) > 255:
+                # Un JPEG de base n'admet pas ces tables : libjpeg écrirait un
+                # avertissement dans la console pour chaque image encodée.
+                kwargs["progressive"] = True
         if subsampling is None and source:
             subsampling = _source_encoding_info({"bytes": source})[1]
         if subsampling is not None and subsampling >= 0:

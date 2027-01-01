@@ -530,18 +530,18 @@ def _dict_keys(path, name):
 
 STEPS = _module_constant(DROP_DIALOG, "STEPS")
 STEP_KINDS = tuple(kind for kind, _key in STEPS)
+CLEAN_KINDS = tuple(kind for kind, _key in _module_constant(DROP_DIALOG, "CLEAN_STEPS"))
 
 
 def test_every_choice_of_the_window_leads_to_a_treatment():
-    """Choix exclusifs : le groupe (« all », avec ses traitements cochés),
-    la compression des pages, la suppression des tags, l'import de
-    métadonnées et la Bibliothèque ;
-    chaque traitement du groupe
-    se lance aussi seul (dict `single` de show_batch_choice)."""
-    assert set(_dict_keys(DROP_HANDLER, "callbacks")) == {"batch_all", "batch_page_weight",
-                                                          "batch_page_tags",
+    """Choix exclusifs : les deux groupes (« all » et « clean », avec leurs
+    traitements cochés), l'import de métadonnées et la Bibliothèque ; chaque
+    traitement d'un groupe se lance aussi seul (dicts `single` et `single_clean`
+    de show_batch_choice)."""
+    assert set(_dict_keys(DROP_HANDLER, "callbacks")) == {"batch_all", "batch_clean",
                                                           "batch_metadata", "batch_library"}
     assert set(_dict_keys(DROP_HANDLER, "single")) == set(STEP_KINDS)
+    assert tuple(_dict_keys(DROP_HANDLER, "single_clean")) == CLEAN_KINDS
     # Les traitements du groupe sont ceux de la conversion complète, affichés
     # dans l'ordre où elle les enchaîne
     steps = load_steps()
@@ -550,158 +550,213 @@ def test_every_choice_of_the_window_leads_to_a_treatment():
     assert chain == STEP_KINDS
 
 
-def test_page_compression_and_tag_removal_are_never_chosen_in_advance_nor_chained():
-    source = DROP_DIALOG.read_text("utf-8")
-    for kind, radio in (("page_weight", "self._radio_weight"), ("page_tags", "self._radio_tags")):
-        assert kind not in STEP_KINDS
-        assert radio in source and radio + ".setChecked" not in source
+def test_cleaning_steps_are_in_their_own_group_in_the_order_they_are_done():
+    """Un tag redimensionné ou recompressé ne serait plus reconnu."""
+    assert CLEAN_KINDS == ("page_tags", "page_size", "page_weight")
+    assert not set(CLEAN_KINDS) & set(STEP_KINDS)
 
 
-def test_group_is_first_and_chosen_by_default_recompression_last():
+def test_conversion_group_is_first_and_chosen_by_default_recompression_last():
     source = DROP_DIALOG.read_text("utf-8")
-    assert "self._radio_all.setChecked(True)" in source
     assert STEP_KINDS[-1] == "recompress"
-    init = source.split("def __init__", 1)[1].split("def _retranslate", 1)[0]
-    assert init.index("all_row.addWidget(self._radio_all)") < init.index("sub_layout.addWidget")
-    # Aucun trait dans le groupe : après le groupe, sous « Réduire le poids des
-    # pages des BD », et au-dessus des boutons
-    assert init.count("QFrame.HLine") == 3
-    assert (init.index("layout.addWidget(self._sub_box)")
-            < init.index("layout.addWidget(sep_radios)")
-            < init.index("layout.addWidget(self._radio_tags)")
-            < init.index("layout.addWidget(self._radio_weight)")
-            < init.index("layout.addWidget(sep_weight)")
-            < init.index("in (self._radio_metadata, self._radio_library)"))
+    init = source.split("class BatchDropDialog", 1)[1].split("def __init__", 1)[1].split(
+        "def _retranslate", 1)[0]
+    assert init.index('"all": _StepGroup(') < init.index('"clean": _StepGroup(')
+    # Un dossier déposé propose la conversion ; l'entrée « Nettoyer et alléger
+    # les BD » du menu, son groupe
+    assert 'from_menu=False, preselect="all"):' in init
+    assert "self._groups[preselect].radio.setChecked(True)" in init
+    clean = (ROOT / "modules" / "qt" / "batch_clean_qt.py").read_text("utf-8")
+    assert 'preselect="clean"' in clean
     # Note des sous-dossiers sous l'intro, au-dessus de tous les choix
     assert (init.index("layout.addWidget(self._lbl_intro)")
             < init.index("layout.addWidget(self._lbl_note)")
-            < init.index("all_row.addWidget(self._radio_all)"))
-    # Tout coché au lancement de l'application
-    assert "_session_checked = set(STEP_KINDS)" in source
+            < init.index("layout.addWidget(self._scroll)"))
+    # Tout coché au lancement de l'application, et groupes dépliés
+    assert '_session_checked = {"all": set(STEP_KINDS), "clean": set(CLEAN_KINDS)}' in source
+    assert "self.expanded = True" in source
 
 
 class _Check:
     def __init__(self, on):
         self.on = on
+        self.enabled = True
 
     def isChecked(self):
         return self.on
 
-
-class _Button(_Check):
     def setChecked(self, on):
         self.on = on
 
+    def isEnabled(self):
+        return self.enabled
+
     def setEnabled(self, on):
-        self.on = on
+        self.enabled = on
+
+    def blockSignals(self, _on):
+        pass
 
     def set_partial(self, partial):
         self.partial = partial
 
 
-def load_dialog(session):
-    base = ast_loader.load_methods(
-        "batch_drop_dialog_qt.py", "BatchDropDialog",
-        {"_checked_steps", "_on_step_toggled", "_update_ok", "_on_group_clicked"},
-        STEP_KINDS=STEP_KINDS, _session_checked=session)
-
-    class Dialog(base):
-        def __init__(self, checked):
-            self._step_checks = {kind: _Check(kind in checked) for kind in STEP_KINDS}
-            self._radio_all = _Button(False)
-            self._btn_ok = _Button(True)
-    return Dialog
+_GroupMethods = ast_loader.load_methods(
+    "batch_drop_dialog_qt.py", "_StepGroup",
+    {"checked", "_on_step_toggled", "_on_clicked", "is_available", "set_available",
+     "update_enabled", "update_radio", "is_empty_choice"})
 
 
-def test_a_checked_step_is_remembered_for_the_session_and_chooses_the_group():
-    session = set(STEP_KINDS)
-    dialog = load_dialog(session)(set(STEP_KINDS) - {"pdf"})
-    dialog._step_checks["pdf"].on = False
-    dialog._on_step_toggled("pdf", False)
-    assert "pdf" not in session
-    assert dialog._checked_steps() == tuple(k for k in STEP_KINDS if k != "pdf")
-    # Décocher choisit aussi le groupe
-    assert dialog._radio_all.on is True
-    dialog._radio_all.on = False
-    dialog._step_checks["pdf"].on = True
-    dialog._on_step_toggled("pdf", True)
-    assert "pdf" in session and dialog._radio_all.on is True
+class Group(_GroupMethods):
+    """Un groupe de la fenêtre, cases et bouton radio remplacés."""
+
+    def __init__(self, kinds, checked, session=None, on_change=lambda: None):
+        self.steps = [(kind, "") for kind in kinds]
+        self._session = set(checked) if session is None else session
+        self._on_change = on_change
+        self._was_chosen = False
+        self._unavailable = set()
+        self.radio = _Check(False)
+        self.checks = {kind: _Check(kind in checked) for kind in kinds}
 
 
-def test_ok_is_greyed_when_the_group_has_no_checked_step():
-    dialog = load_dialog(set())(set())
-    dialog._radio_all.on = True
-    dialog._update_ok()
-    assert dialog._btn_ok.on is False
-    dialog._step_checks["cb7"].on = True
-    dialog._update_ok()
-    assert dialog._btn_ok.on is True
+class _Tips:
+    """Info-bulles posées, par case."""
 
+    def __init__(self):
+        self.html = {}
 
-def test_clicking_the_chosen_group_again_checks_all_its_steps():
-    dialog = load_dialog(set())({"cb7"})
-    for check in dialog._step_checks.values():
-        check.setChecked = lambda on, c=check: setattr(c, "on", on)
-    dialog._all_was_checked = False
-    dialog._on_group_clicked()
-    assert dialog._checked_steps() == ("cb7",)
-    dialog._all_was_checked = True
-    dialog._on_group_clicked()
-    assert dialog._checked_steps() == STEP_KINDS
+    def set_tracked_html(self, text, widget):
+        self.html[widget] = text
 
+    def force_refresh_visible(self, widget):
+        pass
 
-class _Tip:
-    def set_tracked_html(self, html, widget):
-        self.html = html
-
-    def is_visible_for(self, widget):
+    def is_visible_for(self, _widget):
         return False
 
 
-def test_tag_removal_is_greyed_with_its_reason_while_no_tag_is_saved():
-    class Radio:
-        checked, enabled = False, None
-
-        def isChecked(self):
-            return self.checked
-
-        def setEnabled(self, on):
-            self.enabled = on
-
-    tags = []
+def make_dialog(steps=STEP_KINDS, clean=CLEAN_KINDS, tags=("tag",)):
+    tip_html = ast_loader.load("batch_drop_dialog_qt.py", {"_tip_html"}, html=html)["_tip_html"]
     dialog = ast_loader.load_methods(
-        "batch_drop_dialog_qt.py", "BatchDropDialog", {"_update_tags_choice"},
-        list_tags=lambda: tags, html=html, _=lambda key: key)()
-    dialog._radio_tags, dialog._radio_all = Radio(), _Button(False)
-    dialog._overlay_tip = _Tip()
+        "batch_drop_dialog_qt.py", "BatchDropDialog",
+        {"_update_ok", "_update_tags_choice", "_update_tips"},
+        list_tags=lambda: tags, _tip_html=tip_html, _=lambda key: key)()
+    dialog._groups = {"all": Group(STEP_KINDS, steps, on_change=lambda: dialog._update_ok()),
+                      "clean": Group(CLEAN_KINDS, clean, on_change=lambda: dialog._update_ok())}
+    dialog._btn_ok = _Check(True)
+    dialog._overlay_tip = _Tips()
+    return dialog
 
+
+def tips_of(dialog):
+    """Cases du groupe « Nettoyer et alléger les BD » qui ont une info-bulle."""
+    checks = dialog._groups["clean"].checks
+    return {kind: dialog._overlay_tip.html[checks[kind]] for kind in CLEAN_KINDS
+            if dialog._overlay_tip.html[checks[kind]]}
+
+
+def test_a_checked_step_is_remembered_for_the_session():
+    session = set(STEP_KINDS)
+    group = Group(STEP_KINDS, set(STEP_KINDS) - {"pdf"}, session)
+    group._on_step_toggled("pdf", False)
+    assert "pdf" not in session
+    assert group.checked() == tuple(k for k in STEP_KINDS if k != "pdf")
+    group.checks["pdf"].on = True
+    group._on_step_toggled("pdf", True)
+    assert "pdf" in session
+
+
+@pytest.mark.parametrize("chosen", ["all", "clean", None])
+def test_only_the_steps_of_the_chosen_group_are_active(chosen):
+    """Sinon les deux groupes sembleraient lancés ; None : un autre choix de la
+    fenêtre (métadonnées, Bibliothèque)."""
+    dialog = make_dialog(steps=("cbr", "pdf"))
+    for name, group in dialog._groups.items():
+        group.radio.on = name == chosen
+    dialog._update_ok()
+    for name, group in dialog._groups.items():
+        assert {check.enabled for check in group.checks.values()} == {name == chosen}, name
+    # Les coches restent, pour le retour au groupe
+    assert dialog._groups["all"].checked() == ("cbr", "pdf")
+    assert dialog._groups["clean"].checked() == CLEAN_KINDS
+
+
+@pytest.mark.parametrize("name, kind", [("all", "cb7"), ("clean", "page_size")])
+def test_ok_is_greyed_when_the_chosen_group_has_no_checked_step(name, kind):
+    dialog = make_dialog(steps=(), clean=())
+    dialog._update_ok()
+    assert dialog._btn_ok.enabled is True       # un autre choix est fait
+    dialog._groups[name].radio.on = True
+    dialog._update_ok()
+    assert dialog._btn_ok.enabled is False
+    dialog._groups[name].checks[kind].on = True
+    dialog._update_ok()
+    assert dialog._btn_ok.enabled is True
+
+
+def test_clicking_the_chosen_group_again_checks_all_its_possible_steps():
+    group = Group(CLEAN_KINDS, {"page_size"})
+    group.set_available("page_tags", False)
+    group._on_clicked()
+    assert group.checked() == ("page_size",)
+    group._was_chosen = True
+    group._on_clicked()
+    assert group.checked() == ("page_size", "page_weight")
+
+
+def test_tag_removal_is_greyed_with_its_reason_while_no_tag_is_saved():
+    tags = []
+    dialog = make_dialog(tags=tags)
+    group = dialog._groups["clean"]
+    check = group.checks["page_tags"]
     dialog._update_tags_choice()
-    assert dialog._radio_tags.enabled is False
-    assert "dialogs.page_tags.no_tags" in dialog._overlay_tip.html
-    assert dialog._radio_all.on is False        # un autre choix n'est pas touché
+    assert check.enabled is False and check.on is False
+    assert "dialogs.page_tags.no_tags" in tips_of(dialog)["page_tags"]
+    assert group.radio.on is False      # le choix de la fenêtre n'est pas touché
+    # Groupe choisi : elle reste grisée, les deux autres sont actives
+    group.radio.on = True
+    dialog._update_ok()
+    assert [group.checks[kind].enabled for kind in CLEAN_KINDS] == [False, True, True]
 
+    # Le premier tag enregistré rend son choix à l'utilisateur
     tags.append("tag")
     dialog._update_tags_choice()
-    assert dialog._radio_tags.enabled is True and dialog._overlay_tip.html == ""
-
-    # Dernier tag supprimé alors que ce choix était fait
-    dialog._radio_tags.checked = True
-    tags.clear()
+    assert check.enabled is True and check.on is True and tips_of(dialog) == {}
+    # Grisée parce qu'un autre choix est fait : jamais « aucun tag enregistré »
+    group.radio.on = False
+    dialog._update_ok()
+    assert check.enabled is False and tips_of(dialog) == {}
+    group.radio.on = True
+    group._session.discard("page_tags")
     dialog._update_tags_choice()
-    assert dialog._radio_tags.enabled is False and dialog._radio_all.on is True
+    assert check.enabled is True and check.on is False
+
+
+def test_reminder_to_remove_the_tags_first_only_when_they_are_kept():
+    dialog = make_dialog()
+    dialog._update_ok()
+    assert tips_of(dialog) == {}
+    dialog._groups["clean"].checks["page_tags"].on = False
+    dialog._update_ok()
+    assert tips_of(dialog) == {}        # groupe pas choisi : rien à rappeler
+    dialog._groups["clean"].radio.on = True
+    dialog._update_ok()
+    assert set(tips_of(dialog)) == {"page_size", "page_weight"}
+    assert all("tooltip.batch_tags_first" in text for text in tips_of(dialog).values())
 
 
 def test_group_shows_a_partial_selection():
-    dialog = load_dialog(set())(set(STEP_KINDS))
-    dialog._update_ok()
-    assert dialog._radio_all.partial is False
-    dialog._step_checks["pdf"].on = False
-    dialog._update_ok()
-    assert dialog._radio_all.partial is True
-    for check in dialog._step_checks.values():
+    group = Group(STEP_KINDS, STEP_KINDS)
+    group.update_radio()
+    assert group.radio.partial is False
+    group.checks["pdf"].on = False
+    group.update_radio()
+    assert group.radio.partial is True
+    for check in group.checks.values():
         check.on = False
-    dialog._update_ok()
-    assert dialog._radio_all.partial is False
+    group.update_radio()
+    assert group.radio.partial is False
 
 
 def test_only_the_checked_steps_are_chained():

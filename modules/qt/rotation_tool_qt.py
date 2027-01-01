@@ -20,12 +20,10 @@ selected_qt/flip_selected_qt, image_transforms_qt.py, sont pensées pour un lot
 potentiellement volumineux ; une seule page se traite en synchrone, comme les
 autres outils à commit immédiat de cette barre).
 
-Profil "radios/boutons + commit immédiat", comme color_depth/effects/
-image_mode (color_depth_tool_qt.py) : chaque clic est un commit COMPLET dans
-entry['bytes'], devient sa propre entrée d'historique. Contrairement à ces
-trois-là, AUCUN état de verrouillage/snapshot à mémoriser (state.
-color_depth_original_bytes_by_page et équivalents) : il n'y a pas de notion
-de "profondeur/effet/mode actuellement appliqué" à griser — on peut cliquer
+Commit immédiat, sans comparaison avant / après : chaque clic est un commit
+COMPLET dans entry['bytes'], devient sa propre entrée d'historique. AUCUN état
+à mémoriser : contrairement à color_depth/effects/image_mode, il n'y a pas de
+"profondeur/effet/mode actuellement appliqué" à griser — on peut cliquer
 les 4 boutons autant de fois qu'on veut, dans n'importe quel ordre, chaque
 clic ajoute simplement une transformation de plus. Pas de bouton "Valider"/
 "Annuler" flottant, pas de persistance de "travail non validé" par page — ne

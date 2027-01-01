@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.12.4] - 2027-01-01 - Page resizing for a whole folder, comics cleaned and lightened in a single pass, removed tags that can be put back, smarter page resizing, much faster zoom and before/after comparison in the viewer
+
+- New batch commands:
+  - "Resize comic pages": it resizes the pages of all the comics in a folder to the width or height you choose, and never enlarges a page. Double and triple pages are recognized. When a page has unusual dimensions, you decide what to do with it at the end of the batch, comic by comic, and you can go back to change an answer.
+  - "Clean and lighten comics": it removes the tags, then resizes the pages and reduces their file size, in a single pass. You can untick what you do not want.
+- Other batch processing improvements:
+  - Remove tags from all comics in a folder: a comic that contains only tags is now deleted entirely, and listed in the log.
+  - After a batch that removes tags, you can now see the removed tags and put them back, one or several at a time, in the comics you choose, as long as the summary or the window that shows the removed tags stays open.
+  - In the window that lists your saved tags, Ctrl+I now inverts the selection.
+  - If you cancel the batch that removes tags or the one that reduces the file size of pages, the log now lists the comics that were not processed.
+  - File menu > Batch: the two commands that run several operations at once are now at the top, in bold, and a line separates the conversions to CBZ from the commands that change the pages.
+  - In the window that opens when you drop a folder, a tooltip now reminds you to remove tags before the two commands that resize pages or reduce their file size, and only the checkboxes of the selected group are active.
+  - The settings windows of the batch that removes tags and of "Reduce the file size of comic pages" are much lighter: their explanations are now folded under "Details".
+- Pages:
+  - Resize pages: the number of pages in an unusually large image (triple page, for example) is now detected and selected in advance; you can still change it.
+  - Resize pages: a single page scanned larger than the others is no longer mistaken for a double page.
+  - Resize pages: if most pages are wider than they are high, MosaicView now asks whether they are double pages.
+  - Compression preview: it now works like the viewer (same mouse gestures and keys, full screen), shows the dimensions of the pages, keeps the zoom when you change pages, and clearly says when a page is still being compressed.
+  - When a JPEG page is modified (resized, rotated, cropped...), it is now saved with exactly the same compression settings as the original: some pages used to become heavier, even when made smaller.
+- Viewer:
+  - Zooming is much faster and smoother, follows the mouse cursor and no longer stops animated images, moving a page while using a tool is faster too, and pages shown smaller than their real size are sharper.
+  - The compression, sharpness, adaptive sharpness, brightness/contrast, saturation, color removal, levels, transparency, color depth, effects and image mode tools now show the page before and after, side by side, with its dimensions and file size, and change it only when you click "Apply".
+- Display and reliability:
+  - With a large font, buttons, checkboxes and long folder paths in the batch windows are no longer cut off, nor is the last line of tooltips.
+  - Reduce the file size of comic pages: the "maximum file size" label is no longer cut off in the languages where it is long.
+  - Batch progress window: a long text no longer overlaps the cover.
+  - Message windows: the text is no longer cut off when you enlarge the font while the window is open.
+  - Batch windows: links are now readable in the dark theme.
+- Automatic tests:
+  - New tests check that the new commands never damage a comic.
+  - A brand new kind of test opens MosaicView's real windows, menus and tooltips on screen, in every language, to find texts that are cut off or overlap.
+
 ## [1.12.3] - 2026-12-31 - Printing crash fixed, clearer batch processing, various fixes
 
 - MosaicView no longer crashes when you print, for example with "Microsoft Print to PDF", while a batch is running in the other panel.

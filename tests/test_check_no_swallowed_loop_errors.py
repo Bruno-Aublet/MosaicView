@@ -24,13 +24,14 @@ ALLOWED = {
     ("comic_info.py", "update_page_entries_in_xml_data"): 1,
     # Recherche du plateau du scanner parmi les éléments WIA du périphérique.
     ("scan_wia.py", "_find_scan_item"): 1,
-    # Fenêtre des dimensions aberrantes : une page illisible n'y est pas montrée
-    # (elle ne peut pas être redimensionnée).
-    ("resize_dialog_qt.py", "OutlierDialog._build_page_widgets"): 1,
     # Dimensions d'une page trop grande : chaque lecteur de format est essayé
     # tour à tour, comme le fait Image.open ; un format qui ne reconnaît pas
     # les données laisse simplement la place au suivant (repli : (0, 0)).
     ("entries.py", "_header_size"): 1,
+    # Aperçu de la compression : choix de la page montrée en premier, rien
+    # n'est écrit. Une page illisible n'est pas proposée d'office ; son erreur
+    # s'affiche si l'utilisateur va la voir, et le lot la signale.
+    ("page_preview.py", "CleanedPages._first_shown"): 1,
 }
 
 

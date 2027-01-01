@@ -3,33 +3,19 @@ modules/qt/color_depth_tool_qt.py — Outil "profondeur de couleur"
 (color_depth) de la barre d'outils flottante de la visionneuse principale
 (image_viewer_qt.py).
 
-Fusion progressive des visionneuses : ce module contient la logique de
-l'outil "profondeur de couleur" — profondeur de couleur, effets et mode
-d'image forment un trio de fonctions apparentées (voir effects_tool_qt.py,
-image_mode_tool_qt.py). Contrairement aux modes d'ajustement à réglette ou
-geste souris (sharpness/unsharp/brightness/saturation/remove_colors/
-compression/levels/transparency), c'est un groupe de QRadioButton (choix
-mutuellement exclusifs), sans overlay ni geste souris — mais avec un
-comportement de VERROUILLAGE propre à ce trio :
+Profondeur de couleur, effets et mode d'image forment un trio de fonctions
+apparentées (voir effects_tool_qt.py, image_mode_tool_qt.py) : un groupe de
+QRadioButton, sans overlay ni geste souris. Le choix en cours est géré par
+ChoicePanelMixin (choice_panel_qt.py) :
 
-  - État initial (page affichée, aucun changement effectué) : radio
-    "Restaurer l'original" grisé/inactif ; les 4 radios de profondeur (32/24/
-    8/1 bits) actifs et cliquables ; aucun radio coché.
-  - Clic sur une profondeur (ex. "24 bits") : commit IMMÉDIAT dans
-    entry['bytes'] (perform_color_depth), nouvelle entrée undo/redo. Ce radio
-    devient coché ET grisé (non re-cliquable) ; les 3 autres profondeurs
-    restent cliquables (permet de changer directement vers une AUTRE
-    profondeur, nouveau commit) ; "Restaurer l'original" devient actif.
-  - Clic sur "Restaurer l'original" : restaure entry['bytes'] à son état
-    D'AVANT LE TOUT PREMIER changement de cette session d'outil (pas un
-    simple undo d'un cran — un enchaînement 32→24→8 bits revient à l'état
-    d'avant le tout premier clic, en un seul commit). Redevient lui-même
-    grisé ; les 4 radios de profondeur redeviennent tous actifs, aucun coché.
-  - Le radio correspondant au mode PIL DÉJÀ COURANT de la page affichée est
-    lui aussi grisé/inactif dès l'ouverture du panneau (pas seulement après
-    un commit de CET outil) — ex. une page déjà en 8 bits affiche son radio
-    "8 bits" grisé d'emblée ; il ne se réactive que si l'utilisateur clique
-    sur un AUTRE choix (nouveau commit, qui change alors le mode réel).
+  - Un clic sur un radio n'écrit rien : le résultat s'essaie à droite de la
+    comparaison avant / après (viewer_compare_qt.py). Seul « Appliquer »
+    modifie la page (perform_color_depth), en une étape d'historique.
+  - Le radio de la profondeur actuelle de la page est coché et grisé tant
+    qu'aucun autre choix n'est en cours : elle ne changerait rien.
+  - « Restaurer l'original » s'essaie et s'applique de même. Il ramène la page
+    à son état d'avant le premier passage de l'outil, même après plusieurs
+    (32→24→8 bits), et ne se propose que si cet original existe.
   - Phrase d'info en italique sous les radios (couleur de texte du thème,
     jamais de couleur vive — CLAUDE.md "détails de style annexes"), TOUJOURS
     visible, ex. "Cette page est actuellement en 24 bits." : sans elle, un
@@ -39,29 +25,17 @@ comportement de VERROUILLAGE propre à ce trio :
     mode PIL brut plutôt qu'un nombre de bits, et ne grise alors aucun radio
     de profondeur (voir _PIL_MODE_LABEL_KEYS vs _PIL_TO_DEPTH plus bas).
 
-Contrairement aux 8 modes d'ajustement (dict state.*_value_by_history_index,
-indexé par (page, point d'historique), RESYNCHRONISÉ à chaque changement de page/
-undo-redo — voir sharpness_tool_qt.py), l'état ici n'est PAS dérivé de
-l'historique undo/redo : c'est un snapshot "avant premier changement" par
-page, qui doit SURVIVRE au changement de page ET à un Ctrl+Z/Ctrl+Y pendant
-que l'outil est actif (sinon risque de confusion pour l'utilisateur). Stocké
-sur state (state.color_depth_original_bytes_by_page : dict[int, bytes], clé =
-state.page_key(current_idx), jeton qui suit la page, jamais sa position),
-PAS sur ImageViewer,
-même raison que les dicts *_value_by_history_index (survivre à une fermeture/
-réouverture de la visionneuse tant que le fichier reste ouvert) — mais ici
-jamais vidé/réinitialisé au changement de page ni à un undo/redo, seulement
-quand "Restaurer l'original" est cliqué pour cette page précise (ou à la
-fermeture du fichier). "Restaurer l'original" n'est actif que si la page n'a pas
-changé depuis le dernier passage de l'outil (AppState.restore_is_available) : il
-effacerait ce changement.
+L'original est un snapshot par page (state.color_depth_original_bytes_by_page,
+clé = state.page_key(current_idx), jeton qui suit la page, jamais sa position).
+Il n'est pas dérivé de l'historique : il survit au changement de page, à
+Annuler/Refaire et à la fermeture de la visionneuse, et n'est retiré qu'une fois
+restauré (ou à la fermeture du fichier). "Restaurer l'original" n'est actif que
+si la page n'a pas changé depuis le dernier passage de l'outil
+(AppState.restore_is_available) : il effacerait ce changement.
 
-Pas de bouton "Valider"/"Annuler" flottant (comme les niveaux) : chaque clic
-est déjà un commit complet, il ne peut jamais y avoir de travail "en attente"
-à valider plus tard. Ne contribue pas à ImageViewer._has_unvalidated_work().
-Pas de bi-mode, icône fixe (BTN_Color_Depth.png), pas de grisage conditionnel
-selon le format (contrairement à compression/transparency — la profondeur de
-couleur s'applique quel que soit le format source).
+Pas de bi-mode, icône fixe (BTN_Color_Depth.png), pas de grisage de l'icône
+selon le format : ce sont les profondeurs incompatibles avec lui qui sont
+bloquées une à une (_BLOCKED_DEPTH_KEYS_BY_EXT).
 """
 
 import io
@@ -72,6 +46,7 @@ from PySide6.QtCore import Qt
 from modules.qt.localization import _
 from modules.qt.state import get_current_theme
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
+from modules.qt.choice_panel_qt import RESTORE, ChoicePanelMixin, restorable_bytes
 from modules.qt.clone_tool_qt import floating_options_panel_style, BlockableRadioButton
 
 # Correspondance mode PIL -> clé depth (skill adjust-color-depth). Ne couvre QUE les 4 modes
@@ -132,17 +107,12 @@ _PIL_MODE_LABEL_KEYS = {
 # Panneau flottant des radios de profondeur de couleur
 # ─────────────────────────────────────────────────────────────────────────────
 
-class _ColorDepthOptionsPanel(QWidget):
+class _ColorDepthOptionsPanel(ChoicePanelMixin, QWidget):
     """Panneau flottant avec les 5 radios (Restaurer l'original + 4
     profondeurs), affiché sous la barre d'outils uniquement quand l'outil
     "color_depth" est actif — même principe que _RemoveColorsOptionsPanel
     (jamais inséré dans le layout de ImageViewer, indépendant du timer
-    d'auto-masquage de la barre).
-
-    Contrairement aux panneaux à réglette(s), aucun état de valeur "en cours
-    de réglage" : chaque radio de profondeur, une fois coché, est
-    immédiatement grisé (commit déjà effectué, non re-sélectionnable) — voir
-    docstring de module pour le détail du verrouillage."""
+    d'auto-masquage de la barre). Choix en cours : ChoicePanelMixin."""
 
     def __init__(self, viewer: "ImageViewer"):
         super().__init__(viewer._canvas)
@@ -190,21 +160,13 @@ class _ColorDepthOptionsPanel(QWidget):
         # 4 profondeurs (setChecked(False)/setExclusive(False) temporaires ne
         # feraient que masquer le problème sans l'empêcher structurellement)
         # : ce n'est pas un choix
-        # de PROFONDEUR parmi d'autres (il ne coexiste jamais visuellement
-        # comme "sélectionné" avec un radio de profondeur, les deux ne
-        # s'excluent pas au sens d'un vrai groupe de choix), c'est une action
-        # "annuler tout le groupe" séparée. setAutoExclusive(False) dès la
+        # de PROFONDEUR parmi d'autres. setAutoExclusive(False) dès la
         # création : jamais ajouté à self._group, jamais coché
         # automatiquement par Qt au premier addButton() d'un groupe exclusif
-        # vide (cause racine du bug : le tout premier addButton() d'un
-        # QButtonGroup exclusif coche automatiquement ce bouton). Son état
-        # coché reste géré manuellement (toujours False juste après un clic,
-        # voir _on_restore_toggled) — le radio ne sert que de bouton-poussoir
-        # visuel, jamais de mémoire d'état "actif".
+        # vide. Son état coché est géré par ChoicePanelMixin._show_choice.
         self._restore_radio = QRadioButton()
         self._restore_radio.setAutoExclusive(False)
         self._restore_radio.setEnabled(False)
-        self._restore_radio.toggled.connect(self._on_restore_toggled)
         row1.addWidget(self._restore_radio)
 
         self._group = QButtonGroup(self)
@@ -214,10 +176,10 @@ class _ColorDepthOptionsPanel(QWidget):
         _ROW_FOR_KEY = {'32': row1, '24': row1, '8': row2, '1': row2}
         for key in _DEPTH_KEYS:
             radio = BlockableRadioButton()
-            radio.toggled.connect(lambda checked, k=key: self._on_depth_toggled(k, checked))
             _ROW_FOR_KEY[key].addWidget(radio)
             self._group.addButton(radio)
             self._depth_radios[key] = radio
+        self._init_choices(self._depth_radios)
         row1.addStretch(1)
         row2.addStretch(1)
 
@@ -273,7 +235,8 @@ class _ColorDepthOptionsPanel(QWidget):
             f"background: {theme['bg']}; }} "
             f"QRadioButton[blocked=\"true\"]::indicator {{ border: 1px solid {theme['separator']}; "
             f"background: {theme['bg']}; }} "
-            f"QRadioButton::indicator:checked:disabled {{ background: {accent}; "
+            f"QRadioButton::indicator:checked:disabled, "
+            f"QRadioButton[blocked=\"true\"]::indicator:checked {{ background: {accent}; "
             f"border: 1px solid {theme['separator']}; }}"
         )
         self._restore_radio.setStyleSheet(radio_style)
@@ -367,56 +330,31 @@ class _ColorDepthOptionsPanel(QWidget):
 
     def sync_to_page_state(self, has_original_saved: bool, locked_key: str | None,
                             pil_mode: str | None, blocked_keys: set[str] = frozenset(),
-                            blocked_format_label: str = ""):
-        """Positionne les 5 radios sans déclencher de commit (blockSignals) —
-        reflète l'état de la page courante : has_original_saved pilote
-        l'activation de "Restaurer l'original", locked_key pilote quel radio
-        de profondeur est coché+grisé, pil_mode pilote la phrase d'info,
-        blocked_keys grise en plus les profondeurs incompatibles avec le
-        format d'origine (blocked_format_label = nom de ce format, pour le
-        tooltip).
+                            blocked_format_label: str = "", keep_choice: bool = False):
+        """Positionne les 5 radios sur l'état de la page courante, sans lancer
+        d'essai : has_original_saved pilote l'activation de "Restaurer
+        l'original", locked_key est la profondeur actuelle, pil_mode pilote la
+        phrase d'info, blocked_keys grise en plus les profondeurs incompatibles
+        avec le format d'origine (blocked_format_label = nom de ce format, pour
+        le tooltip), keep_choice garde le choix en attente
+        (ChoicePanelMixin.set_page_choices).
 
-        Bloquer les signaux du QButtonGroup ne bloque PAS le signal toggled
-        de chaque QRadioButton individuellement — sinon un setChecked() ici
-        redéclencherait un commit/une restauration en pleine resynchronisation.
-
-        Les radios bloqués par format restent setEnabled(True) (un widget
-        désactivé ne reçoit plus Enter/MouseMove, le tooltip OverlayTooltip.
-        track() ne se déclencherait jamais) : BlockableRadioButton.blocked
-        rejette le clic dans mousePressEvent, la property Qt "blocked"
-        pilote le style visuel (_apply_theme)."""
-        all_radios = [self._restore_radio] + list(self._depth_radios.values())
-        for radio in all_radios:
-            radio.blockSignals(True)
-        self._restore_radio.setEnabled(has_original_saved)
-        self._restore_radio.setChecked(False)
+        BlockableRadioButton.blocked rejette le clic dans mousePressEvent, la
+        property Qt "blocked" pilote le style visuel (_apply_theme)."""
         for key, radio in self._depth_radios.items():
             blocked = key in blocked_keys
             radio.blocked = blocked
-            # setEnabled(True) tant que blocked : sinon Qt cesse d'envoyer
-            # Enter/MouseMove et le tooltip ne se déclenche plus jamais.
-            radio.setEnabled(blocked or key != locked_key)
-            radio.setChecked(key == locked_key)
             radio.setCursor(Qt.ArrowCursor if blocked else Qt.PointingHandCursor)
             radio.setProperty("blocked", blocked)
             radio.style().unpolish(radio)
             radio.style().polish(radio)
-        for radio in all_radios:
-            radio.blockSignals(False)
+        self.set_page_choices(has_original_saved, locked_key, keep_choice, blocked_keys)
         self._current_pil_mode = pil_mode
         self._update_info_label()
 
         self._blocked_keys = set(blocked_keys)
         self._blocked_format_label = blocked_format_label
         self._update_blocked_tooltips()
-
-    def _on_depth_toggled(self, key: str, checked: bool):
-        if checked:
-            self._viewer.perform_color_depth(key)
-
-    def _on_restore_toggled(self, checked: bool):
-        if checked:
-            self._viewer.perform_restore_color_depth()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -428,18 +366,15 @@ class ColorDepthCanvasMixin:
     l'état minimal de l'outil "color_depth" au canvas de la visionneuse, sans
     que son code vive dans image_viewer_qt.py.
 
-    Volontairement vide : comme les 6 modes preview-slider purs (sharpness/
-    brightness/saturation/remove_colors/compression) ou les niveaux, cet
-    outil n'a aucun overlay dessiné sur le canvas — contrairement aux
-    niveaux/transparence, il n'a même pas de geste souris à intercepter (les
-    radios du panneau flottant suffisent, pas de pipette)."""
+    Volontairement vide : ni overlay dessiné sur le canvas, ni geste souris à
+    intercepter (les radios du panneau flottant suffisent)."""
 
     def _init_color_depth_state(self):
         pass
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Mixin viewer — commit immédiat dans l'historique du panneau (hérité par ImageViewer)
+# Mixin viewer — choix à essayer + commit dans l'historique du panneau (hérité par ImageViewer)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class ColorDepthViewerMixin:
@@ -447,21 +382,43 @@ class ColorDepthViewerMixin:
     la logique de l'outil "color_depth" au viewer, sans que son code vive
     dans image_viewer_qt.py. Suppose que l'hôte a déjà self._canvas
     (_ViewerCanvas), self.callbacks, self.current_idx, self._toolbar (avec
-    _color_depth_panel)."""
+    _color_depth_panel), et la comparaison avant / après (CompareViewerMixin)."""
+
+    def _color_depth_original(self):
+        """Octets que « Restaurer l'original » rétablirait, ou None."""
+        from modules.qt import state as _state_module
+        state = self.callbacks.get('state') or _state_module.state
+        return restorable_bytes(state, state.color_depth_original_bytes_by_page,
+                                "color_depth", self.current_idx)
+
+    def _color_depth_settings(self):
+        """Réglages à essayer (viewer_compare_qt.py), None si rien ne change."""
+        return self._toolbar._color_depth_panel.choice_settings(
+            "color_depth", self._color_depth_original())
+
+    def _color_depth_refusal(self, entry):
+        return self._format_refusal(entry, self._toolbar._color_depth_panel.choice,
+                                    _BLOCKED_DEPTH_KEYS_BY_EXT,
+                                    "viewer.color_depth_panel_blocked_format")
+
+    def _apply_color_depth(self):
+        """Bouton « Appliquer »."""
+        choice = self._toolbar._color_depth_panel.choice
+        if choice == RESTORE:
+            return self.perform_restore_color_depth()
+        return self.perform_color_depth(choice)
 
     def perform_color_depth(self, key: str, skip_history: bool = False):
-        """skip_history : propagé à apply_image_adjustments().
-
-        Clic sur un radio de profondeur : commit IMMÉDIAT dans
-        entry['bytes'] (pattern skill apply-image-operation, variante A
-        complète) — réutilise apply_image_adjustments()
-        (image_processing_qt.py). Devient sa propre entrée d'historique.
+        """Applique une profondeur à la page (bouton « Appliquer », ou lecture
+        de macro) et rend vrai si c'est fait. Pattern du skill
+        apply-image-operation, par apply_image_adjustments(), qui reçoit
+        skip_history.
 
         Avant ce commit, si aucun snapshot "avant premier changement" n'existe
         encore pour CETTE page (state.color_depth_original_bytes_by_page),
         on le capture maintenant — c'est ce que "Restaurer l'original"
-        restaurera plus tard, quel que soit le nombre de clics de profondeur
-        intermédiaires (voir docstring de module)."""
+        restaurera plus tard, quel que soit le nombre de passages de l'outil
+        entre-temps (voir docstring de module)."""
         from modules.qt import state as _state_module
         from modules.qt.image_processing_qt import apply_image_adjustments
         from modules.qt.dialogs_qt import MsgDialog
@@ -512,12 +469,12 @@ class ColorDepthViewerMixin:
             return False
 
     def perform_restore_color_depth(self, skip_history: bool = False, _skip_macro_capture: bool = False):
-        """Clic sur "Restaurer l'original" : restaure entry['bytes'] au
-        snapshot capturé avant le tout premier changement de profondeur de
-        cette session d'outil sur cette page — un NOUVEAU commit (ajoute une
-        entrée undo/redo, ne dépile pas l'historique), pas un undo. Retire
-        ensuite l'entrée du dict pour cette page : un nouveau clic sur une
-        profondeur recommencera un nouveau snapshot.
+        """"Restaurer l'original", une fois appliqué : restaure entry['bytes']
+        au snapshot capturé avant le tout premier changement de profondeur de
+        cette page — un NOUVEAU commit (ajoute une entrée undo/redo, ne dépile
+        pas l'historique), pas un undo. Retire ensuite l'entrée du dict pour
+        cette page : le prochain passage de l'outil capturera un nouveau
+        snapshot.
 
         skip_history : propagé à apply_image_adjustments(). _skip_macro_capture
         (réservé au lecteur de macro) : le snapshot color_depth_original_
@@ -596,7 +553,8 @@ class ColorDepthViewerMixin:
         """Resynchronise les 5 radios sur l'état de la page COURANTE — appelé
         au changement de page, à la sélection de l'outil, après chaque commit/
         restauration, et après un undo/redo externe (Ctrl+Z ne vide PAS le
-        snapshot, voir docstring de module).
+        snapshot, voir docstring de module). Un choix qui attend « Appliquer »
+        est gardé, et s'essaie sur la page où l'on arrive.
 
         locked_key (quel radio de profondeur apparaît coché+grisé) et
         pil_mode (mode PIL brut, pour la phrase d'info) sont tous deux
@@ -607,16 +565,12 @@ class ColorDepthViewerMixin:
         state = self.callbacks.get('state') or _state_module.state
         panel = self._toolbar._color_depth_panel
 
-        has_original_saved = False
         pil_mode = None
         locked_key = None
         blocked_keys: set[str] = set()
         blocked_format_label = ""
         if 0 <= self.current_idx < len(state.images_data):
             entry = state.images_data[self.current_idx]
-            has_original_saved = state.restore_is_available(
-                state.color_depth_original_bytes_by_page, "color_depth",
-                state.page_key(self.current_idx), entry.get('bytes'))
             if entry.get('bytes'):
                 try:
                     from PIL import Image
@@ -632,5 +586,6 @@ class ColorDepthViewerMixin:
                 blocked_keys = blocked
                 blocked_format_label = ext.lstrip('.').upper()
 
-        panel.sync_to_page_state(has_original_saved, locked_key, pil_mode,
-                                  blocked_keys, blocked_format_label)
+        panel.sync_to_page_state(self._color_depth_original() is not None, locked_key, pil_mode,
+                                  blocked_keys, blocked_format_label,
+                                  keep_choice=self._compare_keeps_setting("color_depth"))

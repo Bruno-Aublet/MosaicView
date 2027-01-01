@@ -4,7 +4,8 @@ avant et après, côte à côte, au poids maximum ou à la qualité choisis. Les
 réglages sont montrés ensemble pour « Convertir ou compresser » (DocumentSetting).
 
 Ouverte par le bouton « Aperçu » du lot « Réduire le poids des pages des BD »
-(preview_comics) et de « Convertir ou compresser » (preview_document). Les pages
+(preview_comics), du lot « Nettoyer et alléger les BD » (preview_cleaning) et de
+« Convertir ou compresser » (preview_document). Les pages
 et leur compression viennent de page_preview ; rien n'est écrit sur le disque.
 La fenêtre se ferme avec celle qui l'a ouverte.
 """
@@ -13,8 +14,8 @@ import os
 import queue
 import threading
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout,
                                QLabel, QPushButton, QRadioButton, QSizePolicy, QVBoxLayout, QWidget)
 
@@ -22,27 +23,29 @@ from modules.qt.app_window_qt import AppWindowMixin
 from modules.qt.entries import open_checked_image, oriented
 from modules.qt.error_log import log_if_unexpected
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
+from modules.qt.gesture_hint_qt import GestureHint
 from modules.qt.localization import _
-from modules.qt.page_preview import (FAILED, LIGHT, NOT_COMPRESSED, TOO_HEAVY,
-                                     UNCHANGED, ComicPages, DocumentPages, PageQuality,
-                                     PreviewError, PreviewStopped, size_change_text)
+from modules.qt.page_preview import (FAILED, LIGHT, NOT_COMPRESSED, SMALL, TAG, TOO_HEAVY,
+                                     UNCHANGED, UNUSUAL, CleanedPages, ComicPages, DocumentPages,
+                                     PageQuality, PreviewError, PreviewStopped, size_change_text)
 from modules.qt.page_weight_field_qt import PageWeightField
 from modules.qt.state import get_current_theme
 from modules.qt.temp_files import exception_text
-from modules.qt.utils import FocusSlider, format_file_size, park_qthread
+from modules.qt.utils import FocusSlider, format_file_size, park_qthread, wrap_to_width
+from modules.qt.viewer_zoom import MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, zoomed_start
 
 # Attente après une modification du réglage : pas de compression à chaque chiffre
 # saisi, ni à chaque cran du curseur
 _SETTING_DELAY_MS = 500
-# Agrandissement le plus fort, en pixels d'écran par pixel de la page
-_MAX_SCALE = 8.0
-_ZOOM_STEP = 1.25
 
 _OUTCOME_KEYS = {
     LIGHT: "dialogs.page_preview.light",
     NOT_COMPRESSED: "dialogs.page_preview.not_compressed",
     TOO_HEAVY: "dialogs.page_preview.too_heavy",
     UNCHANGED: "dialogs.page_preview.unchanged",
+    SMALL: "dialogs.page_preview.small",
+    TAG: "dialogs.page_preview.tag",
+    UNUSUAL: "dialogs.page_preview.unusual",
 }
 
 
@@ -299,9 +302,12 @@ class _LinkedView:
 
 
 class _ImagePane(QWidget):
-    """Une des deux images. Molette : zoom sous le curseur ; glisser :
-    déplacement ; double-clic : page entière ou taille réelle. Sans image, le
-    volet peut porter un texte (page qui ne sera pas modifiée)."""
+    """Une des deux images, avec les gestes de la visionneuse principale
+    (ReadingGestures pour ceux qui regardent la fenêtre). Sans image, le volet
+    peut porter un texte (page qui ne sera pas modifiée)."""
+
+    page_turned = Signal(int)       # -1 : page précédente, 1 : page suivante
+    double_clicked = Signal()
 
     def __init__(self, view):
         super().__init__()
@@ -318,7 +324,6 @@ class _ImagePane(QWidget):
         self._pixmap = QPixmap.fromImage(qimage) if qimage is not None else None
         self._text_fn = None
         self._scaled = None
-        self.setCursor(Qt.ArrowCursor if qimage is None else Qt.OpenHandCursor)
         self.update()
 
     def set_text(self, text_fn):
@@ -333,24 +338,25 @@ class _ImagePane(QWidget):
         return self._fit_scale() * self._view.zoom
 
     def _image_rect(self):
-        """Place de l'image dans le volet, jamais décollée d'un bord qu'elle
-        dépasse."""
+        """Place de l'image dans le volet."""
         scale = self._scale()
         w, h = self._pixmap.width() * scale, self._pixmap.height() * scale
+        center = self._view.center
+        return QRectF(self.width() / 2 - center.x() * w, self.height() / 2 - center.y() * h, w, h)
 
-        def start(room, size, center):
-            if size <= room:
-                return (room - size) / 2
-            return min(0.0, max(room - size, room / 2 - center * size))
-
-        return QRectF(start(self.width(), w, self._view.center.x()),
-                      start(self.height(), h, self._view.center.y()), w, h)
+    def settle_new_page(self):
+        """Après un changement de page, comme dans la visionneuse : le
+        déplacement gardé ne décale pas une page qui tient dans le volet."""
+        rect, center = self._image_rect(), self._view.center
+        self._view.center = QPointF(0.5 if rect.width() <= self.width() else center.x(),
+                                    0.5 if rect.height() <= self.height() else center.y())
+        self._view.update()
 
     def paintEvent(self, _event):
         if self._pixmap is None:
             if self._text_fn is not None:
                 painter = QPainter(self)
-                painter.setFont(_get_current_font(13, bold=True))
+                painter.setFont(_get_current_font(15, bold=True))
                 painter.setPen(QColor(get_current_theme()["text"]))
                 painter.drawText(self.rect().adjusted(20, 20, -20, -20),
                                  Qt.AlignCenter | Qt.TextWordWrap, self._text_fn())
@@ -375,63 +381,111 @@ class _ImagePane(QWidget):
     def _zoom_to(self, zoom, pos):
         """Change l'agrandissement, le point sous `pos` restant en place."""
         fit = self._fit_scale()
-        zoom = max(1.0, min(zoom, max(1.0, _MAX_SCALE / fit)))
+        # Bornes de la visionneuse, la page entière restant toujours possible
+        zoom = max(min(1.0, MIN_ZOOM / fit), min(zoom, max(1.0, MAX_ZOOM / fit)))
         rect = self._image_rect()
-        x = min(1.0, max(0.0, (pos.x() - rect.x()) / rect.width()))
-        y = min(1.0, max(0.0, (pos.y() - rect.y()) / rect.height()))
-        self._view.zoom = zoom
-        w, h = self._pixmap.width() * fit * zoom, self._pixmap.height() * fit * zoom
-        self._center_on(x + (self.width() / 2 - pos.x()) / w,
-                        y + (self.height() / 2 - pos.y()) / h, w, h)
 
-    def _center_on(self, x, y, w, h):
-        def bounded(value, room, size):
-            if size <= room:
+        def center(room, start, size, original, at):
+            new_size = original * fit * zoom
+            if new_size <= room:
                 return 0.5
-            half = room / 2 / size
-            return min(1 - half, max(half, value))
-        self._view.center = QPointF(bounded(x, self.width(), w), bounded(y, self.height(), h))
+            return (room / 2 - zoomed_start(room, start, size, new_size, at)) / new_size
+
+        self._view.center = QPointF(
+            center(self.width(), rect.x(), rect.width(), self._pixmap.width(), pos.x()),
+            center(self.height(), rect.y(), rect.height(), self._pixmap.height(), pos.y()))
+        self._view.zoom = zoom
         self._view.update()
 
+    def zoom_by(self, steps, pos=None):
+        """Agrandit (steps > 0) ou réduit autour de `pos`, ou du centre."""
+        if self._pixmap is not None:
+            # Exposant borné : un geste très rapide peut annoncer un nombre de
+            # crans énorme
+            self._zoom_to(self._view.zoom * ZOOM_STEP ** max(-100.0, min(100.0, steps)),
+                          pos or QPointF(self.rect().center()))
+
+    def show_real_size(self):
+        if self._pixmap is not None:
+            self._zoom_to(1 / self.devicePixelRatioF() / self._fit_scale(),
+                          QPointF(self.rect().center()))
+
     def wheelEvent(self, event):
-        if self._pixmap is not None and event.angleDelta().y():
-            self._zoom_to(self._view.zoom * _ZOOM_STEP ** (event.angleDelta().y() / 120),
-                          event.position())
+        delta = event.angleDelta().y()
+        if delta and event.modifiers() & Qt.ControlModifier:
+            self.zoom_by(delta / 120, event.position())
+        elif delta:
+            self.page_turned.emit(-1 if delta > 0 else 1)
         event.accept()
 
     def mousePressEvent(self, event):
-        if self._pixmap is not None and event.button() == Qt.LeftButton:
+        # Un réglage de la fenêtre rend le clavier : les flèches changent de page
+        self.setFocus(Qt.MouseFocusReason)
+        # Déplacement au bouton droit seulement, comme dans la visionneuse principale
+        if self._pixmap is not None and event.button() == Qt.RightButton:
             self._drag = event.position()
-            self.setCursor(Qt.ClosedHandCursor)
 
     def mouseMoveEvent(self, event):
         if self._drag is None or self._pixmap is None:
             return
+        self.setCursor(Qt.SizeAllCursor)
         moved = event.position() - self._drag
         self._drag = event.position()
         rect = self._image_rect()
         center = self._view.center
-        self._center_on(center.x() - moved.x() / rect.width(),
-                        center.y() - moved.y() / rect.height(), rect.width(), rect.height())
+        self._view.center = QPointF(center.x() - moved.x() / rect.width(),
+                                    center.y() - moved.y() / rect.height())
+        self._view.update()
 
-    def mouseReleaseEvent(self, _event):
-        self._drag = None
-        if self._pixmap is not None:
-            self.setCursor(Qt.OpenHandCursor)
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.RightButton:
+            self._drag = None
+            self.setCursor(Qt.ArrowCursor)
 
     def mouseDoubleClickEvent(self, event):
-        if self._pixmap is None or event.button() != Qt.LeftButton:
-            return
-        if self._view.zoom > 1.0:
-            self._view.reset()
+        if event.button() == Qt.LeftButton:
+            self.double_clicked.emit()
+
+
+class ReadingGestures:
+    """Gestes et raccourcis de lecture de la visionneuse principale, pour une
+    fenêtre qui montre des _ImagePane. À placer avant AppWindowMixin : Échap
+    quitte d'abord le plein écran."""
+
+    def _connect_gestures(self, view, turn_page):
+        """view : _LinkedView des volets ; turn_page(-1 ou 1)."""
+        for pane in view.panes:
+            pane.page_turned.connect(turn_page)
+            pane.double_clicked.connect(self._toggle_fullscreen)
+        first = view.panes[0]
+        for keys, action in ((Qt.Key_Left, lambda: turn_page(-1)),
+                             (Qt.Key_Right, lambda: turn_page(1)),
+                             (Qt.Key_F11, self._toggle_fullscreen),
+                             ("Ctrl++", lambda: first.zoom_by(1)),
+                             ("Ctrl+-", lambda: first.zoom_by(-1)),
+                             ("Ctrl+0", view.reset),
+                             ("Ctrl+1", first.show_real_size)):
+            QShortcut(QKeySequence(keys), self).activated.connect(action)
+
+    def _toggle_fullscreen(self):
+        if self.isFullScreen():
+            self.showNormal()
         else:
-            self._zoom_to(1 / self.devicePixelRatioF() / self._fit_scale(), event.position())
+            self.showFullScreen()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape and self.isFullScreen():
+            self._toggle_fullscreen()
+            return
+        super().keyPressEvent(event)
 
 
-class _PreviewDialog(AppWindowMixin, QDialog):
+class _PreviewDialog(ReadingGestures, AppWindowMixin, QDialog):
     """Page avant et après compression. choices : [(nom, source de pages)] ;
     la liste déroulante n'est là que pour plusieurs BD. field : WeightSetting ou
     DocumentSetting ; use(field) : reporte le réglage dans la fenêtre d'origine."""
+
+    cleaning = None     # dimensions demandées au lot de nettoyage (preview_cleaning)
 
     def __init__(self, opener, choices, field, use):
         super().__init__(opener)
@@ -498,12 +552,10 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         self._status_lbl = self._label()
         self._status_lbl.setWordWrap(True)
         layout.addWidget(self._status_lbl)
-        self._hint_lbl = self._label()
-        layout.addWidget(self._hint_lbl)
 
         controls = QHBoxLayout()
-        self._prev_btn = self._button(lambda: self._show_page(self._index - 1))
-        self._next_btn = self._button(lambda: self._show_page(self._index + 1))
+        self._prev_btn = self._button(lambda: self._turn_page(-1))
+        self._next_btn = self._button(lambda: self._turn_page(1))
         self._setting_lbl = self._label()
         self._field = field
         self._field.changed.connect(self._on_setting_changed)
@@ -523,6 +575,11 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         buttons.addWidget(self._close_btn)
         buttons.addStretch()
         layout.addLayout(buttons)
+        self._gesture_hint = GestureHint()
+        layout.addWidget(self._gesture_hint)
+        self._connect_gestures(view, self._turn_page)
+        # Sans cela, le premier réglage prendrait le clavier, donc les flèches
+        self._panes[0].setFocus()
 
         self._setting_timer = QTimer(self)
         self._setting_timer.setSingleShot(True)
@@ -561,6 +618,16 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         button.clicked.connect(lambda _checked=False: on_click())
         return button
 
+    def event(self, event):
+        # Flèches laissées au réglage qui a le clavier (curseur, poids, choix),
+        # au lieu de changer de page
+        if (event.type() == QEvent.ShortcutOverride and event.key() in (Qt.Key_Left, Qt.Key_Right)
+                and self.focusWidget() is not None
+                and self._field.isAncestorOf(self.focusWidget())):
+            event.accept()
+            return True
+        return super().event(event)
+
     # ── demandes ──────────────────────────────────────────────────────────────
 
     def _ask(self):
@@ -570,14 +637,20 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         self._number = self._worker.ask(self._make_source, self._index, self._field.value(),
                                         self._page is None)
         if self._page is None:
-            self._set_status(lambda: _("dialogs.page_preview.loading"))
+            for pane in self._panes:
+                pane.set_text(lambda: _("dialogs.page_preview.loading"))
+            self._set_status(lambda: "")
         else:
             self._show_compressing()
 
     def _show_compressing(self):
-        self._panes[1].set_image(None)
+        """Attente écrite dans le cadre « Après » lui-même : vide, il laisserait
+        croire qu'il n'y a rien à voir."""
+        # Le lot de nettoyage peut aussi redimensionner la page
+        self._panes[1].set_text(lambda: _("dialogs.page_preview.computing" if self.cleaning
+                                          else "dialogs.page_preview.compressing"))
         self._set_info(1, lambda: "")
-        self._set_status(lambda: _("dialogs.page_preview.compressing"))
+        self._set_status(lambda: "")
 
     def _show_page(self, index):
         if index is not None and not 0 <= index < self._count:
@@ -587,9 +660,13 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         self._ask()
         self._update_buttons()
 
+    def _turn_page(self, step):
+        """Page voisine, au même agrandissement et au même endroit."""
+        if self._index is not None:     # None : pages pas encore ouvertes
+            self._show_page(self._index + step)
+
     def _clear_page(self):
         self._page = None
-        self._view.reset()
         for side in range(2):
             self._panes[side].set_image(None)
             self._set_info(side, lambda: "")
@@ -599,6 +676,7 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         """Autres pages à montrer : BD choisie dans la liste, ou document modifié."""
         self._make_source = make_source
         self._count = 0
+        self._view.reset()
         self._show_page(None)
 
     def _on_comic_chosen(self, i):
@@ -623,9 +701,11 @@ class _PreviewDialog(AppWindowMixin, QDialog):
             return
         self._page = page
         self._panes[0].set_image(image)
-        self._set_info(0, lambda f=format_name, s=len(page.data): self._page_info(f, s))
+        self._panes[0].settle_new_page()
+        size = (image.width(), image.height())
+        self._set_info(0, lambda: self._page_info(size, len(page.data), format_name))
         self._show_page_name()
-        self._set_status(lambda: _("dialogs.page_preview.compressing"))
+        self._show_compressing()
 
     def _on_compressed(self, number, result, image, format_name):
         if number != self._number or self._setting_changed:
@@ -640,30 +720,36 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         else:
             self._panes[1].set_image(image)
             change = size_change_text(len(self._page.data), len(result.data))
-            # \u200e : le signe reste devant le nombre dans une langue écrite de
-            # droite à gauche
-            self._set_info(1, lambda f=format_name, s=len(result.data):
-                           f"{self._page_info(f, s)}  \u200e{change}")
+            size = (image.width(), image.height())
+            self._set_info(1, lambda: self._page_info(size, len(result.data), change, format_name))
         self._set_status(lambda r=result: self._result_text(r))
 
     def _on_failed(self, number, error):
         if number != self._number:
             return
-        if isinstance(error, PreviewError):
-            self._set_status(lambda: _("dialogs.page_preview.failed", error=error.text()))
-        else:
-            self._set_status(lambda: _("dialogs.page_preview.failed",
-                                       error=exception_text(error)))
+        text = error.text if isinstance(error, PreviewError) else lambda: exception_text(error)
+        if self._page is None:
+            self._panes[0].set_image(None)
+        # À la place du message d'attente
+        self._panes[1].set_text(lambda: _("dialogs.page_preview.failed", error=text()))
+        self._set_status(lambda: "")
 
     @staticmethod
-    def _page_info(format_name, size):
-        return _("dialogs.page_preview.page_info", format=format_name, size=format_file_size(size))
+    def _page_info(size, weight, *parts):
+        """Dimensions, poids, puis `parts`, dans l'ordre de la visionneuse."""
+        # \u200e : « 800 × 1200 » et le signe d'un écart gardent leur ordre dans
+        # une langue écrite de droite à gauche
+        return "  ·  ".join(f"\u200e{part}\u200e" for part in (
+            f"{size[0]} × {size[1]}", format_file_size(weight), *parts))
 
     @staticmethod
     def _result_text(result):
         lines = []
-        if result.outcome == TOO_HEAVY:
-            lines.append(_(_OUTCOME_KEYS[TOO_HEAVY]))
+        if result.asked:
+            lines.append(_(_OUTCOME_KEYS[UNUSUAL]))
+        # Page réduite en dimensions seulement : son image est affichée
+        if result.outcome == TOO_HEAVY or (result.outcome == NOT_COMPRESSED and result.data):
+            lines.append(_(_OUTCOME_KEYS[result.outcome]))
         if result.pages > 1:
             lines.append(_("dialogs.page_preview.several_pages", count=result.pages,
                            size=format_file_size(result.limit)))
@@ -719,10 +805,10 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         font, bold = _get_current_font(10), _get_current_font(10, bold=True)
         for title, key in zip(self._titles, ("before", "after")):
             title.setText(_(f"dialogs.page_preview.{key}"))
-            title.setFont(_get_current_font(12, bold=True))
+            title.setFont(_get_current_font(18, bold=True))
         for info, text_fn in zip(self._infos, self._info_fns):
             info.setText(text_fn())
-            info.setFont(bold)
+            info.setFont(_get_current_font(12, bold=True))
         for button, key in ((self._prev_btn, "dialogs.page_preview.previous_page"),
                             (self._next_btn, "dialogs.page_preview.next_page"),
                             (self._use_btn, "dialogs.page_preview.use_setting"),
@@ -737,11 +823,14 @@ class _PreviewDialog(AppWindowMixin, QDialog):
         # Place de deux lignes gardée : les images ne sautent pas quand le
         # message change
         self._status_lbl.setMinimumHeight(self._status_lbl.fontMetrics().lineSpacing() * 2)
-        self._hint_lbl.setText(_("dialogs.page_preview.hint"))
-        self._hint_lbl.setFont(_get_current_font(9))
-        self._setting_lbl.setText(self._field.label())
-        self._setting_lbl.setFont(font)
+        self._gesture_hint.refresh()
         self._field.retranslate(get_current_theme())
+        self._setting_lbl.setFont(font)
+        # Place laissée par le reste de la ligne, marges et espaces compris
+        others = sum(w.sizeHint().width() for w in (self._prev_btn, self._field, self._next_btn))
+        self._setting_lbl.setText(wrap_to_width(self._field.label(),
+                                                self._setting_lbl.fontMetrics(),
+                                                self.width() - others - 80))
         if self._combo is not None:
             self._combo.setFont(font)
             self._combo.view().setFont(font)
@@ -797,6 +886,36 @@ def preview_comics(opener, files, field):
 
     _open(opener, [(os.path.basename(f), pages_of(f)) for f in files],
           WeightSetting(field), field.copy_from)
+
+
+def preview_cleaning(opener, files, field, steps, with_tags):
+    """Aperçu du lot « Nettoyer et alléger les BD ». steps :
+    page_cleaning.CleaningSteps, dont les dimensions demandées ; with_tags : les
+    tags seront supprimés. Autres paramètres : voir preview_comics."""
+    from modules.qt.page_tags import tag_index
+    from modules.qt.resize_dialog_qt import cluster_and_find_reference
+    loaded = []     # tags lus une seule fois, dans le thread de l'aperçu
+
+    def load_tags():
+        if not with_tags:
+            return None
+        if not loaded:
+            loaded.append(tag_index()[0])
+        return loaded[0]
+
+    def pages_of(path):
+        return lambda should_stop: CleanedPages(path, cluster_and_find_reference, should_stop,
+                                                steps, load_tags)
+
+    # Un aperçu resté ouvert avec d'autres dimensions est remplacé ; le poids, lui,
+    # se change dans l'aperçu même
+    shown = (steps.dimension, steps.axis, steps.detect)
+    already_open = getattr(opener, "_page_preview", None)
+    if already_open is not None and already_open.cleaning != shown:
+        already_open.close()
+    dialog = _open(opener, [(os.path.basename(f), pages_of(f)) for f in files],
+                   WeightSetting(field), field.copy_from)
+    dialog.cleaning = shown
 
 
 def preview_document(opener, field, use, state, target_format, pages_fn, reference_fn):

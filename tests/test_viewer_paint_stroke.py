@@ -186,7 +186,7 @@ class Viewer(ViewerBase, BlurBase, CloneBase, QtParent):
     def __getattr__(self, name):
         # Rafraîchissements de l'interface appelés par navigate et le commit.
         if name.startswith(("_save_", "_restore_", "_reset_", "_refresh_", "_sync_", "_update_",
-                            "_check_clear_", "_macro_record_")):
+                            "_check_clear_", "_macro_record_", "_settle_", "_show_zoom_")):
             return lambda *args, **kwargs: None
         raise AttributeError(name)
 
@@ -212,6 +212,9 @@ class Viewer(ViewerBase, BlurBase, CloneBase, QtParent):
         self._blur_work_img.paste((0, 255, 0, 255), (0, 0, 4, 4))
 
     def _has_unvalidated_work(self):
+        return False
+
+    def _compare_has_work(self):
         return False
 
     def set_page_mode(self, mode, keep_zoom=False):

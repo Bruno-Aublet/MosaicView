@@ -5,13 +5,13 @@ description: Outil « Saturation » de la visionneuse. Utiliser pour saturation_
 
 # Ajustement "Saturation" — MosaicView
 
-La saturation vit dans `modules/qt/saturation_tool_qt.py` (icône `BTN_Saturation.png` de `_ViewerToolbar`, panneau flottant `_SaturationOptionsPanel`) — voir skill `viewers`, section "Le cas de la saturation", pour l'UI/le flux complet (preview live, commit au relâchement, slider qui reste sur la valeur appliquée). Ce skill-ci ne couvre que la formule PIL.
+La saturation vit dans `modules/qt/saturation_tool_qt.py` (icône `BTN_Saturation.png` de `_ViewerToolbar`, panneau flottant `_SaturationOptionsPanel`) — voir skill `viewers`, section "Le cas de la saturation", et `comparaison.md` pour l'UI et le flux complet (comparaison avant / après, « Appliquer », réglette à 0 au départ). Ce skill-ci ne couvre que la formule PIL.
 
 ## Où
 
 - UI : `saturation_tool_qt.py::_SaturationOptionsPanel` (réglette -100..+100, défaut 0) dans la barre d'outils de `image_viewer_qt.py::ImageViewer`
-- Commit : `saturation_tool_qt.py::SaturationViewerMixin.perform_saturation()`
-- Traitement : `image_processing_qt.py::apply_adjustments()`, bloc luminosité/contraste/netteté/saturation (tout début de fonction, dernier des 4) — moteur de calcul inchangé, partagé, appelé désormais par `saturation_tool_qt.py` au lieu du panneau classique
+- Application (bouton « Appliquer », macro) : `saturation_tool_qt.py::SaturationViewerMixin.perform_saturation()` ; réglages à essayer : `_saturation_settings()`
+- Traitement : `image_processing_qt.py::apply_adjustments()`, bloc luminosité/contraste/netteté/saturation (tout début de fonction, dernier des 4) — seul moteur de calcul, commun à l'essai et à l'application (`adjust_entry()`)
 
 ## Formule
 
@@ -33,6 +33,6 @@ Formule et bornes uniquement dans ce bloc de `apply_adjustments()`. Bornes de sl
 
 ## Références croisées
 
-- `viewers` — section "Le cas de la saturation" : UI de la barre d'outils, preview live, commit, `state.saturation_value_by_history_index`.
+- `viewers` — section "Le cas de la saturation" : UI de la barre d'outils, comparaison avant / après.
 - `apply-image-operation` — pattern suivi par `perform_saturation()` pour committer dans `entry['bytes']`.
 - `adjust-effects` — l'effet "Noir et blanc" convertit réellement le mode PIL en niveaux de gris, contrairement à une désaturation à -100 qui reste en RGB.

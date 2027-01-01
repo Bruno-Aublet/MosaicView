@@ -133,7 +133,9 @@ def _stems_keeping_order(images, pages, heavy):
     Deux pages de même nom (01.png et 01.tif) ne sont départagées que par leur
     extension : passée en .jpg, la seconde se classerait avant la première.
     Celles qui suivent la première prennent alors un numéro (01.png, 01_2.jpg),
-    compressées ou non. `images` : pages dans l'ordre de lecture."""
+    compressées ou non. `images` : pages dans l'ordre de lecture ; `heavy` : id
+    de celles dont le nom peut changer, target_format donnant dans `pages` le
+    format visé, ou plusieurs formats possibles (tuple)."""
     groups = []
     for info in images:
         key = natural_key(info.filename)[0]
@@ -145,8 +147,9 @@ def _stems_keeping_order(images, pages, heavy):
         """Extensions possibles à l'arrivée : la page peut rester telle quelle."""
         found = {posixpath.splitext(info.filename)[1].lower()}
         if id(info) in heavy:
-            fmt = pages[id(info)].target_format
-            found.add(".jpg" if fmt == "JPEG" else f".{fmt.lower()}")
+            formats = pages[id(info)].target_format
+            for fmt in (formats,) if isinstance(formats, str) else formats:
+                found.add(".jpg" if fmt == "JPEG" else f".{fmt.lower()}")
         return found
 
     stems = {}

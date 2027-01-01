@@ -9,7 +9,7 @@ Deux réglages distincts mais étroitement liés (tous deux affectent la nettet�
 
 ## Formule PIL (`image_processing_qt.py::apply_adjustments()`)
 
-Indépendante de toute UI — seul et unique moteur de calcul, appelé par la barre d'outils de la visionneuse (preview live ET commit réel, voir plus bas).
+Indépendante de toute UI — seul et unique moteur de calcul, appelé par `adjust_entry()` pour l'essai de la comparaison avant / après comme pour l'application.
 
 Avant ces blocs, l'image passe par `_to_filterable()` : `ImageFilter` refuse les images en palette (« cannot filter palette images ») et `ImageEnhance` les modes P, 1 et 16 bits — détail dans le skill `adjust-brightness-contrast`.
 
@@ -40,13 +40,13 @@ Wrapper direct de `PIL.ImageFilter.UnsharpMask`. Bornes : `unsharp_radius` (0.5-
 Les deux réglages vivent dans la barre d'outils flottante de la visionneuse principale (skill `viewers`, section "Le cas de la netteté").
 
 - Module : `modules/qt/sharpness_tool_qt.py`.
-- Icône bi-mode unique dans la barre (`state.sharpness_mode` 0=sharpness/1=unsharp, clic droit pour basculer, icône elle-même changée `BTN_Sharpness.png`/`BTN_Unsharp.png`) — détail complet du mécanisme (preview live, commit auto au relâchement, undo/redo par point d'historique, persistance après changement de page/undo-redo) dans le skill `viewers`, section "Le cas de la netteté". Ce skill-ci ne couvre que la formule PIL et ses bornes, pas l'intégration UI.
+- Icône bi-mode unique dans la barre (`state.sharpness_mode` 0=sharpness/1=unsharp, clic droit pour basculer, icône elle-même changée `BTN_Sharpness.png`/`BTN_Unsharp.png`) — comparaison avant / après, « Appliquer », bascule de mode : skill `viewers`, `comparaison.md` et section "Le cas de la netteté" de `reglettes.md`. Au départ, les deux modes sont au neutre (netteté 0, intensité 0). Ce skill-ci ne couvre que la formule PIL et ses bornes, pas l'intégration UI.
 - Panneaux flottants : `_SharpnessOptionsPanel` (1 réglette -100..+100) en mode 0, `_UnsharpOptionsPanel` (3 réglettes radius/percent/threshold, disposition horizontale) en mode 1 — jamais affichés simultanément.
-- Les deux modes réutilisent `apply_adjustments()`/`apply_image_adjustments()` (`image_processing_qt.py`) sans dupliquer la formule — même fonction qu'utilisait l'ancien panneau.
+- Les deux modes passent par `apply_image_adjustments()` (`image_processing_qt.py`) sans dupliquer la formule.
 
 ## Conversion slider → valeur
 
-Le slider radius (`_UnsharpOptionsPanel._radius_slider`, `viewer_toolbar_qt.py`/`sharpness_tool_qt.py`) stocke un entier (`5..50`) divisé par 10 pour obtenir un flottant (`round(val / 10.0, 1)`) — pattern classique pour un `QSlider` (int uniquement) représentant une valeur décimale. Reproduire ce pattern (pas `QDoubleSpinBox`) pour tout nouveau réglage décimal, par cohérence avec `gamma` (skill `adjust-levels`) qui suit le même principe.
+Le slider radius (`_UnsharpOptionsPanel._radius_slider`, `sharpness_tool_qt.py`) stocke un entier (`5..50`) divisé par 10 pour obtenir un flottant (`round(val / 10.0, 1)`) — pattern classique pour un `QSlider` (int uniquement) représentant une valeur décimale. Reproduire ce pattern (pas `QDoubleSpinBox`) pour tout nouveau réglage décimal, par cohérence avec `gamma` (skill `adjust-levels`) qui suit le même principe.
 
 ## Modifier ces fonctions
 
@@ -56,4 +56,4 @@ Le slider radius (`_UnsharpOptionsPanel._radius_slider`, `viewer_toolbar_qt.py`/
 
 ## Références croisées
 
-- `viewers` — intégration complète dans la barre d'outils de la visionneuse principale (icône bi-mode, preview live, commit, undo/redo, persistance) : section "Le cas de la netteté".
+- `viewers` — intégration complète dans la barre d'outils de la visionneuse principale (icône bi-mode, comparaison avant / après) : section "Le cas de la netteté".

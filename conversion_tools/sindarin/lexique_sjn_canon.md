@@ -154,6 +154,7 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | ajouter ; ajouté | `anna-` (« donner, ajouter à ») ; `annannen` | attesté ; participe construit | |
 | perdre ; perdu | `lítha-` ; `lithannen` | néo ^ (Elaran : « laisser échapper, perdre ») ; participe construit | |
 | vider, effacer (des fichiers temporaires) ; vidé | `covra-` ; `covrannen` | néo ! (Sami Paldanius : « vider ») ; participe construit | |
+| nettoyer (une BD) ; nettoyage | `puida-` ; `puidad` | néo ^ ; gérondif | `puiga-` (déconseillé par Eldamo) |
 
 ### États, messages
 | Concept | Mot | Statut (source) | À ne pas employer |
@@ -187,7 +188,7 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | brut (image telle qu'enregistrée) | aucun mot : `caetheb` (« original ») | — | |
 | chose | `nad` (pl. `naid`) | attesté N. | |
 | séparé | `said` | attesté (« à part, séparé ») | |
-| cause (d'une erreur) | `caeth` (`i gaeth` « la cause ») | néo ^ (« cause, raison, motif ») | `caun` (= clameur, ou prince) |
+| cause (d'une erreur), raison | `caeth` (`i gaeth` « la cause ») | néo ^ (« cause, raison, motif ») | `caun` (= clameur, ou prince) |
 | animé (GIF animé) | `cuin` (« vivant ») — `GIF cuin` | attesté N. | |
 | champ (d'un formulaire) | `sadrim` (« lieux », pluriel collectif de `sad`) | construit (`vocab_sjn.tsv`) | |
 | mémoire (de l'ordinateur, RAM) | `rened` | construit (gérondif de `ren-` « se souvenir », néo ! David Salo) | `golu` (= savoir, réservé à « métadonnées ») |
@@ -274,6 +275,7 @@ Mots du lexique précédent **confirmés** : `egor` « ou » (S.), `pain` « tou
 | valider | `Cavo` (« accepte ») | néo ! (`cav-`) | |
 | presse-papiers / corbeille | `colch-pannad` / `colch-haedad` | construits | |
 | après (dans le temps) ; autre | `ab` ; `egel` | attesté ; néo ! (Elaran) | `eithor` (déconseillé) |
+| détails (explications à déplier) | `golu egel` (« autre savoir ») | construit (`golu` + `egel`) | |
 | navigateur web / messagerie | `maethas-nath` / `maethas-tain` | construits | `'aud` |
 | mail, courriel | `tain` | néo ! (« lettre, missive ») | |
 | tableur | `maethas-narth` | construit | |

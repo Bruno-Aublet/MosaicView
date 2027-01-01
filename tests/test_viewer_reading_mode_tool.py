@@ -27,9 +27,6 @@ class Viewer(Base):
         self.page_mode = "single"
         self.zoom_level = 1.0
         self.redrawn = 0
-        self._zoom_label = types.SimpleNamespace(
-            setText=lambda text: None, adjustSize=lambda: None,
-            move=lambda x, y: None, width=lambda: 10)
 
     def _paint_stroke_blocks_command(self):
         return False
@@ -43,11 +40,8 @@ class Viewer(Base):
     def display_image(self, keep_crop_rect=False):
         self.redrawn += 1
 
-    def width(self):
-        return 100
-
-    def _overlay_top(self):
-        return 0
+    def _show_zoom_level(self):
+        pass
 
 
 @pytest.mark.parametrize("tool", ["crop", "shapes", "text", "paste_image", "blur"])

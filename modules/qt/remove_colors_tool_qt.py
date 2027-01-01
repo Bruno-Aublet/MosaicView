@@ -3,47 +3,18 @@ modules/qt/remove_colors_tool_qt.py — Outil "suppression des couleurs"
 (remove_colors) de la barre d'outils flottante de la visionneuse principale
 (image_viewer_qt.py).
 
-Fusion progressive des visionneuses : ce module
-contient toute la logique propre à l'outil "remove_colors" — état + preview
-live (mixin RemoveColorsCanvasMixin, hérité par _ViewerCanvas), commit de
-l'ajustement dans l'historique du panneau (mixin RemoveColorsViewerMixin,
-hérité par ImageViewer), et le panneau flottant de la réglette
-(_RemoveColorsOptionsPanel). image_viewer_qt.py ne fait qu'hériter de ces deux
-mixins et brancher l'icône de la barre d'outils — voir CLAUDE.md règle "ne
-jamais migrer le code d'un outil dans image_viewer_qt.py".
+Ce module contient toute la logique propre à l'outil "remove_colors" : commit
+de l'ajustement dans l'historique du panneau (mixin RemoveColorsViewerMixin,
+hérité par ImageViewer) et panneau flottant de la réglette, de 0 à 100
+(_RemoveColorsOptionsPanel). image_viewer_qt.py ne fait qu'hériter des mixins
+et brancher l'icône de la barre d'outils — voir CLAUDE.md, règle "ne jamais
+migrer le code d'un outil dans image_viewer_qt.py".
 
-Même famille de pattern que brightness (brightness_tool_qt.py) : une seule
-réglette, PAS de bi-mode, slider/spinbox reste sur la valeur commitée après
-relâchement (ne revient PAS à 0, aligné sur brightness). Module dédié
-séparé, pas ajouté dans sharpness_tool_qt.py. Seule différence de bornes :
-réglette 0..100 (pas -100..+100 comme saturation/sharpness) — voir
-apply_adjustments() dans image_processing_qt.py, seul moteur de calcul
-restant, partagé (settings['remove_colors_intensity']).
-
-Contrairement au crop/straighten/clone/texte, cet outil n'a AUCUN overlay
-interactif ni geste souris sur le canvas : c'est une réglette avec preview
-temps réel. RemoveColorsCanvasMixin reste donc volontairement minimal
-(pas de mousePress/Move/Release à gérer, pas de paint_* à appeler depuis
-paintEvent) — même raison que SharpnessCanvasMixin (sharpness),
-BrightnessCanvasMixin et SaturationCanvasMixin.
-
-PAS de bouton "Valider" pour cet outil (même principe que sharpness/unsharp/
-brightness/saturation) : le preview PIL n'est
-visible que PENDANT le déplacement du slider (valueChanged) ; au relâchement
-du clic (sliderReleased), l'ajustement est commité automatiquement dans
-entry['bytes'] (perform_remove_colors) et devient sa propre entrée
-d'historique — pas de notion de "travail non validé" à conserver entre deux
-affichages : il n'y a plus jamais d'état intermédiaire à committer plus tard,
-contrairement au crop/straighten/texte. Conséquence : pas de contribution à
-ImageViewer._has_unvalidated_work(), pas de _remove_colors_by_page, pas de
-persistance/reset spécifique au changement de page au-delà de la remise à
-zéro du slider lui-même.
-
-self._sharpness_preview_img (ImageViewer, défini dans sharpness_tool_qt.py)
-est RÉUTILISÉ tel quel comme champ de preview partagé pour ce mode aussi —
-un seul outil actif à la fois dans la barre, donc jamais besoin d'un preview
-sharpness/unsharp/brightness/saturation ET remove_colors simultané. Pas de
-nouveau champ dédié.
+**Comparaison avant / après** (viewer_compare_qt.py) : l'outil coupe la zone
+d'affichage en deux. Le réglage n'est appliqué à la page qu'au clic sur
+« Appliquer » (perform_remove_colors), depuis la page telle qu'elle est. La
+réglette part toujours du réglage neutre : celui d'une page déjà traitée,
+réaffiché, serait appliqué une seconde fois.
 """
 
 from PySide6.QtWidgets import QWidget, QLabel, QHBoxLayout, QSlider, QSpinBox
@@ -67,13 +38,9 @@ class _RemoveColorsOptionsPanel(QWidget):
     un réglage en cours).
 
     Réglette ET spinbox synchronisées (même valeur, deux façons de la
-    modifier). Pendant le déplacement du slider (valueChanged) ou la frappe
-    dans la spinbox : preview PIL live sans toucher entry['bytes']. Commit
-    réel via RemoveColorsViewerMixin.perform_remove_colors() au relâchement du
-    slider (sliderReleased) OU à la perte de focus/validation de la spinbox
-    (editingFinished) — puis les deux restent sur la valeur commitée (même
-    comportement que brightness, pas sharpness). Pas de bouton "Valider" pour
-    cet outil (voir docstring de module).
+    modifier). Chaque changement relance l'essai montré à droite
+    (viewer_compare_qt.py), sans toucher à la page : seul le bouton
+    « Appliquer » la modifie.
     """
 
     _RANGE_MIN = 0
@@ -103,7 +70,6 @@ class _RemoveColorsOptionsPanel(QWidget):
         self._slider.setFixedWidth(160)
         self._slider.valueChanged.connect(self._on_slider_changed)
         self._slider.sliderPressed.connect(self._on_slider_pressed)
-        self._slider.sliderReleased.connect(self._on_slider_released)
         layout.addWidget(self._slider)
 
         self._spin = QSpinBox()
@@ -111,7 +77,6 @@ class _RemoveColorsOptionsPanel(QWidget):
         self._spin.setValue(0)
         self._spin.setFixedWidth(62)
         self._spin.valueChanged.connect(self._on_spin_changed)
-        self._spin.editingFinished.connect(self._on_spin_editing_finished)
         layout.addWidget(self._spin)
 
         self.hide()
@@ -193,9 +158,8 @@ class _RemoveColorsOptionsPanel(QWidget):
         self.set_value_silent(0)
 
     def set_value_silent(self, value: int):
-        """Positionne slider+spinbox sur value sans redéclencher preview ni
-        commit (blockSignals) — utilisé par reset() et par la restauration
-        après undo/redo (ImageViewer._refresh_after_undo_redo)."""
+        """Positionne slider+spinbox sur value sans lancer d'essai
+        (blockSignals) : réglage de départ, lecture de macro."""
         self._slider.blockSignals(True)
         self._slider.setValue(value)
         self._slider.blockSignals(False)
@@ -210,15 +174,12 @@ class _RemoveColorsOptionsPanel(QWidget):
             self._spin.blockSignals(True)
             self._spin.setValue(value)
             self._spin.blockSignals(False)
-        self._viewer._update_remove_colors_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_slider_pressed(self):
         # QSlider capture la souris (grab) pendant tout le drag actif — même
         # piège que _SharpnessOptionsPanel._on_slider_pressed, voir sa docstring.
         self._viewer._toolbar.pause_hide()
-
-    def _on_slider_released(self):
-        self._viewer.perform_remove_colors()
 
     def _on_spin_changed(self, value: int):
         self.value = value
@@ -226,10 +187,8 @@ class _RemoveColorsOptionsPanel(QWidget):
             self._slider.blockSignals(True)
             self._slider.setValue(value)
             self._slider.blockSignals(False)
-        self._viewer._update_remove_colors_preview()
+        self._viewer._compare_setting_changed()
 
-    def _on_spin_editing_finished(self):
-        self._viewer.perform_remove_colors()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -244,10 +203,8 @@ class RemoveColorsCanvasMixin:
     Volontairement quasi vide : contrairement à crop/straighten/clone/texte,
     cet outil n'a aucun overlay dessiné sur le canvas ni aucun geste souris à
     intercepter — le réglage se fait entièrement via la réglette du panneau
-    flottant (_RemoveColorsOptionsPanel), le preview via le pixmap affiché
-    normalement par ImageViewer.display_image() — même principe que
-    SharpnessCanvasMixin (sharpness), BrightnessCanvasMixin et
-    SaturationCanvasMixin.
+    flottant (_RemoveColorsOptionsPanel), et la zone coupée en deux par
+    CompareCanvasMixin (viewer_compare_qt.py).
     """
 
     def _init_remove_colors_state(self):
@@ -255,7 +212,7 @@ class RemoveColorsCanvasMixin:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Mixin viewer — preview live + commit dans l'historique du panneau (hérité par ImageViewer)
+# Mixin viewer — réglages à essayer + commit dans l'historique du panneau (hérité par ImageViewer)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class RemoveColorsViewerMixin:
@@ -263,63 +220,20 @@ class RemoveColorsViewerMixin:
     la logique de l'outil "remove_colors" au viewer, sans que son code vive
     dans image_viewer_qt.py. Suppose que l'hôte a déjà self._canvas
     (_ViewerCanvas, avec RemoveColorsCanvasMixin), self.callbacks,
-    self.current_idx, self._toolbar (avec _remove_colors_panel), et
-    self._sharpness_preview_img (champ de preview PARTAGÉ avec sharpness/
-    unsharp/brightness/saturation, défini dans
-    image_viewer_qt.py::ImageViewer.__init__ — un seul outil actif à la fois
-    dans la barre, jamais besoin d'un preview simultané).
+    self.current_idx, self._toolbar (avec _remove_colors_panel), et la
+    comparaison avant / après (CompareViewerMixin).
     """
 
-    def _update_remove_colors_preview(self):
-        """Régénère le pixmap affiché avec la valeur courante de la réglette,
-        SANS toucher entry['bytes'] — même principe que
-        SaturationViewerMixin._update_saturation_preview(), réutilise la même
-        fonction de traitement (apply_adjustments) pour ne pas dupliquer la
-        formule PIL (skill adjust-remove-colors).
-
-        Le résultat est stocké dans self._sharpness_preview_img (champ
-        partagé, voir docstring de classe) : _display_single_page
-        (image_viewer_qt.py) l'utilise à la place de ensure_image_loaded(entry)
-        quand il est défini pour la page courante."""
-        from modules.qt import state as _state_module
-        from modules.qt.image_processing_qt import apply_adjustments
-
+    def _remove_colors_settings(self):
+        """Réglages à essayer (viewer_compare_qt.py), None au neutre."""
         value = self._toolbar._remove_colors_panel.value
-        if value == 0:
-            self._sharpness_preview_img = None
-            self.display_image(keep_crop_rect=True)
-            return
-
-        state = self.callbacks.get('state') or _state_module.state
-        entry = state.images_data[self.current_idx]
-        if not entry.get('bytes'):
-            return
-
-        from modules.qt.entries import open_page_image
-        original = open_page_image(entry['bytes'])
-        self._sharpness_preview_img = apply_adjustments(
-            original.copy(), {'remove_colors_intensity': value}, for_preview=True)
-        self.display_image(keep_crop_rect=True)
+        return None if value == 0 else {'remove_colors_intensity': value}
 
     def perform_remove_colors(self, skip_history: bool = False):
-        """skip_history : propagé à apply_image_adjustments().
-
-        Relâchement du slider ou validation de la spinbox : commit réel de
-        la suppression des couleurs dans entry['bytes'] (pattern skill
-        apply-image-operation, variante A complète) — réutilise
-        apply_image_adjustments() (image_processing_qt.py), déjà utilisée
-        par l'ancien panneau Ajustements pour "Appliquer à la page
-        courante". Devient sa propre entrée d'historique, comme un commit de
-        brightness (pas de bouton "Valider" séparé, voir docstring de module).
-
-        Le slider/spinbox NE revient PAS à 0 après ce commit (même principe
-        que perform_brightness()) : il reste sur la valeur qui vient d'être
-        appliquée, pour rester une indication visuelle de l'ajustement en
-        cours plutôt que de donner l'impression que le réglage a été perdu
-        alors que l'image a bien changé. Un nouveau geste après ce commit
-        applique un ajustement ADDITIONNEL par-dessus l'image déjà modifiée
-        (le calcul repart de entry['bytes'] courant à chaque fois, pas d'un
-        état "absolu" mémorisé)."""
+        """Applique la suppression des couleurs du panneau à la page (bouton
+        « Appliquer », ou lecture de macro) et rend vrai si c'est fait. Pattern
+        du skill apply-image-operation, par apply_image_adjustments(), qui
+        reçoit skip_history."""
         from modules.qt import state as _state_module
         from modules.qt.image_processing_qt import apply_image_adjustments
         from modules.qt.dialogs_qt import MsgDialog
@@ -327,7 +241,7 @@ class RemoveColorsViewerMixin:
         panel = self._toolbar._remove_colors_panel
         value = panel.value
         if value == 0:
-            return
+            return False
 
         state = self.callbacks.get('state') or _state_module.state
         canvas = self.callbacks.get("canvas")
@@ -337,14 +251,6 @@ class RemoveColorsViewerMixin:
             apply_image_adjustments(
                 [entry], {'remove_colors_intensity': value}, callbacks=self.callbacks,
                 skip_history=skip_history, raise_errors=True)
-
-            # apply_image_adjustments() vient de faire save_state(force=True)
-            # en interne : state.history_index pointe maintenant sur CE
-            # commit. Mémorisé sur state (PAS sur self/ImageViewer, voir
-            # state.py) pour réafficher la bonne valeur sur le slider si un
-            # undo/redo retombe pile sur ce point d'historique — même
-            # principe que saturation_value_by_history_index.
-            state.remove_colors_value_by_history_index[state.tool_value_key(self.current_idx)] = value
 
             real_idx = entry.get("_real_idx")
             if canvas is not None and real_idx is not None:
@@ -368,9 +274,6 @@ class RemoveColorsViewerMixin:
             # levels_tool_qt.py::perform_levels.
             self.display_image(keep_crop_rect=True)
             self._toolbar.refresh_undo_redo_state()
-            # Le slider NE revient PAS à 0 après commit (voir docstring de
-            # perform_remove_colors) — reste sur la valeur qui vient d'être
-            # appliquée, même principe que perform_brightness().
             self._macro_record_step(
                 "remove_colors", {"intensity": value},
                 "macro.step_remove_colors", {"intensity": value},
@@ -388,24 +291,5 @@ class RemoveColorsViewerMixin:
             return False
 
     def _reset_remove_colors_preview(self):
-        """Annule le preview visuel en cours (drag non relâché) et
-        resynchronise le slider/spinbox sur la page COURANTE (self.current_idx,
-        potentiellement déjà mise à jour par l'appelant en cas de changement
-        de page) — appelé au changement de page, à la désélection de l'outil,
-        et après undo/redo (_refresh_after_undo_redo). Même principe que
-        _reset_brightness_preview().
-
-        Il ne peut jamais y avoir de valeur "en attente" à committer (le
-        relâchement du slider commit déjà tout, voir perform_remove_colors),
-        mais le slider doit refléter la dernière valeur RÉELLEMENT commitée
-        sur la page affichée, pas systématiquement 0 : state.
-        remove_colors_value_by_history_index retrouve cette valeur si un
-        commit remove_colors existe pour (page, point d'historique) courants,
-        sinon 0 (page jamais ajustée à ce point d'historique)."""
-        from modules.qt import state as _state_module
-        self._sharpness_preview_img = None
-        state = self.callbacks.get('state') or _state_module.state
-        value = state.remove_colors_value_by_history_index.get(
-            state.tool_value_key(self.current_idx))
-        panel = self._toolbar._remove_colors_panel
-        panel.set_value_silent(0 if value is None else value)
+        """Réglage neutre (voir docstring de module)."""
+        self._toolbar._remove_colors_panel.reset()

@@ -73,8 +73,6 @@ ALLOWED_SAVES = {
         "fichier temporaire d'impression, hors du comic",
     ("renumbering_qt.py", "_FirstPageDialog.__init__"):
         "vignette à afficher",
-    ("resize_dialog_qt.py", "OutlierDialog._build_page_widgets"):
-        "vignette à afficher",
     ("scan_wia.py", "scan_image"):
         "page neuve numérisée",
     ("thumbnail_export_qt.py", "write_thumbnail"):

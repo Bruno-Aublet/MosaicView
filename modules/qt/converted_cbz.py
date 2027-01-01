@@ -293,9 +293,20 @@ def _check_original_unchanged(source, signature, cbz_path):
         raise OriginalChangedError(source, cbz_path)
 
 
+def delete_comic_without_pages(path, signature, *, permanent=False):
+    """Supprime la BD `path`, dont toutes les pages sont des tags : définitivement
+    si permanent, sinon à la Corbeille. Aucun CBZ ne la remplace, il n'aurait
+    pas de page. Appelée seulement par page_tag_removal, qui a lu tout son
+    contenu ; signature : utils.file_signature relevée avant cette lecture, et
+    SourceChangedError, rien n'étant supprimé, si le fichier a changé depuis."""
+    check_source_unchanged(path, signature)
+    _remove_source(path, permanent)
+
+
 def _remove_source(source, permanent):
     """Appelée seulement par delete_source, reread_then_delete_source et
-    _trash_then_name, après la relecture (garde-fou tests/test_check_atomic_file_writes.py)."""
+    _trash_then_name, après la relecture, et par delete_comic_without_pages
+    (garde-fou tests/test_check_atomic_file_writes.py)."""
     if permanent:
         os.remove(source)
     else:

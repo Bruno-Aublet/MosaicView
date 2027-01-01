@@ -8,9 +8,10 @@ Vérifié sur les pages produites, relues :
   deux fois la largeur cible ; choix « ne pas toucher » d'une page aberrante
   respecté ; largeur et hauteur dissociées : la dimension non saisie garde la
   valeur de chaque page ;
-- fenêtre des dimensions aberrantes : une réponse par page, même pour des
-  pages de même nom, question sur la seule dimension aberrante et saisie ;
-  dimension aberrante déjà à la taille demandée : ni question ni réencodage ;
+- pages aux dimensions inhabituelles : une réponse par page, même pour des
+  pages de même nom, question sur les pages inhabituelles, pour les dimensions saisies ;
+  dimension déjà à la taille demandée : ni question ni réencodage ; triple page
+  et page scannée en plus grand reconnues ; BD en doubles pages ;
 - GIF animé : toutes ses images redimensionnées ;
 - pages 1 bit et à palette : mode gardé, traits fins conservés en réduction ;
 - page sans données ou illisible : signalée, les autres traitées ;
@@ -32,7 +33,6 @@ import threading
 import types
 from collections import Counter
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 from PIL import Image
@@ -41,7 +41,10 @@ from modules.qt.archive_names import IMAGE_EXTS
 from modules.qt.entries import (create_entry, free_image_memory, open_page_image, page_size,
                                 save_image_to_bytes)
 from modules.qt.image_ops import has_several_frames, resize_keeping_mode, transform_animated_entry
+from modules.qt.page_dimensions import page_thumbnail
+from modules.qt.page_multiples import HEIGHT, WIDTH, PagesCase
 from modules.qt.state import AppState
+from modules.qt.target_size import reference_size
 from modules.qt.undo_redo import adopt_entry_key, entry_key, save_state_data
 
 import ast_loader
@@ -361,28 +364,33 @@ def test_no_dimension_gives_no_reference():
 
 # --- Fenêtre des dimensions aberrantes : à qui et sur quoi elle pose la question
 
-pages_to_ask = ast_loader.load("resize_dialog_qt.py", {"_outlier_pages_to_ask"},
-                               page_size=page_size)["_outlier_pages_to_ask"]
-outlier_helpers = ast_loader.load(
-    "resize_dialog_qt.py", {"_outlier_dims_at_target", "_merged_outlier_choices"},
-    page_size=page_size, entry_key=entry_key)
+case_helpers = ast_loader.load(
+    "resize_dialog_qt.py", {"_pages_case", "_case_choices", "_page_current_size"},
+    page_size=page_size, entry_key=entry_key, PagesCase=PagesCase, reference_size=reference_size,
+    cluster_and_find_reference=cluster_and_find_reference, WIDTH=WIDTH, HEIGHT=HEIGHT)
+pages_case, case_choices = case_helpers["_pages_case"], case_helpers["_case_choices"]
+
+
+def normal_pages(count=5):
+    return [page(f"n{i}.png", (1000, 1500)) for i in range(count)]
 
 
 def asked(entries, target_width, target_height):
-    return [(p["entry"], p["has_width_outlier"], p["has_height_outlier"])
-            for p in pages_to_ask(entries, {300}, {4500}, target_width, target_height)]
+    """{nom de page: axes demandés}, au milieu de pages normales."""
+    case = pages_case(normal_pages() + entries, target_width, target_height)
+    return {case.names[key]: [q.axis for q in questions]
+            for key, questions in case.questions().items()}
 
 
-def test_only_an_aberrant_and_entered_dimension_is_asked_about():
+def test_unusual_page_is_asked_about_on_the_entered_dimensions():
+    # Page étroite : morceau de page ou pages empilées scannées en petit, rien ne
+    # permet de trancher, même si sa hauteur est celle d'une page simple
     narrow, tall = page("p01.png", (300, 1500)), page("p02.png", (1000, 4500))
-    normal = page("p03.png", (1000, 1500))
-    pages = [narrow, tall, normal]
-    # Largeur seule : la hauteur aberrante suit les proportions, rien à demander
-    assert asked(pages, 500, None) == [(narrow, True, False)]
-    # Hauteur seule : l'inverse
-    assert asked(pages, None, 800) == [(tall, False, True)]
-    # Les deux : chaque page, sur sa seule dimension aberrante
-    assert asked(pages, 500, 800) == [(narrow, True, False), (tall, False, True)]
+    # Largeur seule : pages empilées de largeur normale, leur hauteur suit les
+    # proportions, rien à demander
+    assert asked([narrow, tall], 500, None) == {"p01.png": [WIDTH]}
+    assert asked([narrow, tall], None, 800) == {"p01.png": [HEIGHT], "p02.png": [HEIGHT]}
+    assert asked([narrow, tall], 500, 800) == {"p01.png": [WIDTH, HEIGHT], "p02.png": [HEIGHT]}
 
 
 def test_pages_without_readable_dimensions_are_not_asked_about():
@@ -390,43 +398,58 @@ def test_pages_without_readable_dimensions_are_not_asked_about():
     empty["bytes"] = None
     broken = page("p02.png", (300, 1500))
     broken["bytes"] = b"pas une image"
-    assert asked([empty, broken], 500, None) == []
+    assert asked([empty, broken], 500, None) == {}
+    assert pages_case([empty, broken], 500, None) is None
 
 
-def test_aberrant_dimension_already_at_target_is_not_asked_about_and_kept():
-    # Page redimensionnée seule auparavant : aberrante face aux autres, mais
-    # déjà à la taille demandée. Aucune question, et aucun réencodage.
-    done, narrow = page("p01.png", (500, 1500)), page("p02.png", (300, 1500))
-    width_outliers = {300, 500}
-    assert [p["entry"] for p in pages_to_ask([done, narrow], width_outliers, set(), 500, None)] \
-        == [narrow]
-    at_target = outlier_helpers["_outlier_dims_at_target"](
-        [done, narrow], width_outliers, set(), 500, None)
-    assert at_target == {entry_key(done): {"width_mult": 0}}
-    before = done["bytes"]
-    worker = Worker([done], target_width=500, custom=True, multi_page=True,
-                    width_mapping={1000: 1}, outlier_choices=at_target)
+def resize_with(case, entries, **options):
+    worker = Worker(entries, target_width=case.targets[WIDTH], target_height=case.targets[HEIGHT],
+                    custom=True, multi_page=True, width_mapping={0: 1},
+                    outlier_choices=case_choices(case), **options)
     worker._run()
+    assert worker.failures == []
+    return worker
+
+
+def test_unusual_dimension_already_at_target_is_not_asked_about_and_kept():
+    # Page redimensionnée seule auparavant : inhabituelle face aux autres, mais
+    # déjà à la taille demandée. Aucune question, et aucun réencodage.
+    done, narrow = page("p01.png", (500, 750)), page("p02.png", (300, 1500))
+    entries = normal_pages() + [done, narrow]
+    case = pages_case(entries, 500, None)
+    assert set(case.questions()) == {entry_key(narrow)}
+    case.give(entry_key(narrow), WIDTH, 0)
+    before = done["bytes"]
+    worker = resize_with(case, entries)
     assert done["bytes"] is before and done not in worker.resized
 
 
-def test_only_the_dimension_already_at_target_is_kept():
-    # Largeur déjà à la cible, hauteur aberrante : seule la hauteur est demandée
-    both = page("p01.png", (500, 4500))
-    assert [(p["has_width_outlier"], p["has_height_outlier"])
-            for p in pages_to_ask([both], {500}, {4500}, 500, 800)] == [(False, True)]
-    at_target = outlier_helpers["_outlier_dims_at_target"]([both], {500}, {4500}, 500, 800)
-    assert at_target == {entry_key(both): {"width_mult": 0}}
-    # La réponse de la fenêtre (None pour la largeur, non demandée) ne l'efface pas
-    merged = outlier_helpers["_merged_outlier_choices"](
-        at_target, {entry_key(both): {"width_mult": None, "height_mult": 1}})
-    assert merged == {entry_key(both): {"width_mult": 0, "height_mult": 1}}
+def test_detected_triple_page_and_enlarged_scan_are_resized_as_such():
+    triple, scan = page("p01.png", (3000, 1500)), page("p02.png", (2000, 3000))
+    entries = normal_pages() + [page("p00.png", (2000, 1500)), triple, scan]
+    case = pages_case(entries, 500, None)
+    # Consulté pour les deux, avec le choix détecté coché d'avance
+    assert {case.names[k]: q[0].detected for k, q in case.questions().items()} == {
+        "p01.png": 3, "p02.png": 1}
+    assert case.complete()
+    resize_with(case, entries)
+    assert [opened(e).size for e in entries[4:]] == [(500, 750), (1000, 750), (1500, 750), (500, 750)]
+
+
+def test_comic_of_double_pages_follows_the_answer():
+    for doubles, expected in ((True, (1000, 750)), (False, (500, 375))):
+        entries = [page(f"p{i}.png", (2000, 1500)) for i in range(4)]
+        case = pages_case(entries, 500, None)
+        assert case.wide and case.doubles and case.asks()
+        case.doubles = doubles
+        resize_with(case, entries)
+        assert {opened(e).size for e in entries} == {expected}
 
 
 def test_validation_keeps_a_page_already_at_target_without_asking():
     STARTED.clear()
     done = page("p01.png", (100, 150))
-    others = [page(f"p0{i}.png", (1000, 1500)) for i in range(2, 5)]
+    others = normal_pages(3)
     dlg = in_document(Dialog(), [done] + others)
     dlg._same_dim, dlg._cur_w, dlg._cur_h = False, 0, 0
     dlg._width_edit = types.SimpleNamespace(text=lambda: "100")
@@ -436,52 +459,21 @@ def test_validation_keeps_a_page_already_at_target_without_asking():
     dlg.close = lambda: None
     dlg._on_ok()                                          # OutlierDialog=None : pas de question
     assert len(STARTED) == 1
-    assert STARTED[0][15] == {entry_key(done): {"width_mult": 0}}
+    choices = STARTED[0][15]
+    assert choices[entry_key(done)] == {"width_mult": 0, "height_mult": None}
+    assert all(choices[entry_key(e)]["width_mult"] == 1 for e in others)
 
 
-class _FakeQt:
-    """Widgets remplacés : chaque appel rend un objet distinct."""
-
-    def __call__(self, *args, **kwargs):
-        return MagicMock()
-
-    def __getattr__(self, name):
-        return MagicMock()
-
-
-def outlier_dialog_groups(pages, target_width, target_height):
-    """_choice_groups de la fenêtre construite sur ces pages."""
-    built = ast_loader.load_methods(
-        "resize_dialog_qt.py", "OutlierDialog", {"_build_page_widgets"},
-        QFrame=_FakeQt(), QHBoxLayout=_FakeQt(), QVBoxLayout=_FakeQt(), QWidget=_FakeQt(),
-        QLabel=_FakeQt(), QRadioButton=_FakeQt(), QButtonGroup=_FakeQt(),
-        QPixmap=_FakeQt(), QImage=_FakeQt(), Qt=_FakeQt(), _=tr, _get_current_font=MagicMock(),
-        page_size=page_size, open_page_image=open_page_image, entry_key=entry_key, io=io)()
-    built._outlier_pages = pages
-    built._target_width, built._target_height = target_width, target_height
-    built._reference_width, built._reference_height = 1000, 1500
-    built._choice_groups, built._scroll_layout = {}, MagicMock()
-    built._check_all_selected = lambda: None
-    built._build_page_widgets()
-    return built._choice_groups
-
-
-def test_outlier_dialog_has_one_answer_per_page_of_the_same_name():
+def test_pages_of_the_same_name_each_have_their_own_answer():
     first, second = page("same.png", (300, 1500)), page("same.png", (200, 1500))
-    groups = outlier_dialog_groups(
-        [{"entry": first, "has_width_outlier": True, "has_height_outlier": False},
-         {"entry": second, "has_width_outlier": True, "has_height_outlier": False}], 500, None)
-    assert set(groups) == {entry_key(first), entry_key(second)}
-    assert groups[entry_key(first)]["width"] is not groups[entry_key(second)]["width"]
-
-
-def test_outlier_dialog_only_offers_the_aberrant_dimension():
-    narrow, tall = page("p01.png", (300, 1500)), page("p02.png", (1000, 4500))
-    groups = outlier_dialog_groups(
-        [{"entry": narrow, "has_width_outlier": True, "has_height_outlier": False},
-         {"entry": tall, "has_width_outlier": False, "has_height_outlier": True}], 500, 800)
-    assert set(groups[entry_key(narrow)]) == {"width"}
-    assert set(groups[entry_key(tall)]) == {"height"}
+    entries = normal_pages() + [first, second]
+    case = pages_case(entries, 500, None)
+    assert set(case.questions()) == {entry_key(first), entry_key(second)}
+    case.give(entry_key(first), WIDTH, 1)
+    assert not case.complete()
+    case.give(entry_key(second), WIDTH, 0)
+    resize_with(case, entries)
+    assert opened(first).size == (500, 2500) and opened(second).size == (200, 1500)
 
 
 # --- Validation de la fenêtre : dimensions relues au clic sur OK ---------------
@@ -496,9 +488,7 @@ Dialog = ast_loader.load_methods(
      "_on_pct_selected", "_update_diff_dim_visibility", "_update_ok_state"},
     entry_key=entry_key, _=tr, _state_module=types.SimpleNamespace(state=None), MsgDialog=None, OutlierDialog=None,
     _start_resize_worker=lambda *args, **options: STARTED.append(args),
-    _outlier_pages_to_ask=pages_to_ask, cluster_and_find_reference=cluster_and_find_reference, page_size=page_size,
-    _outlier_dims_at_target=outlier_helpers["_outlier_dims_at_target"],
-    _merged_outlier_choices=outlier_helpers["_merged_outlier_choices"],
+    _pages_case=pages_case, _case_choices=case_choices, page_thumbnail=page_thumbnail,
     _pages_changed_since=helpers["_pages_changed_since"],
     _selection_summary=helpers["_selection_summary"],
     _size_text=ast_loader.load("resize_dialog_qt.py", {"_size_text"},

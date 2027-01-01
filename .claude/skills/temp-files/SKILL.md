@@ -13,8 +13,6 @@ C'est l'emplacement correct pour ce type de contenu, Windows est censé pouvoir 
 
 ## Fichier central — `modules/qt/temp_files.py`
 
-Quatre fonctions, aucune classe :
-
 Toutes dans [temp_files.py](../../../modules/qt/temp_files.py) :
 
 | Fonction | Rôle |
@@ -22,6 +20,7 @@ Toutes dans [temp_files.py](../../../modules/qt/temp_files.py) :
 | `get_mosaicview_temp_dir()` | Retourne le chemin, le crée si absent || `unique_log_path(directory, kind, now)` | Chemin libre du journal d'un lot : `Log_<kind>_AAAA_MM_JJ_HH_MM.txt`, suffixé `_2`, `_3`… si le nom existe déjà (testé par `tests/test_temp_files_logs.py`, comme la conservation des journaux à la fermeture) |
 | `log_text(text)` | Texte d'une ligne de journal de lot : chaque caractère de contrôle écrit sous sa forme échappée (`\n`, `\x07`), pour qu'un nom de membre d'archive piégé ne crée pas de fausse ligne (testé par `tests/test_temp_files_logs.py` ; skill `batch-processing`, « Lignes des journaux ») |
 | `cleanup_all_temp_files(keep_logs=False)` | Vide le dossier (avec exceptions) |
+| `set_folder_in_use(path, in_use)` | Protège un dossier dont une fenêtre ouverte a besoin contre le nettoyage demandé par l'utilisateur, ou lève cette protection |
 | `cleanup_stale_mei_dirs()` | Nettoie les dossiers `_MEI*` PyInstaller orphelins |
 | `cleanup_legacy_root_clipboard_dirs()` | Nettoie les dossiers `clipboard_<nombre>_<nombre>` orphelins trouvés à la racine `%TEMP%` (hors de `MosaicViewTemp`, voir skill `clipboard`) |
 
@@ -31,9 +30,10 @@ Toutes dans [temp_files.py](../../../modules/qt/temp_files.py) :
 
 - **Extractions "ouvrir avec l'application par défaut"** — `open_file_with_default_app` (`open_with_default_app_qt.py`) : `entry["bytes"]` extrait sous son nom rendu valide sous Windows (`MosaicViewTemp/<windows_safe_relpath(orig_name)>`, liste blanche de types, skill `open-with-default-app`) avant de le passer à l'application Windows associée.
 - **Dossiers `clipboard_*`** — créés par `clipboard_qt.py` lors d'un copier/couper d'archive ou de pages. **Conservés 12h** (pas effacés immédiatement) par `cleanup_all_temp_files`, pour permettre un collage après fermeture/réouverture de l'application — voir section suivante.
-- **Logs de batch** — `Log_<kind>_*.txt` (`cbrtocbz`, `cb7tocbz`, `cbttocbz`, `pdftocbz`, `imgtocbz`, `recompress`, `metadata` ; voir skill `batch-processing`), écrits dans `batch_dialogs_qt.py`/`batch_metadata_dialog_qt.py` à la fin d'un lot avec erreurs (ou renommages). Chemin donné par `unique_log_path` : **jamais construire le nom à la main**. **Piège** : le nom n'est daté qu'à la minute ; sans le suffixe `_2`, `_3`… deux lots du même type terminés dans la même minute écriraient dans le même fichier, et le résumé du premier renverrait au journal du second. Conservés indéfiniment (pas de purge par âge, épargnés à la fermeture) jusqu'à un nettoyage manuel explicite.
+- **Logs de batch** — `Log_<kind>_*.txt` (`cbrtocbz`, `cb7tocbz`, `cbttocbz`, `pdftocbz`, `imgtocbz`, `recompress`, `metadata` ; voir skill `batch-processing`), écrits dans `batch_dialogs_qt.py`/`batch_metadata_dialog_qt.py` à la fin d'un lot avec erreurs (ou renommages). Chemin donné par `unique_log_path` : **jamais construire le nom à la main**. **Piège** : le nom n'est daté qu'à la minute ; sans le suffixe `_2`, `_3`… deux lots du même type terminés dans la même minute écriraient dans le même fichier, et le résumé du premier renverrait au journal du second. Gardés `LOG_MAX_AGE_DAYS` jours à la fermeture, supprimés par un nettoyage manuel (section `cleanup_all_temp_files`).
 - **Dossiers `drag_*`** — `MosaicCanvas._start_drag` (`mosaic_canvas.py`), fichiers temporaires générés pendant un drag-out CF_HDROP vers l'Explorateur Windows (voir skill `drag-and-drop`).
 - **Dossiers `printjob_*`** — `_open_print_dialog` (`printing_qt.py`), pages exportées temporairement pour impression.
+- **Dossiers `removedtags_*`** — `removed_tags.RemovedTags` : copies des tags qu'un lot a retirés, pour les revoir et les remettre dans des BD (skill `page-tags`). Effacés quand le résumé et la fenêtre « Tags supprimés » sont fermés, protégés entre-temps par `set_folder_in_use`.
 - **Dossiers `_MEI*`** — générés par PyInstaller en mode `--onefile` à chaque lancement (extraction de l'archive embarquée). `cleanup_stale_mei_dirs()` supprime ceux laissés par un plantage antérieur, en excluant le dossier de l'instance courante (`sys._MEIPASS`) et ceux encore verrouillés par une autre instance active (test par `os.rename` sur lui-même : échoue si verrouillé).
 
 ## Nettoyage — dossiers `clipboard_*` orphelins à la racine `%TEMP%`
@@ -47,6 +47,7 @@ Un dossier `clipboard_*` ne doit jamais légitimement se trouver ailleurs qu'à 
 Balaie tout le contenu de `MosaicViewTemp` et supprime chaque élément, **sauf** :
 - Les journaux de moins de `LOG_MAX_AGE_DAYS` jours (30, constante de `temp_files.py`, âge d'après la date de modification) — tout fichier `Log_*.txt` (logs de batch et `Log_scan.txt`, skill `scan`) — si `keep_logs=True`, ce qui est le cas à la fermeture de l'application (`cleanup_all_temp_files(keep_logs=True)`, `MosaicView.py`) : le résumé d'un lot indique le chemin de son journal, qui doit rester lisible après la fermeture. Les plus anciens sont supprimés : un fichier par lot s'accumulerait sinon sans limite. Âge illisible : journal gardé. Testé par `tests/test_temp_files_logs.py`. Le test porte sur le préfixe commun `Log_`, jamais sur une liste de types : un nouveau lot qui nomme son journal par `unique_log_path` est conservé sans rien déclarer ici. Le bouton « Effacer les fichiers temporaires » (`keep_logs=False`) les supprime.
 - Les dossiers `clipboard_*` de moins de 12h (`CLIPBOARD_MAX_AGE`, constante de `temp_files.py` partagée avec `cleanup_legacy_root_clipboard_dirs`).
+- Les dossiers dont une fenêtre ouverte se sert encore (`set_folder_in_use`), si `keep_logs=False` : le bouton « Effacer les fichiers temporaires » ne les compte pas comme des échecs. La fermeture de l'application les efface toujours.
 
 Cette fonction n'exclut pas `.mosaicview_config.json` de son balayage — le fichier de config vit dans `%APPDATA%`, pas ici (voir skill `config-storage`). Si ce fichier apparaît malgré tout dans `MosaicViewTemp` (résidu d'une ancienne installation), `ConfigManager._migrate_from_temp()` le déplace au lancement suivant, avant que `cleanup_all_temp_files` ait la moindre chance de s'exécuter.
 

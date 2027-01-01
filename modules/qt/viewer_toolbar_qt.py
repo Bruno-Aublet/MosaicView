@@ -57,6 +57,7 @@ from modules.qt.color_depth_tool_qt import _ColorDepthOptionsPanel
 from modules.qt.effects_tool_qt import _EffectsOptionsPanel
 from modules.qt.image_mode_tool_qt import _ImageModeOptionsPanel
 from modules.qt.bit_depth_warning_qt import _BitDepthWarning
+from modules.qt.viewer_compare_qt import COMPARE_TOOLS
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -201,7 +202,10 @@ class _ToolButton(QLabel):
         if self._enabled == enabled:
             return
         self._enabled = enabled
-        if not enabled and self._active:
+        # Un outil à comparaison reste sélectionné : il dit à la place
+        # d'« Après » pourquoi il ne peut rien sur cette page, et la
+        # comparaison reprend à la page suivante
+        if not enabled and self._active and self._tool_id not in COMPARE_TOOLS:
             self._toolbar.set_active_tool(None)
         self._load_icon()
         self.setCursor(Qt.PointingHandCursor if enabled else Qt.ArrowCursor)
@@ -228,7 +232,8 @@ class _ToolButton(QLabel):
         self._apply_style()
 
     def mousePressEvent(self, event):
-        if not self._enabled:
+        # Grisé mais sélectionné (outil à comparaison) : le clic le quitte
+        if not self._enabled and not self._active:
             event.accept()
             return
         if event.button() == Qt.LeftButton:
@@ -798,57 +803,13 @@ class _ViewerToolbar(QWidget):
         self._text_panel.set_visible_for_tool(tool_id)
         self._sharpness_panel.set_visible_for_tool(tool_id)
         self._unsharp_panel.set_visible_for_tool(tool_id)
-        # Pas de bouton "Valider" ni de notion de travail non validé pour la
-        # netteté : le relâchement du slider commit déjà tout
-        # automatiquement. En quittant l'outil, il ne peut donc rester au pire
-        # qu'un preview visuel abandonné en plein drag (avant relâchement) —
-        # à annuler proprement, pas un réglage "en attente" à perdre. Couvre
-        # les deux modes (sharpness ET unsharp) : les deux partagent le même
-        # champ de preview (self._sharpness_preview_img), _reset_sharpness_
-        # preview() suffit donc pour l'un comme pour l'autre.
-        if previous_tool == "sharpness" and tool_id != "sharpness":
-            self._viewer._reset_sharpness_preview()
+        # Le réglage de départ de ces outils à comparaison est remis par
+        # _sync_compare, plus bas
         self._brightness_panel.set_visible_for_tool(tool_id)
-        # Même principe que sharpness ci-dessus : pas de bouton "Valider" ni
-        # de notion de travail non validé pour la luminosité/contraste.
-        # En quittant l'outil, il ne peut donc rester au pire
-        # qu'un preview visuel abandonné en plein drag — à annuler proprement.
-        if previous_tool == "brightness" and tool_id != "brightness":
-            self._viewer._reset_brightness_preview()
         self._saturation_panel.set_visible_for_tool(tool_id)
-        # Même principe que sharpness/brightness ci-dessus : pas de bouton
-        # "Valider" ni de notion de travail non validé pour la saturation.
-        # En quittant l'outil, il ne peut donc rester au pire
-        # qu'un preview visuel abandonné en plein drag — à annuler proprement.
-        if previous_tool == "saturation" and tool_id != "saturation":
-            self._viewer._reset_saturation_preview()
         self._remove_colors_panel.set_visible_for_tool(tool_id)
-        # Même principe que sharpness/brightness/saturation ci-dessus : pas de
-        # bouton "Valider" ni de notion de travail non validé pour la
-        # suppression des couleurs. En quittant l'outil, il ne
-        # peut donc rester au pire qu'un preview visuel abandonné en plein
-        # drag — à annuler proprement.
-        if previous_tool == "remove_colors" and tool_id != "remove_colors":
-            self._viewer._reset_remove_colors_preview()
         self._compression_panel.set_visible_for_tool(tool_id)
-        # Même principe que sharpness/brightness/saturation/remove_colors
-        # ci-dessus : pas de bouton "Valider" ni de notion de travail non
-        # validé pour la compression. En quittant l'outil, il
-        # ne peut donc rester au pire qu'un preview visuel abandonné en plein
-        # drag — à annuler proprement (resynchronise aussi le slider sur la
-        # qualité JPEG réelle courante, voir compression_tool_qt.py).
-        if previous_tool == "compression" and tool_id != "compression":
-            self._viewer._reset_compression_preview()
         self._levels_panel.set_visible_for_tool(tool_id)
-        # Même principe que sharpness/brightness/saturation/remove_colors/
-        # compression ci-dessus : pas de bouton "Valider" ni de notion de
-        # travail non validé pour les niveaux. En quittant
-        # l'outil, il ne peut donc rester au pire qu'un preview visuel
-        # abandonné en plein drag — à annuler proprement (désarme aussi une
-        # pipette restée armée, voir _LevelsOptionsPanel.set_visible_for_tool
-        # qui appelle déjà _deactivate_pipettes()).
-        if previous_tool == "levels" and tool_id != "levels":
-            self._viewer._reset_levels_preview()
         self._shapes_panel.set_visible_for_tool(tool_id)
         # Comme crop/straighten/texte : les formes déjà posées sur la page ne
         # sont pas effacées en désélectionnant l'outil (persistance du travail
@@ -865,34 +826,14 @@ class _ViewerToolbar(QWidget):
         self._transparency_panel.set_visible_for_tool(tool_id)
         # Comme crop/straighten/texte/formes : l'image de travail accumulée
         # sur la page courante n'est PAS effacée en désélectionnant l'outil
-        # (persistance du travail non validé par page) — set_visible_for_tool
-        # désarme seulement une pipette restée armée (même principe que
-        # _LevelsOptionsPanel). Son aperçu partage le champ des outils à
-        # réglette, qui le vident en étant quittés : rétabli au retour sur l'outil.
-        if tool_id == "transparency" and previous_tool != "transparency":
-            viewer = self._viewer
-            if viewer.current_idx in viewer._transp_work_img_by_page:
-                viewer._restore_transparency_for_page(viewer.current_idx)
-                viewer.display_image(keep_crop_rect=True)
+        # (persistance du travail non validé par page) ; la comparaison avant /
+        # après le montre de nouveau au retour sur l'outil.
         self._color_depth_panel.set_visible_for_tool(tool_id)
-        if tool_id == "color_depth":
-            # Resynchronise le panneau sur l'état RÉEL de la page courante à
-            # chaque sélection de l'outil : le snapshot/verrouillage survit au
-            # changement d'outil (pas de reset ici, contrairement aux
-            # modes preview-slider), seul l'affichage doit être à jour.
-            self._viewer._sync_color_depth_panel()
         self._effects_panel.set_visible_for_tool(tool_id)
-        if tool_id == "effects":
-            # Même principe que color_depth ci-dessus : le snapshot/état
-            # mémorisé (state.effect_original_bytes_by_page/effect_key_by_page)
-            # survit au changement d'outil, seul l'affichage doit être à jour.
-            self._viewer._sync_effects_panel()
         self._image_mode_panel.set_visible_for_tool(tool_id)
-        if tool_id == "image_mode":
-            # Même principe que color_depth ci-dessus : le snapshot/
-            # verrouillage survit au changement d'outil, seul l'affichage
-            # doit être à jour.
-            self._viewer._sync_image_mode_panel()
+        # Entre en comparaison avant / après, ou en sort — avant les boutons
+        # ci-dessous, dont l'état dépend du réglage en cours
+        self._viewer._sync_compare(tool_id)
         # Bouton "Valider" partagé (crop/straighten/text/shapes/transparency) : affiché
         # (vert/actif ou gris/inactif selon _validate_tool_has_work) pour ces
         # outils, masqué pour tout autre — appelé ICI, tout à la fin, une
@@ -1082,18 +1023,20 @@ class _ViewerToolbar(QWidget):
         # _ToolButton.set_icon_filename.
         icon = "BTN_Unsharp.png" if new_mode == 1 else "BTN_Sharpness.png"
         self._buttons["sharpness"].set_icon_filename(icon)
-        # Les deux modes sont maintenant tous deux implémentés (sharpness ET
-        # unsharp) : si l'outil sharpness était actif, on ne le désélectionne
-        # plus — seul le panneau visible change (chaque set_visible_for_tool
-        # checke déjà state.sharpness_mode). Un preview en cours (drag non
-        # relâché) dans l'ancien mode n'a plus de sens dans le nouveau, donc
-        # on l'efface au passage (_reset_sharpness_preview resynchronise
-        # aussi les deux panneaux sur leur dernière valeur commitée).
+        # Outil actif : il le reste, seul le panneau visible change. Un
+        # réglage en attente dans l'ancien mode n'a plus de sens dans le
+        # nouveau : la comparaison repart du début.
         if self.active_tool == "sharpness":
             self._viewer._reset_sharpness_preview()
             self._sharpness_panel.set_visible_for_tool("sharpness")
             self._unsharp_panel.set_visible_for_tool("sharpness")
+            self._viewer._restart_compare()
         self._update_sharpness_tooltip()
+
+    @property
+    def _current_sharpness_panel(self):
+        """Panneau de réglage du mode courant (COMPARE_TOOLS["sharpness"])."""
+        return self._unsharp_panel if self._sharpness_mode() == 1 else self._sharpness_panel
 
     def _sharpness_mode(self) -> int:
         from modules.qt import state as _state_module
@@ -1379,6 +1322,12 @@ class _ViewerToolbar(QWidget):
         visuel : ne touche à aucun état
         de réglage en cours, ils réapparaissent au prochain survol de la
         zone haute (voir show_and_schedule_hide)."""
+        if self._viewer._compare_tool is not None:
+            # Comparaison avant / après : les deux cadres sont placés sous la
+            # barre et ses réglages, la masquer ne découvrirait que du vide.
+            # Décompte relancé, pour qu'elle se masque une fois l'outil quitté.
+            self._hide_timer.start(self.AUTO_HIDE_MS)
+            return
         self.hide()
         self._crop_mask_panel.hide()
         self._angle_panel.hide()

@@ -279,6 +279,10 @@ class OverlayTooltip:
         except Exception:
             pass  # repli : police précédente gardée
         self._label.adjustSize()
+        # adjustSize calcule la hauteur pour la largeur idéale du texte : au-delà
+        # de MAX_WIDTH, le texte prend plus de lignes et la dernière serait coupée
+        width = self._label.width()
+        self._label.resize(width, max(self._label.height(), self._label.heightForWidth(width)))
         self._reposition()
         self._label.raise_()
         self._label.show()

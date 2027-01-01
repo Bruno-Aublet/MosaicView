@@ -168,6 +168,8 @@ def test_window_collects_panels_and_held_readings(monkeypatch):
     pyside.QtWidgets = qtwidgets
     monkeypatch.setitem(sys.modules, "PySide6", pyside)
     monkeypatch.setitem(sys.modules, "PySide6.QtWidgets", qtwidgets)
+    # Un autre test peut avoir laissé une lecture simulée, jamais terminée
+    monkeypatch.setattr(files_in_use, "_held", {})
     collect = ast_loader.load("file_picker_qt.py", {"_files_in_use"})["_files_in_use"]
     token = files_in_use.hold(r"C:\Aaaa\b.pdf")
     try:

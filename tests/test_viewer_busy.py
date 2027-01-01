@@ -134,7 +134,7 @@ def test_right_button_pan_stays_available_during_an_operation():
 ResyncBase = ast_loader.load_methods("image_viewer_qt.py", "ImageViewer", {"_after_refused_commit"})
 
 
-def test_refused_command_puts_the_tool_settings_back():
+def test_refused_command_shows_the_page_and_keeps_the_pending_setting():
     calls = []
 
     class Viewer(ResyncBase):
@@ -142,7 +142,6 @@ def test_refused_command_puts_the_tool_settings_back():
             return lambda *args, **kwargs: calls.append(name)
 
     Viewer()._after_refused_commit()
-    assert {"_reset_sharpness_preview", "_reset_brightness_preview", "_reset_saturation_preview",
-            "_reset_remove_colors_preview", "_reset_compression_preview", "_reset_levels_preview",
-            "_sync_color_depth_panel", "_sync_effects_panel", "_sync_image_mode_panel",
-            "display_image"} <= set(calls)
+    # Ni _reset_* ni _sync_* : le réglage ou le choix d'un outil à comparaison
+    # attend toujours « Appliquer »
+    assert calls == ["display_image"]

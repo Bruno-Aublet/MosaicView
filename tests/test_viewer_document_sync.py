@@ -176,7 +176,7 @@ class Changing(ShowPosition):
     def __getattr__(self, name):
         if name.startswith("_save_"):
             return lambda: self.saved_on.append(self.current_idx)
-        if name.startswith(("_restore_", "_reset_", "_refresh_", "_sync_", "_check_")):
+        if name.startswith(("_restore_", "_reset_", "_refresh_", "_sync_", "_check_", "_settle_")):
             return lambda *args: None
         raise AttributeError(name)
 

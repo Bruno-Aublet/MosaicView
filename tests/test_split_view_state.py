@@ -54,13 +54,7 @@ def test_unknown_active_panel_restores_valid_prev():
 # ── AppState.reset_per_file_tool_memory ─────────────────────────────────────
 
 _PER_FILE_DICTS = (
-    "sharpness_value_by_history_index",
-    "unsharp_value_by_history_index",
-    "brightness_value_by_history_index",
-    "saturation_value_by_history_index",
-    "remove_colors_value_by_history_index",
     "compression_value_by_history_index",
-    "levels_value_by_history_index",
     "color_depth_original_bytes_by_page",
     "effect_original_bytes_by_page",
     "effect_key_by_page",

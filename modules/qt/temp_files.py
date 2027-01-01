@@ -132,14 +132,26 @@ def exception_text(exc):
 LOG_MAX_AGE_DAYS = 30
 
 
+# Noms des dossiers de MosaicViewTemp dont une fenêtre ouverte a encore besoin
+_folders_in_use = set()
+
+
+def set_folder_in_use(path, in_use):
+    """Protège `path` (dossier de MosaicViewTemp) du nettoyage demandé par
+    l'utilisateur pendant qu'une fenêtre s'en sert, ou lève cette protection. Le
+    nettoyage de la fermeture l'efface toujours."""
+    (_folders_in_use.add if in_use else _folders_in_use.discard)(os.path.basename(path))
+
+
 def cleanup_all_temp_files(keep_logs=False):
     """Supprime le contenu du répertoire temporaire MosaicViewTemp.
 
     Rend les éléments non effacés, [(nom, message brut de l'erreur)] (élément
     encore utilisé, droits) : le nettoyage automatique de la fermeture les
     ignore (repris au nettoyage suivant), le bouton du mode d'emploi les
-    signale au lieu d'annoncer un succès. Un dossier du presse-papiers récent,
-    laissé exprès, n'en fait pas partie."""
+    signale au lieu d'annoncer un succès. Un dossier du presse-papiers récent ou
+    utilisé par une fenêtre ouverte (set_folder_in_use), laissé exprès, n'en
+    fait pas partie. keep_logs : nettoyage de la fermeture."""
     failures = []
     try:
         temp_base = tempfile.gettempdir()
@@ -150,6 +162,9 @@ def cleanup_all_temp_files(keep_logs=False):
 
             for item in os.listdir(mosaicview_temp):
                 item_path = os.path.join(mosaicview_temp, item)
+
+                if not keep_logs and item in _folders_in_use:
+                    continue
 
                 # Les journaux (lots, Log_scan.txt) survivent à la fermeture :
                 # le résumé d'un lot indique le chemin du sien. Seuls ceux de

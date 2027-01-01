@@ -125,104 +125,30 @@ class AppState:
         self.history = []
         self.history_index = -1
 
-        # Valeur de netteté commitée par la visionneuse (outil "sharpness" de
-        # la barre d'outils flottante), indexée par le point d'historique
-        # APRÈS le commit — clé = tool_value_key(idx) : (jeton de la page,
-        # repère du point d'historique), valeur = int. Sur state (pas sur ImageViewer) pour survivre à une
-        # fermeture/réouverture de la visionneuse : l'historique undo/redo
-        # lui-même (history/history_index ci-dessus) vit tant que le fichier
-        # reste ouvert, indépendamment des fenêtres de visionneuse ouvertes
-        # dessus — cette correspondance doit suivre la même durée de vie pour
-        # qu'un undo/redo qui retombe sur ce point après une réouverture
-        # affiche encore la bonne valeur sur le slider/spinbox. Voir
-        # modules/qt/sharpness_tool_qt.py::SharpnessViewerMixin.
-        self.sharpness_value_by_history_index: dict[tuple[int, int], int] = {}
-
-        # Réglages de netteté adaptative (Unsharp Mask) commités par la
-        # visionneuse (outil "sharpness" en mode unsharp de la barre d'outils
-        # flottante), indexés par history_index APRÈS le commit
-        # — même principe et même durée de vie que sharpness_value_by_
-        # history_index ci-dessus, mais un tuple (radius, percent, threshold)
-        # au lieu d'un int puisque l'Unsharp Mask a 3 réglettes indépendantes.
-        # Voir modules/qt/sharpness_tool_qt.py::SharpnessViewerMixin.
-        self.unsharp_value_by_history_index: dict[tuple[int, int], tuple[float, int, int]] = {}
-
-        # Réglages de luminosité/contraste commités par la visionneuse (outil
-        # "brightness" de la barre d'outils flottante), indexés
-        # par history_index APRÈS le commit — même principe et même durée de
-        # vie que sharpness_value_by_history_index ci-dessus, mais un tuple
-        # (brightness, contrast) au lieu d'un int puisque ce mode a 2
-        # réglettes indépendantes dans un seul panneau (pas de bi-mode,
-        # contrairement à sharpness/unsharp). Voir
-        # modules/qt/brightness_tool_qt.py::BrightnessViewerMixin.
-        self.brightness_value_by_history_index: dict[tuple[int, int], tuple[int, int]] = {}
-
-        # Valeur de saturation commitée par la visionneuse (outil "saturation"
-        # de la barre d'outils flottante), indexée par
-        # history_index APRÈS le commit — même principe et même durée de vie
-        # que sharpness_value_by_history_index ci-dessus. Contrairement à
-        # sharpness, jamais relue pour resynchroniser le slider (voir
-        # modules/qt/saturation_tool_qt.py::_reset_saturation_preview) : le
-        # slider revient toujours à 0 après un commit de saturation, ce dict
-        # sert uniquement de trace pour un éventuel usage futur (undo/redo ne
-        # s'appuie pas dessus pour cet outil, contrairement à sharpness/
-        # brightness). Voir modules/qt/saturation_tool_qt.py::SaturationViewerMixin.
-        self.saturation_value_by_history_index: dict[tuple[int, int], int] = {}
-
-        # Valeur de suppression des couleurs commitée par la visionneuse
-        # (outil "remove_colors" de la barre d'outils flottante),
-        # indexée par history_index APRÈS le commit — même principe et
-        # même durée de vie que sharpness_value_by_history_index ci-dessus.
-        # Contrairement à sharpness, jamais relue pour resynchroniser le
-        # slider (voir modules/qt/remove_colors_tool_qt.py::
-        # _reset_remove_colors_preview) : le slider revient toujours à 0
-        # après un commit, ce dict sert uniquement de trace pour un éventuel
-        # usage futur (undo/redo ne s'appuie pas dessus pour cet outil,
-        # contrairement à sharpness/brightness) — même principe que
-        # saturation_value_by_history_index. Voir
-        # modules/qt/remove_colors_tool_qt.py::RemoveColorsViewerMixin.
-        self.remove_colors_value_by_history_index: dict[tuple[int, int], int] = {}
-
-        # Qualité JPEG cible commitée par la visionneuse (outil "compression"
-        # de la barre d'outils flottante), indexée par
-        # history_index APRÈS le commit — même principe et même durée de vie
-        # que sharpness_value_by_history_index ci-dessus. Contrairement à
-        # saturation/remove_colors, RELUE pour resynchroniser le slider (comme
-        # sharpness/brightness) : le slider ne revient PAS à une valeur fixe
-        # après un commit, mais à la qualité JPEG RÉELLE de l'image après
-        # recompression (detect_jpeg_quality(entry['bytes']), voir
-        # modules/qt/compression_tool_qt.py::_reset_compression_preview) — ce
-        # dict mémorise cette valeur détectée pour ne pas avoir à rouvrir/
-        # redécoder les bytes à chaque resynchronisation.
+        # Qualité choisie dans l'outil "compression" de la visionneuse, pour
+        # rouvrir la réglette sur elle : clé = tool_value_key(idx) au point
+        # d'historique qui suit l'application, valeur = qualité CIBLE (celle
+        # qu'on relirait dans l'image est bornée, voir detect_jpeg_quality).
+        # Sur state, pas sur ImageViewer : l'historique survit à la fermeture
+        # de la visionneuse, cette correspondance aussi. Voir
+        # compression_tool_qt.py::_reset_compression_preview.
         self.compression_value_by_history_index: dict[tuple[int, int], int] = {}
-
-        # Réglages de niveaux noir/blanc commités par la visionneuse (outil
-        # "levels" de la barre d'outils flottante), indexés par
-        # history_index APRÈS le commit — même principe et même durée de vie
-        # que sharpness_value_by_history_index ci-dessus, mais un tuple
-        # (threshold, black_point, gamma, white_point) puisque ce mode a 4
-        # contrôles indépendants (2 sliders + gamma + seuil, plus 2 pipettes
-        # qui écrivent dans black_point/white_point sans valeur propre). RELUE
-        # pour resynchroniser les 4 contrôles (comme sharpness/brightness/
-        # compression) : ils restent sur la dernière valeur commitée, pas une
-        # valeur fixe. Voir modules/qt/levels_tool_qt.py::LevelsViewerMixin.
-        self.levels_value_by_history_index: dict[tuple[int, int], tuple[int, int, float, int]] = {}
 
         # Snapshot "avant premier changement" par page pour l'outil
         # "color_depth" de la barre d'outils flottante — clé = page_key(idx)
         # (jeton de la page, jamais sa position : après une suppression ou un
         # déplacement, la position désigne une autre page, qui recevrait les
-        # bytes d'origine de la première), valeur = bytes d'origine. Contrairement aux dicts
-        # *_value_by_history_index ci-dessus (indexés par (page, point
-        # d'historique), RESYNCHRONISÉS à chaque changement de page/undo-redo),
+        # bytes d'origine de la première), valeur = bytes d'origine.
+        # Contrairement à compression_value_by_history_index ci-dessus
+        # (indexé par (page, point d'historique)),
         # celui-ci n'est PAS dérivé de l'historique : il doit survivre à un
         # changement de page ET à un Ctrl+Z/Ctrl+Y pendant que l'outil est
-        # actif (sinon risque de confusion pour l'utilisateur). Capturé au
-        # premier clic sur une profondeur pour
+        # actif (sinon risque de confusion pour l'utilisateur). Capturé quand
+        # une profondeur est appliquée pour la première fois à
         # une page donnée, jamais écrasé tant qu'il existe (un enchaînement
         # 32->24->8 bits garde le TOUT premier snapshot) ; retiré uniquement
-        # quand "Restaurer l'original" est cliqué pour cette page. Sur state
-        # (pas sur ImageViewer) pour la même raison que les dicts ci-dessus :
+        # quand "Restaurer l'original" est appliqué à cette page. Sur state
+        # (pas sur ImageViewer) pour la même raison que le dict ci-dessus :
         # survivre à une fermeture/réouverture de la visionneuse tant que le
         # fichier reste ouvert. Voir modules/qt/color_depth_tool_qt.py.
         self.color_depth_original_bytes_by_page: dict[int, bytes] = {}
@@ -241,7 +167,7 @@ class AppState:
         # ne peut pas être retrouvé après coup en inspectant l'image — mémorisé
         # explicitement ici. Clé = page_key(idx), valeur = clé d'effet ('none' si
         # absent). Retiré (pop) en même temps que l'entrée ci-dessus quand
-        # "Restaurer l'original" est cliqué. Voir modules/qt/effects_tool_qt.py.
+        # "Restaurer l'original" est appliqué. Voir modules/qt/effects_tool_qt.py.
         self.effect_key_by_page: dict[int, str] = {}
 
         # Même mécanisme que color_depth_original_bytes_by_page ci-dessus,
@@ -469,7 +395,7 @@ class AppState:
         return entry_key(self.images_data[idx])
 
     def tool_value_key(self, idx):
-        """Clé des dicts *_value_by_history_index : (jeton de la page à la
+        """Clé de compression_value_by_history_index : (jeton de la page à la
         position `idx`, repère du point d'historique courant). Jamais
         (position, history_index) : la position désigne une autre page après
         une suppression ou un déplacement, et history_index un autre état
@@ -489,13 +415,7 @@ class AppState:
         crop_mask_px n'est pas concerné : exprimé en pixels absolus et non
         lié à une page précise, le masque de découpe mémorisé reste
         applicable d'un fichier à l'autre."""
-        self.sharpness_value_by_history_index.clear()
-        self.unsharp_value_by_history_index.clear()
-        self.brightness_value_by_history_index.clear()
-        self.saturation_value_by_history_index.clear()
-        self.remove_colors_value_by_history_index.clear()
         self.compression_value_by_history_index.clear()
-        self.levels_value_by_history_index.clear()
         self.color_depth_original_bytes_by_page.clear()
         self.effect_original_bytes_by_page.clear()
         self.effect_key_by_page.clear()

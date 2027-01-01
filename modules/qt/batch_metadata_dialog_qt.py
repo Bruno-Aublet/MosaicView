@@ -24,6 +24,7 @@ from modules.qt.archive_members import open_archive
 from modules.qt.archive_names import open_zip, read_zip_member
 from modules.qt.system_files import OnlySystemFilesError, system_files_of, system_files_of_zip
 from modules.qt.temp_files import exception_text
+from modules.qt.utils import breakable_path, wrap_to_width
 
 
 def _is_comicinfo_name(member_name):
@@ -111,11 +112,11 @@ class _MetadataConfirmDialog(AppWindowMixin, QDialog):
         btn_row = QHBoxLayout()
         btn_row.addStretch()
         self._start_btn = QPushButton()
-        self._start_btn.setFixedWidth(110)
+        self._start_btn.setMinimumWidth(110)
         self._start_btn.setDefault(True)
         self._start_btn.clicked.connect(self._on_start)
         self._cancel_btn = QPushButton()
-        self._cancel_btn.setFixedWidth(110)
+        self._cancel_btn.setMinimumWidth(110)
         self._cancel_btn.clicked.connect(self._on_cancel)
         btn_row.addWidget(self._start_btn)
         btn_row.addSpacing(16)
@@ -141,14 +142,10 @@ class _MetadataConfirmDialog(AppWindowMixin, QDialog):
             f"QPushButton:hover {{ background: {theme['separator']}; }}"
         )
 
-        display_dir = self._dirs[0] if len(self._dirs) == 1 else ", ".join(self._dirs)
-        if len(display_dir) > 60:
-            display_dir = "..." + display_dir[-57:]
-
         self._msg_lbl.setText(
             _("dialogs.batch_metadata.confirm_message").format(
                 count=len(self._files),
-                directory=display_dir,
+                directory=breakable_path(", ".join(self._dirs)),
             ) + "\n\n" + _("dialogs.system_files.note_metadata")
         )
         self._msg_lbl.setFont(font)
@@ -158,8 +155,12 @@ class _MetadataConfirmDialog(AppWindowMixin, QDialog):
         self._warn_lbl.setFont(font9)
         self._warn_lbl.setStyleSheet("color: rgb(220,0,0); font-style: italic;")
 
-        self._chk.setText(_("dialogs.batch_metadata.checkbox_permanent_delete"))
-        self._chk.setFont(font9)
+        # Place de la case et de sa marge déduite de la largeur de la fenêtre
+        for chk, key in ((self._chk, "checkbox_permanent_delete"),
+                         (self._chk_skip, "checkbox_skip_existing")):
+            chk.setFont(font9)
+            chk.setText(wrap_to_width(_(f"dialogs.batch_metadata.{key}"), chk.fontMetrics(),
+                                      self.width() - 70))
 
         if self._no_trash_count:
             # Avertissement non bloquant : couleur du texte, gras italique
@@ -171,9 +172,6 @@ class _MetadataConfirmDialog(AppWindowMixin, QDialog):
             self._trash_lbl.setText(_("messages.trash.batch_permanent",
                                       count=self._no_trash_count, total=len(self._converted)))
             self._trash_lbl.setMinimumHeight(self._trash_lbl.heightForWidth(self.width() - 40))
-
-        self._chk_skip.setText(_("dialogs.batch_metadata.checkbox_skip_existing"))
-        self._chk_skip.setFont(font9)
 
         self._start_btn.setText(_("dialogs.batch_metadata.start_button"))
         self._start_btn.setFont(font)
@@ -1594,8 +1592,10 @@ class _MetadataSummaryDialog(AppWindowMixin, QDialog):
             else:
                 err_txt = html.escape(system_text)
             lp = d["log_path"]
-            self._log_lbl.setText(f'<a href="file:///{html.escape(lp, quote=True)}">'
-                                  f'{err_txt} — {see_log}</a>')
+            # Couleur dans la balise : celle de la feuille de style du libellé
+            # ne vaut pas pour un lien, illisible sur le thème sombre
+            self._log_lbl.setText(f'<a href="file:///{html.escape(lp, quote=True)}" '
+                                  f'style="color:#4A9EFF;">{err_txt} — {see_log}</a>')
             self._log_lbl.setFont(font)
 
         self._ok_btn.setText(_("buttons.ok"))
@@ -1651,11 +1651,11 @@ class _CancelConfirmDialog(AppWindowMixin, QDialog):
         btn_row = QHBoxLayout()
         btn_row.addStretch()
         self._continue_btn = QPushButton()
-        self._continue_btn.setFixedWidth(140)
+        self._continue_btn.setMinimumWidth(140)
         self._continue_btn.setDefault(True)
         self._continue_btn.clicked.connect(self._on_continue)
         self._stop_btn = QPushButton()
-        self._stop_btn.setFixedWidth(140)
+        self._stop_btn.setMinimumWidth(140)
         self._stop_btn.clicked.connect(self._on_stop)
         btn_row.addWidget(self._continue_btn)
         btn_row.addSpacing(16)

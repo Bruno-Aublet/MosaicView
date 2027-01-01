@@ -101,7 +101,10 @@ class _BitDepthWarning(QLabel):
         self.adjustSize()
         canvas = self._viewer._canvas
         x = (canvas.width() - self.width()) // 2
-        y = canvas.height() - self.height() - 12
+        # En comparaison, au bas des cadres : sous eux, il cacherait le poids
+        # des pages et le rappel des gestes
+        _x, top, _width, height = canvas.page_area()
+        y = top + height - self.height() - 12
         self.move(max(0, x), max(0, y))
 
     def mousePressEvent(self, event):

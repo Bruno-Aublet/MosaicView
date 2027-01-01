@@ -4,6 +4,8 @@ Vérifié, sur de vraies BD :
 - la page « Après » est exactement celle que la commande écrirait ;
 - la page montrée en premier est la plus lourde, la première si un poids manque ;
 - une page légère, animée ou impossible à alléger est annoncée telle quelle ;
+- pour « Nettoyer et alléger les BD », la page montrée en premier n'est ni un tag
+  ni une page de dimensions inhabituelles, annoncés comme tels ;
 - aucun fichier ouvert ni modifié entre deux pages, aucune entrée du document
   touchée.
 """
@@ -21,10 +23,13 @@ from modules.qt.archive_names import IMAGE_EXTS
 from modules.qt.converted_cbz import write_cbz
 from modules.qt.entries import create_entry
 from modules.qt.image_ops import convert_image_data
-from modules.qt.page_preview import (COMPRESSED, FAILED, LIGHT, NOT_COMPRESSED, TOO_HEAVY,
-                                     UNCHANGED, ComicPages, DocumentPages, PageQuality,
-                                     PreviewError, PreviewStopped, _heaviest, _sample,
-                                     size_change_text)
+from modules.qt.page_cleaning import CleaningSteps, clean_cbz_pages
+from modules.qt.page_multiples import WIDTH
+from modules.qt.page_preview import (COMPRESSED, FAILED, LIGHT, NOT_COMPRESSED, SMALL, TAG,
+                                     TOO_HEAVY, UNCHANGED, UNUSUAL, CleanedPages, ComicPages,
+                                     DocumentPages, PageQuality, PreviewError, PreviewStopped,
+                                     _heaviest, _sample, size_change_text)
+from modules.qt.page_tags import TagIndex
 from modules.qt.page_weight import compress_cbz_pages
 from modules.qt.target_size import convert_page_to_target
 
@@ -145,6 +150,55 @@ def test_reading_the_sample_can_be_abandoned(tmp_path):
     source.open()
     with pytest.raises(PreviewStopped):
         source.compress(source.read(1), LIMIT, never)
+
+
+def cleaned(path, tags=(), dimension=150, detect=True):
+    steps = CleaningSteps(None, dimension, WIDTH, detect)
+    return CleanedPages(str(path), find_reference, never, steps,
+                        lambda: TagIndex(tags) if tags else None)
+
+
+CLEANED_TAG = encoded(noisy((800, 900), 9), "PNG")
+UNUSUAL_PAGE = encoded(noisy((900, 450), 8), "PNG")
+CLEANED_PAGES = [("p0.png", CLEANED_TAG), ("p1.png", encoded(Image.new("RGB", (100, 150)), "PNG")),
+                 *((f"p{n}.jpg", encoded(noisy(seed=n), "JPEG", quality=95)) for n in range(2, 6)),
+                 ("p6.png", UNUSUAL_PAGE)]
+
+
+def test_first_cleaned_page_is_neither_a_tag_nor_unusual(tmp_path):
+    path = make_cbz(tmp_path / "a.cbz", CLEANED_PAGES)
+    sizes = [len(data) for _name, data in CLEANED_PAGES]
+    usual = max(range(2, 6), key=sizes.__getitem__)
+    assert sizes.index(max(sizes)) == 0
+    assert cleaned(path, [CLEANED_TAG]).open() == (7, usual)
+    # Sans détection des pages multiples, aucune page n'est inhabituelle
+    assert cleaned(path, [CLEANED_TAG], detect=False).open() == (7, 6)
+    # Que des pages inhabituelles ou des tags : la plus lourde, tags à part
+    with_tag = make_cbz(tmp_path / "b.cbz", [CLEANED_PAGES[0], CLEANED_PAGES[1]])
+    assert cleaned(with_tag, [CLEANED_TAG]).open() == (2, 1)
+    only_tags = make_cbz(tmp_path / "c.cbz", CLEANED_PAGES[:1])
+    assert cleaned(only_tags, [CLEANED_TAG]).open() == (1, 0)
+
+
+def test_cleaned_pages_are_what_the_batch_writes(tmp_path):
+    path = make_cbz(tmp_path / "a.cbz", CLEANED_PAGES[:-1])
+    source = cleaned(path, [CLEANED_TAG])
+    count, _first = source.open()
+    results = [source.compress(source.read(i), LIMIT, never) for i in range(count)]
+    assert [r.outcome for r in results] == [TAG, SMALL] + [COMPRESSED] * 4
+    clean_cbz_pages(path, CleaningSteps(TagIndex([CLEANED_TAG]), 150, WIDTH, True, LIMIT),
+                    find_reference, write_cbz, permanent=True)
+    with zipfile.ZipFile(path) as z:
+        assert [z.read(i) for i in z.infolist()] == [
+            r.data or data for r, (_name, data) in list(zip(results, CLEANED_PAGES))[1:]]
+
+
+def test_unusual_page_is_announced_without_a_result(tmp_path):
+    path = make_cbz(tmp_path / "a.cbz", CLEANED_PAGES)
+    source = cleaned(path)
+    source.open()
+    result = source.compress(source.read(6), LIMIT, never)
+    assert result.outcome == UNUSUAL and result.data is None
 
 
 def test_document_pages_like_the_command():

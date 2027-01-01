@@ -228,6 +228,52 @@ def test_jpeg_keeps_the_subsampling_of_the_original_page():
     assert JpegImagePlugin.get_sampling(out) == 0
 
 
+def tables_of(data):
+    img = Image.open(io.BytesIO(data))
+    return [list(img.quantization[layer[3]]) for layer in img.layer]
+
+
+# Tables qui ne sont celles d'aucune qualité standard, comme en écrivent
+# beaucoup de logiciels
+LUMA, CHROMA = [10] * 32 + [12] * 32, [11] * 16 + [20] * 48
+
+
+@pytest.mark.parametrize("tables", [[LUMA, CHROMA], [LUMA], [[300] * 64, [400] * 64]])
+def test_jpeg_page_is_written_with_its_own_compression(tables):
+    """Avec une qualité estimée, une page réduite pouvait devenir plus lourde
+    que l'original."""
+    source = encoded(Image.new("RGB", (16, 16), (200, 10, 10)), "JPEG", qtables=tables,
+                     progressive=True)
+    once = encode_page(Image.new("RGB", (16, 16), (10, 200, 10)), "JPEG", source)
+    assert tables_of(once) == tables_of(source) == [tables[0], tables[-1], tables[-1]]
+    twice = encode_page(Image.new("RGB", (16, 16)), "JPEG", once)
+    assert tables_of(twice) == tables_of(source)
+
+
+@pytest.mark.parametrize("mode, components", [("L", 1), ("CMYK", 4)])
+def test_page_that_becomes_gray_or_cmyk_never_takes_the_color_table(mode, components):
+    source = encoded(Image.new("RGB", (16, 16)), "JPEG", qtables=[LUMA, CHROMA])
+    data = encode_page(Image.new(mode, (16, 16)), "JPEG", source)
+    assert tables_of(data) == [LUMA] * components
+
+
+def test_gray_page_that_becomes_colored_keeps_its_compression():
+    source = encoded(Image.new("L", (16, 16)), "JPEG", qtables=[LUMA])
+    assert tables_of(encode_page(Image.new("RGB", (16, 16)), "JPEG", source)) == [LUMA] * 3
+
+
+def test_chosen_quality_wins_over_the_compression_of_the_page():
+    source = encoded(Image.new("RGB", (16, 16)), "JPEG", qtables=[LUMA, CHROMA])
+    data = encode_page(Image.new("RGB", (16, 16)), "JPEG", source, quality=60)
+    assert tables_of(data) == tables_of(encoded(Image.new("RGB", (16, 16)), "JPEG", quality=60))
+
+
+def test_page_that_was_not_a_jpeg_is_written_at_quality_95():
+    source = encoded(Image.new("RGB", (16, 16)), "PNG")
+    data = encode_page(Image.new("RGB", (16, 16)), "JPEG", source)
+    assert tables_of(data) == tables_of(encoded(Image.new("RGB", (16, 16)), "JPEG", quality=95))
+
+
 def test_explicit_subsampling_and_quality_are_used():
     from PIL import JpegImagePlugin
     data = encode_page(Image.new("RGB", (16, 16)), "JPEG", quality=100, subsampling=0)

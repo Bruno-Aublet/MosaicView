@@ -80,7 +80,8 @@ def _section_text(content_key):
 # Textes dont la deuxième ligne est un avertissement, affiché en gras et en
 # rouge. La ligne est repérée par sa position : aucun mot n'est commun à toutes
 # les langues.
-_WARNING_TEXTS = ("help.batch_page_tags_content", "help.batch_page_weight_content")
+_WARNING_TEXTS = ("help.batch_page_tags_content", "help.batch_page_size_content",
+                  "help.batch_page_weight_content")
 _WARNING_LINE = 1
 
 
@@ -641,7 +642,8 @@ class _HelpDialog(AppWindowMixin, QDialog):
             ("help.bookmarks",            "help.bookmarks_content"),
             ("help.straighten",           "help.straighten_content"),
             ("help.macro",                "help.macro_content"),
-            ("help.resize_pages",         "help.resize_pages_content"),
+            ("help.resize_pages",         ("help.resize_pages_content",
+                                           "help.resize_pages_questions_content")),
             ("help.convert_pages",        ("help.convert_pages_content", "help.page_preview_content")),
             ("help.join_pages",           "help.join_pages_content"),
             ("help.split_pages",          "help.split_pages_content"),
@@ -650,6 +652,8 @@ class _HelpDialog(AppWindowMixin, QDialog):
                                            "help.batch_all_content",
                                            "help.system_files_content",
                                            "help.batch_extensions_content")),
+            ("menu.batch_page_clean",     ("help.batch_page_clean_content", "help.system_files_content")),
+            ("menu.batch_page_size",      ("help.batch_page_size_content", "help.system_files_content")),
             ("menu.batch_page_weight",    ("help.batch_page_weight_content", "help.system_files_content",
                                            "help.page_preview_content")),
             ("dialogs.page_tags.window_title", ("help.batch_page_tags_content", "help.system_files_content")),

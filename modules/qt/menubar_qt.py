@@ -217,7 +217,14 @@ def _populate_file_menu(menu: QMenu, callbacks: dict):
     # Conversion en lot — actif seulement si canvas vide
     canvas_empty = not st.current_file and not st.images_data
     batch_menu = _add_submenu(menu, _("menu.batch_convert"), enabled=canvas_empty)
-    _add_action(batch_menu, _("menu.batch_all_to_cbz"), callbacks.get("batch_convert_all_to_cbz"))
+    # Groupages en tête et en gras : chacun enchaîne plusieurs des commandes
+    # listées dessous
+    for group in (
+            _add_action(batch_menu, _("menu.batch_all_to_cbz"),
+                        callbacks.get("batch_convert_all_to_cbz")),
+            _add_action(batch_menu, _("menu.batch_page_clean"),
+                        callbacks.get("batch_clean_comics"))):
+        group.setFont(_get_current_font(9, bold=True))
     batch_menu.addSeparator()
     # Même ordre que la fenêtre des traitements par lot (batch_drop_dialog_qt)
     _add_action(batch_menu, _("menu.batch_check_extensions"), callbacks.get("batch_check_extensions"))
@@ -230,7 +237,9 @@ def _populate_file_menu(menu: QMenu, callbacks: dict):
     _add_action(batch_menu, _("menu.batch_img_to_cbz"), callbacks.get("batch_convert_img_to_cbz"))
     batch_menu.addSeparator()
     _add_action(batch_menu, _("menu.batch_recompress"), callbacks.get("batch_recompress_cbz"))
+    batch_menu.addSeparator()
     _add_action(batch_menu, _("menu.batch_page_tags"), callbacks.get("batch_remove_tags"))
+    _add_action(batch_menu, _("menu.batch_page_size"), callbacks.get("batch_resize_pages"))
     _add_action(batch_menu, _("menu.batch_page_weight"), callbacks.get("batch_compress_pages"))
     menu.addSeparator()
 

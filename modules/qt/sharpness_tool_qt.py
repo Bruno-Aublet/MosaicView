@@ -2,30 +2,18 @@
 modules/qt/sharpness_tool_qt.py — Outil "netteté" (sharpness) de la barre
 d'outils flottante de la visionneuse principale (image_viewer_qt.py).
 
-Fusion progressive des visionneuses : ce module contient toute la logique propre à l'outil
-"sharpness" — état + preview live (mixin SharpnessCanvasMixin, hérité par
-_ViewerCanvas), commit de l'ajustement dans l'historique du panneau (mixin
-SharpnessViewerMixin, hérité par ImageViewer), et le panneau flottant de la
-réglette (_SharpnessOptionsPanel). image_viewer_qt.py ne fait qu'hériter de ces
-deux mixins et brancher l'icône de la barre d'outils — voir CLAUDE.md règle
-"ne jamais migrer le code d'un outil dans image_viewer_qt.py".
+Ce module contient toute la logique propre à l'outil "sharpness" : commit de
+l'ajustement dans l'historique du panneau (mixin SharpnessViewerMixin, hérité
+par ImageViewer) et panneaux flottants des réglettes (_SharpnessOptionsPanel,
+_UnsharpOptionsPanel). image_viewer_qt.py ne fait qu'hériter des mixins et
+brancher l'icône de la barre d'outils — voir CLAUDE.md, règle "ne jamais
+migrer le code d'un outil dans image_viewer_qt.py".
 
-Contrairement au crop/straighten/clone/texte, cet outil n'a AUCUN overlay
-interactif ni geste souris sur le canvas : c'est une réglette avec preview
-temps réel. SharpnessCanvasMixin reste donc volontairement minimal (pas de mousePress/
-Move/Release à gérer, pas de paint_* à appeler depuis paintEvent).
-
-PAS de bouton "Valider" pour cet outil : le preview PIL n'est visible que PENDANT le
-déplacement du slider (valueChanged) ; au relâchement du clic
-(sliderReleased), la netteté est commitée automatiquement dans entry['bytes']
-(perform_sharpness) et devient sa propre entrée d'historique — même principe
-que le clonage (clone_tool_qt.py::CloneViewerMixin._on_clone_paint_end), pas
-de notion de "travail non validé" à conserver entre deux affichages : il n'y
-a plus jamais d'état intermédiaire à committer plus tard, contrairement au
-crop/straighten/texte. Conséquence : pas de contribution à
-ImageViewer._has_unvalidated_work(), pas de _sharpness_by_page, pas de
-persistance/reset spécifique au changement de page au-delà de la remise à
-zéro du slider lui-même.
+**Comparaison avant / après** (viewer_compare_qt.py) : l'outil coupe la zone
+d'affichage en deux. Le réglage n'est appliqué à la page qu'au clic sur
+« Appliquer » (_apply_sharpness), depuis la page telle qu'elle est. Les
+réglettes partent toujours du réglage neutre : celui d'une page déjà traitée,
+réaffiché, serait appliqué une seconde fois.
 
 Icône bi-mode sharpness/unsharp : clic
 droit bascule state.sharpness_mode (0=sharpness, 1=unsharp), persisté comme
@@ -35,16 +23,11 @@ panel_widget.py::_set_sharpness_mode). Contrairement à l'icône straighten
 (BTN_Sharpness.png / BTN_Unsharp.png) — voir _ToolButton.set_icon_filename
 dans viewer_toolbar_qt.py.
 
-Le mode unsharp (1) est implémenté sur le même principe que sharpness :
-_UnsharpOptionsPanel (3 réglettes radius/percent/threshold au lieu d'une
-seule) + SharpnessViewerMixin._update_unsharp_preview()/perform_unsharp()/
-_reset_unsharp_preview(), mêmes points de commit (sliderReleased/
-editingFinished), même réutilisation de apply_adjustments()/
-apply_image_adjustments() (unsharp_radius/unsharp_percent/unsharp_threshold
-déjà supportés par ces fonctions, aucune formule PIL dupliquée ici — voir
-skill adjust-sharpness). self._sharpness_preview_img (ImageViewer) reste le
-SEUL champ de preview pour les deux modes : un seul outil actif à la fois,
-donc jamais besoin d'un preview sharpness ET unsharp simultané.
+Les deux modes sont un seul outil pour la comparaison : _sharpness_settings,
+_apply_sharpness et _ViewerToolbar._current_sharpness_panel choisissent selon
+le mode. Basculer pendant une comparaison abandonne le réglage en attente
+(_ViewerToolbar._toggle_sharpness_mode). Les formules sont celles
+d'apply_adjustments (skill adjust-sharpness).
 """
 
 from PySide6.QtWidgets import QWidget, QLabel, QHBoxLayout, QFrame, QSlider, QSpinBox
@@ -68,13 +51,9 @@ class _SharpnessOptionsPanel(QWidget):
 
     Réglette ET spinbox synchronisées (même valeur, deux façons de la
     modifier — même principe que _CloneOptionsPanel._brush_slider/_brush_spin)
-    pour permettre un réglage fin ou une saisie manuelle au clavier. Pendant
-    le déplacement du slider (valueChanged) ou la frappe dans la spinbox :
-    preview PIL live sans toucher entry['bytes']. Commit réel via
-    SharpnessViewerMixin.perform_sharpness() au relâchement du slider
-    (sliderReleased) OU à la perte de focus/validation de la spinbox
-    (editingFinished) — puis les deux reviennent à 0. Pas de bouton "Valider"
-    pour cet outil (voir docstring de module).
+    pour permettre un réglage fin ou une saisie manuelle au clavier. Chaque
+    changement relance l'essai montré à droite (viewer_compare_qt.py), sans
+    toucher à la page : seul le bouton « Appliquer » la modifie.
     """
 
     _RANGE_MIN = -100
@@ -104,7 +83,6 @@ class _SharpnessOptionsPanel(QWidget):
         self._slider.setFixedWidth(160)
         self._slider.valueChanged.connect(self._on_slider_changed)
         self._slider.sliderPressed.connect(self._on_slider_pressed)
-        self._slider.sliderReleased.connect(self._on_slider_released)
         layout.addWidget(self._slider)
 
         self._spin = QSpinBox()
@@ -112,7 +90,6 @@ class _SharpnessOptionsPanel(QWidget):
         self._spin.setValue(0)
         self._spin.setFixedWidth(62)
         self._spin.valueChanged.connect(self._on_spin_changed)
-        self._spin.editingFinished.connect(self._on_spin_editing_finished)
         layout.addWidget(self._spin)
 
         self.hide()
@@ -203,9 +180,8 @@ class _SharpnessOptionsPanel(QWidget):
         self.set_value_silent(0)
 
     def set_value_silent(self, value: int):
-        """Positionne slider+spinbox sur value sans redéclencher preview ni
-        commit (blockSignals) — utilisé par reset() et par la restauration
-        après undo/redo (ImageViewer._refresh_after_undo_redo)."""
+        """Positionne slider+spinbox sur value sans lancer d'essai
+        (blockSignals) : réglage de départ, lecture de macro."""
         self._slider.blockSignals(True)
         self._slider.setValue(value)
         self._slider.blockSignals(False)
@@ -220,7 +196,7 @@ class _SharpnessOptionsPanel(QWidget):
             self._spin.blockSignals(True)
             self._spin.setValue(value)
             self._spin.blockSignals(False)
-        self._viewer._update_sharpness_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_slider_pressed(self):
         # QSlider capture la souris (grab) pendant tout le drag actif — Qt
@@ -231,24 +207,14 @@ class _SharpnessOptionsPanel(QWidget):
         # pleine manipulation du slider.
         self._viewer._toolbar.pause_hide()
 
-    def _on_slider_released(self):
-        self._viewer.perform_sharpness()
-        # Le grab de souris du slider se termine ici : si le curseur est
-        # encore visuellement sur le panneau, un enterEvent naturel a déjà dû
-        # se redéclencher entre-temps (ou le pause_hide() de _on_slider_pressed
-        # tient toujours) ; sinon, laisser le prochain leaveEvent réel relancer
-        # le timer normalement.
-
     def _on_spin_changed(self, value: int):
         self.value = value
         if self._slider.value() != value:
             self._slider.blockSignals(True)
             self._slider.setValue(value)
             self._slider.blockSignals(False)
-        self._viewer._update_sharpness_preview()
+        self._viewer._compare_setting_changed()
 
-    def _on_spin_editing_finished(self):
-        self._viewer.perform_sharpness()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -268,10 +234,8 @@ class _UnsharpOptionsPanel(QWidget):
     Bornes (skill adjust-sharpness) : radius stocké en dixièmes (slider int 5..50, exposé
     via la propriété radius = valeur/10.0 => 0.5..5.0, même pattern que
     gamma), percent 0..200, threshold 0..30. Réglette ET spinbox synchronisées
-    pour chacun des 3, même principe que _SharpnessOptionsPanel. Chaque
-    _on_*_changed régénère un seul preview PIL global via _update_unsharp_
-    preview() (les 3 valeurs sont relues ensemble à chaque fois) : pas de
-    preview partiel par réglette.
+    pour chacun des 3, même principe que _SharpnessOptionsPanel : chaque
+    changement relance l'essai, qui relit les 3 valeurs ensemble.
     """
 
     _RADIUS_MIN, _RADIUS_MAX, _RADIUS_DEFAULT = 5, 50, 20    # /10.0 => 0.5..5.0, défaut 2.0
@@ -298,14 +262,12 @@ class _UnsharpOptionsPanel(QWidget):
         self._radius_slider.setFixedWidth(100)
         self._radius_slider.valueChanged.connect(self._on_radius_slider_changed)
         self._radius_slider.sliderPressed.connect(self._on_slider_pressed)
-        self._radius_slider.sliderReleased.connect(self._on_slider_released)
         layout.addWidget(self._radius_slider)
         self._radius_spin = QSpinBox()
         self._radius_spin.setRange(self._RADIUS_MIN, self._RADIUS_MAX)
         self._radius_spin.setValue(self._RADIUS_DEFAULT)
         self._radius_spin.setFixedWidth(50)
         self._radius_spin.valueChanged.connect(self._on_radius_spin_changed)
-        self._radius_spin.editingFinished.connect(self._on_editing_finished)
         layout.addWidget(self._radius_spin)
 
         self._sep1 = QFrame()
@@ -321,14 +283,12 @@ class _UnsharpOptionsPanel(QWidget):
         self._percent_slider.setFixedWidth(100)
         self._percent_slider.valueChanged.connect(self._on_percent_slider_changed)
         self._percent_slider.sliderPressed.connect(self._on_slider_pressed)
-        self._percent_slider.sliderReleased.connect(self._on_slider_released)
         layout.addWidget(self._percent_slider)
         self._percent_spin = QSpinBox()
         self._percent_spin.setRange(self._PERCENT_MIN, self._PERCENT_MAX)
         self._percent_spin.setValue(self._PERCENT_DEFAULT)
         self._percent_spin.setFixedWidth(58)
         self._percent_spin.valueChanged.connect(self._on_percent_spin_changed)
-        self._percent_spin.editingFinished.connect(self._on_editing_finished)
         layout.addWidget(self._percent_spin)
 
         self._sep2 = QFrame()
@@ -344,14 +304,12 @@ class _UnsharpOptionsPanel(QWidget):
         self._threshold_slider.setFixedWidth(100)
         self._threshold_slider.valueChanged.connect(self._on_threshold_slider_changed)
         self._threshold_slider.sliderPressed.connect(self._on_slider_pressed)
-        self._threshold_slider.sliderReleased.connect(self._on_slider_released)
         layout.addWidget(self._threshold_slider)
         self._threshold_spin = QSpinBox()
         self._threshold_spin.setRange(self._THRESHOLD_MIN, self._THRESHOLD_MAX)
         self._threshold_spin.setValue(self._THRESHOLD_DEFAULT)
         self._threshold_spin.setFixedWidth(50)
         self._threshold_spin.valueChanged.connect(self._on_threshold_spin_changed)
-        self._threshold_spin.editingFinished.connect(self._on_editing_finished)
         layout.addWidget(self._threshold_spin)
 
         self.hide()
@@ -454,9 +412,8 @@ class _UnsharpOptionsPanel(QWidget):
         self.set_values_silent(self._RADIUS_DEFAULT / 10.0, self._PERCENT_DEFAULT, self._THRESHOLD_DEFAULT)
 
     def set_values_silent(self, radius: float, percent: int, threshold: int):
-        """Positionne les 3 réglettes+spinboxes sans redéclencher preview ni
-        commit (blockSignals) — utilisé par reset() et par la restauration
-        après undo/redo (ImageViewer._refresh_after_undo_redo)."""
+        """Positionne les 3 réglettes+spinboxes sans lancer d'essai
+        (blockSignals) : réglage de départ, lecture de macro."""
         radius_slider_val = int(round(radius * 10))
         for widget, value in (
             (self._radius_slider, radius_slider_val), (self._radius_spin, radius_slider_val),
@@ -472,53 +429,48 @@ class _UnsharpOptionsPanel(QWidget):
             self._radius_spin.blockSignals(True)
             self._radius_spin.setValue(value)
             self._radius_spin.blockSignals(False)
-        self._viewer._update_unsharp_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_radius_spin_changed(self, value: int):
         if self._radius_slider.value() != value:
             self._radius_slider.blockSignals(True)
             self._radius_slider.setValue(value)
             self._radius_slider.blockSignals(False)
-        self._viewer._update_unsharp_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_percent_slider_changed(self, value: int):
         if self._percent_spin.value() != value:
             self._percent_spin.blockSignals(True)
             self._percent_spin.setValue(value)
             self._percent_spin.blockSignals(False)
-        self._viewer._update_unsharp_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_percent_spin_changed(self, value: int):
         if self._percent_slider.value() != value:
             self._percent_slider.blockSignals(True)
             self._percent_slider.setValue(value)
             self._percent_slider.blockSignals(False)
-        self._viewer._update_unsharp_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_threshold_slider_changed(self, value: int):
         if self._threshold_spin.value() != value:
             self._threshold_spin.blockSignals(True)
             self._threshold_spin.setValue(value)
             self._threshold_spin.blockSignals(False)
-        self._viewer._update_unsharp_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_threshold_spin_changed(self, value: int):
         if self._threshold_slider.value() != value:
             self._threshold_slider.blockSignals(True)
             self._threshold_slider.setValue(value)
             self._threshold_slider.blockSignals(False)
-        self._viewer._update_unsharp_preview()
+        self._viewer._compare_setting_changed()
 
     def _on_slider_pressed(self):
         # Même piège que _SharpnessOptionsPanel._on_slider_pressed (grab de
         # souris pendant le drag actif d'un QSlider) — voir sa docstring.
         self._viewer._toolbar.pause_hide()
 
-    def _on_slider_released(self):
-        self._viewer.perform_unsharp()
-
-    def _on_editing_finished(self):
-        self._viewer.perform_unsharp()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -534,8 +486,8 @@ class SharpnessCanvasMixin:
     cet outil n'a aucun overlay dessiné sur le canvas ni aucun geste souris à
     intercepter (mousePress/Move/ReleaseEvent de _ViewerCanvas n'ont donc
     aucune branche "sharpness" à ajouter) — le réglage se fait entièrement via
-    la réglette du panneau flottant (_SharpnessOptionsPanel), le preview via
-    le pixmap affiché normalement par ImageViewer.display_image().
+    les réglettes du panneau flottant, et la zone coupée en deux par
+    CompareCanvasMixin (viewer_compare_qt.py).
     """
 
     def _init_adjustments_state(self):
@@ -543,7 +495,7 @@ class SharpnessCanvasMixin:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Mixin viewer — preview live + commit dans l'historique du panneau (hérité par ImageViewer)
+# Mixin viewer — réglages à essayer + commit dans l'historique du panneau (hérité par ImageViewer)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class SharpnessViewerMixin:
@@ -554,59 +506,30 @@ class SharpnessViewerMixin:
     self.current_idx, self._toolbar (avec _sharpness_panel).
     """
 
-    def _update_sharpness_preview(self):
-        """Régénère le pixmap affiché avec la valeur courante de la réglette,
-        SANS toucher entry['bytes'] — réutilise apply_adjustments() pour ne
-        pas dupliquer la formule PIL (asymétrie ImageEnhance.Sharpness/
-        GaussianBlur documentée dans le skill adjust-sharpness).
-
-        Le résultat est stocké dans self._sharpness_preview_img : _display_
-        single_page (image_viewer_qt.py) l'utilise à la place de
-        ensure_image_loaded(entry) quand il est défini pour la page courante
-        — évite de dupliquer ici tout le calcul de zoom/offset/checkerboard
-        déjà fait par _display_single_page. Purement visuel pendant le drag :
-        perform_sharpness() (appelée au relâchement) recharge de toute façon
-        entry['bytes'] depuis zéro, donc ce cache n'a pas besoin d'être
-        cohérent au-delà de l'aperçu affiché."""
-        from modules.qt import state as _state_module
-        from modules.qt.image_processing_qt import apply_adjustments
-
+    def _sharpness_settings(self):
+        """Réglages à essayer dans le mode courant (viewer_compare_qt.py) ;
+        None s'ils ne changent rien : valeur 0, ou intensité 0 pour l'Unsharp
+        Mask, dont le rayon et le seuil sont alors sans effet."""
+        if self._toolbar._sharpness_mode() == 1:
+            panel = self._toolbar._unsharp_panel
+            if panel.percent == 0:
+                return None
+            return {'unsharp_radius': panel.radius, 'unsharp_percent': panel.percent,
+                    'unsharp_threshold': panel.threshold}
         value = self._toolbar._sharpness_panel.value
-        if value == 0:
-            self._sharpness_preview_img = None
-            self.display_image(keep_crop_rect=True)
-            return
+        return None if value == 0 else {'sharpness': value}
 
-        state = self.callbacks.get('state') or _state_module.state
-        entry = state.images_data[self.current_idx]
-        if not entry.get('bytes'):
-            return
-
-        from modules.qt.entries import open_page_image
-        original = open_page_image(entry['bytes'])
-        self._sharpness_preview_img = apply_adjustments(
-            original.copy(), {'sharpness': value}, for_preview=True)
-        self.display_image(keep_crop_rect=True)
+    def _apply_sharpness(self):
+        """Bouton « Appliquer » : réglage du mode courant."""
+        if self._toolbar._sharpness_mode() == 1:
+            return self.perform_unsharp()
+        return self.perform_sharpness()
 
     def perform_sharpness(self, skip_history: bool = False):
-        """skip_history : propagé à apply_image_adjustments().
-
-        Relâchement du slider : commit réel de la netteté dans
-        entry['bytes'] (pattern skill apply-image-operation, variante A
-        complète) — réutilise apply_image_adjustments() (image_processing_qt.py).
-        Devient sa propre entrée d'historique,
-        comme un coup de tampon de clonage (pas de bouton "Valider" séparé,
-        voir docstring de module).
-
-        Le slider/spinbox NE revient PAS à 0 après ce commit : il reste sur
-        la valeur qui vient d'être appliquée, pour rester une indication
-        visuelle de l'ajustement en cours plutôt que de donner l'impression
-        que le réglage a été perdu alors que l'image a bien changé. Un
-        nouveau geste sur le slider après ce commit applique un ajustement
-        ADDITIONNEL par-dessus l'image déjà modifiée (le calcul PIL repart de
-        entry['bytes'] courant à chaque fois, pas d'un état "absolu"
-        mémorisé) — cohérent avec le fait qu'aucune valeur "totale"
-        fiable n'existe une fois les pixels réellement modifiés."""
+        """Applique la netteté du panneau à la page (bouton « Appliquer », ou
+        lecture de macro) et rend vrai si c'est fait. Pattern du skill
+        apply-image-operation, par apply_image_adjustments(), qui reçoit
+        skip_history."""
         from modules.qt import state as _state_module
         from modules.qt.image_processing_qt import apply_image_adjustments
         from modules.qt.dialogs_qt import MsgDialog
@@ -614,7 +537,7 @@ class SharpnessViewerMixin:
         panel = self._toolbar._sharpness_panel
         value = panel.value
         if value == 0:
-            return
+            return False
 
         state = self.callbacks.get('state') or _state_module.state
         canvas = self.callbacks.get("canvas")
@@ -623,16 +546,6 @@ class SharpnessViewerMixin:
             entry = state.images_data[self.current_idx]
             apply_image_adjustments([entry], {'sharpness': value}, callbacks=self.callbacks,
                                      skip_history=skip_history, raise_errors=True)
-
-            # apply_image_adjustments() vient de faire save_state(force=True)
-            # en interne : state.history_index pointe maintenant sur CE
-            # commit. Mémorisé sur state (PAS sur self/ImageViewer, voir
-            # state.py) pour réafficher la bonne valeur sur le slider si un
-            # undo/redo retombe pile sur ce point d'historique — y compris
-            # après une fermeture/réouverture de la visionneuse, puisque
-            # l'historique lui-même survit à la fenêtre (voir
-            # ImageViewer._refresh_after_undo_redo).
-            state.sharpness_value_by_history_index[state.tool_value_key(self.current_idx)] = value
 
             real_idx = entry.get("_real_idx")
             if canvas is not None and real_idx is not None:
@@ -673,77 +586,15 @@ class SharpnessViewerMixin:
             return False
 
     def _reset_sharpness_preview(self):
-        """Annule le preview visuel en cours (drag non relâché) et
-        resynchronise le slider/spinbox sur la page COURANTE (self.
-        current_idx, potentiellement déjà mise à jour par l'appelant en cas
-        de changement de page) — appelé au changement de page, à la
-        désélection de l'outil, et après undo/redo (_refresh_after_undo_redo).
-
-        Il ne peut jamais y avoir de valeur "en attente" à committer (le
-        relâchement du slider commit déjà tout, voir perform_sharpness), mais
-        le slider doit refléter la dernière valeur RÉELLEMENT commitée sur la
-        page affichée, pas systématiquement 0 : state.
-        sharpness_value_by_history_index (voir state.py) retrouve cette
-        valeur si un commit sharpness existe pour (page, point d'historique)
-        courants, sinon 0 (page jamais ajustée à ce point d'historique).
-
-        Resynchronise aussi le panneau unsharp (_reset_unsharp_preview) dans
-        le même mouvement : les deux modes partagent ce seul point d'entrée
-        (tous les appelants existants — changement de page, désélection
-        d'outil, undo/redo — doivent resynchroniser les deux, pas seulement
-        le mode actif au moment de l'appel, sinon l'autre panneau resterait
-        périmé au prochain basculement de mode)."""
-        from modules.qt import state as _state_module
-        self._sharpness_preview_img = None
-        state = self.callbacks.get('state') or _state_module.state
-        value = state.sharpness_value_by_history_index.get(
-            state.tool_value_key(self.current_idx), 0)
-        self._toolbar._sharpness_panel.set_value_silent(value)
-        self._reset_unsharp_preview()
+        """Réglage neutre, dans les deux modes : l'autre panneau resterait
+        sinon sur un réglage abandonné à la prochaine bascule."""
+        self._toolbar._sharpness_panel.reset()
+        self._toolbar._unsharp_panel.reset()
 
     # ── Netteté adaptative (Unsharp Mask) — même pattern que sharpness ──────────
 
-    def _update_unsharp_preview(self):
-        """Équivalent de _update_sharpness_preview() pour les 3 réglettes
-        unsharp — même self._sharpness_preview_img (un seul champ de preview,
-        un seul outil actif à la fois, voir docstring de module). Le filtre
-        Unsharp Mask ne s'active que si percent > 0 (voir apply_adjustments,
-        skill adjust-sharpness) : à percent == 0, pas d'effet visible même si
-        radius/threshold ont bougé, comportement PIL attendu, pas un bug."""
-        from modules.qt import state as _state_module
-        from modules.qt.image_processing_qt import apply_adjustments
-
-        panel = self._toolbar._unsharp_panel
-        if panel.percent == 0:
-            self._sharpness_preview_img = None
-            self.display_image(keep_crop_rect=True)
-            return
-
-        state = self.callbacks.get('state') or _state_module.state
-        entry = state.images_data[self.current_idx]
-        if not entry.get('bytes'):
-            return
-
-        from modules.qt.entries import open_page_image
-        original = open_page_image(entry['bytes'])
-        self._sharpness_preview_img = apply_adjustments(
-            original.copy(),
-            {
-                'unsharp_radius': panel.radius,
-                'unsharp_percent': panel.percent,
-                'unsharp_threshold': panel.threshold,
-            },
-            for_preview=True)
-        self.display_image(keep_crop_rect=True)
-
     def perform_unsharp(self, skip_history: bool = False):
-        """skip_history : propagé à apply_image_adjustments().
-
-        Équivalent de perform_sharpness() pour les 3 réglettes unsharp :
-        commit réel dans entry['bytes'] au relâchement d'un slider ou à la
-        validation d'une spinbox, réutilise apply_image_adjustments().
-        Les réglettes ne reviennent PAS à leurs valeurs par défaut après ce
-        commit, même raison que perform_sharpness()."""
+        """Équivalent de perform_sharpness() pour les 3 réglettes unsharp."""
         from modules.qt import state as _state_module
         from modules.qt.image_processing_qt import apply_image_adjustments
         from modules.qt.dialogs_qt import MsgDialog
@@ -751,7 +602,7 @@ class SharpnessViewerMixin:
         panel = self._toolbar._unsharp_panel
         radius, percent, threshold = panel.radius, panel.percent, panel.threshold
         if percent == 0:
-            return
+            return False
 
         state = self.callbacks.get('state') or _state_module.state
         canvas = self.callbacks.get("canvas")
@@ -763,12 +614,6 @@ class SharpnessViewerMixin:
                 'unsharp_percent': percent,
                 'unsharp_threshold': threshold,
             }, callbacks=self.callbacks, skip_history=skip_history, raise_errors=True)
-
-            # Même principe que perform_sharpness() : mémorisé sur state (PAS
-            # sur self/ImageViewer) pour survivre à une fermeture/réouverture
-            # de la visionneuse — voir state.py::unsharp_value_by_history_index.
-            state.unsharp_value_by_history_index[state.tool_value_key(self.current_idx)] = (
-                radius, percent, threshold)
 
             real_idx = entry.get("_real_idx")
             if canvas is not None and real_idx is not None:
@@ -808,21 +653,3 @@ class SharpnessViewerMixin:
                                 message_kwargs={"error": str(e)})
                 dlg.show_nonmodal()
             return False
-
-    def _reset_unsharp_preview(self):
-        """Équivalent de _reset_sharpness_preview() pour les 3 réglettes
-        unsharp — resynchronise sur la dernière valeur RÉELLEMENT commitée
-        pour (page, point d'historique) courants via state.
-        unsharp_value_by_history_index, sinon les valeurs par défaut (0.5..
-        5.0 défaut 2.0 / 0 / 3, aucun commit unsharp à ce point d'historique)."""
-        from modules.qt import state as _state_module
-        self._sharpness_preview_img = None
-        state = self.callbacks.get('state') or _state_module.state
-        values = state.unsharp_value_by_history_index.get(
-            state.tool_value_key(self.current_idx))
-        panel = self._toolbar._unsharp_panel
-        if values is None:
-            panel.reset()
-        else:
-            radius, percent, threshold = values
-            panel.set_values_silent(radius, percent, threshold)

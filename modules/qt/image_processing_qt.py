@@ -389,6 +389,43 @@ def compute_auto_levels(image_bytes):
 # Application réelle aux images de la mosaïque
 # ─────────────────────────────────────────────────────────────────────────────
 
+def adjust_entry(entry, settings):
+    """Applique les réglages à une page : bytes, et extension et nom si le
+    format doit changer. Sert aussi à l'essai montré par la comparaison avant /
+    après de la visionneuse, sur une copie de la page."""
+    from modules.qt.entries import save_image_to_bytes, open_page_image
+
+    original_ext = entry.get('extension', '').lower()
+    img = open_page_image(entry['bytes'])
+    img = apply_adjustments(img, dict(settings, original_ext=original_ext))
+
+    # JPEG (et ses synonymes JFIF/PJPEG/PJP) ne supporte pas RGBA, LA,
+    # P ni le mode 1 bit → force PNG
+    save_ext = original_ext
+    if img.mode in ('RGBA', 'LA', 'P', '1') and original_ext in ('.jpg', '.jpeg', '.jfif', '.pjpeg', '.pjp'):
+        save_ext = '.png'
+
+    encoded = img.info.pop(ENCODED_BYTES_KEY, None)
+    entry['img'] = img
+    entry['extension'] = save_ext
+    if encoded is not None and save_ext == original_ext:
+        entry['bytes'] = encoded
+        entry['img_width'], entry['img_height'] = img.size
+        entry['is_animated_image'] = False
+        entry['is_multipage_tiff'] = False
+    else:
+        entry['bytes'] = save_image_to_bytes(entry)
+    entry['img'] = None
+    if save_ext != original_ext:
+        base_name = os.path.splitext(entry.get('orig_name', ''))[0]
+        entry['orig_name'] = base_name + save_ext
+    entry['_thumbnail'] = None
+    entry['large_thumb_pil'] = None
+    entry['qt_pixmap_large'] = None
+    entry['qt_qimage_large'] = None
+    entry['_hash'] = None
+
+
 def apply_image_adjustments(selected_entries, settings, callbacks=None, skip_history=False,
                             raise_errors=False):
     """Applique les ajustements aux images sélectionnées et met à jour state.
@@ -407,8 +444,6 @@ def apply_image_adjustments(selected_entries, settings, callbacks=None, skip_his
     traitent une seule page et doivent retourner False sur un échec réel —
     sans quoi une lecture de macro compterait la page comme réussie.
     """
-    from modules.qt.entries import save_image_to_bytes, open_page_image
-
     callbacks  = callbacks or {}
     state      = callbacks.get('state') or _state_module.state
     save_state = callbacks.get('save_state')
@@ -427,38 +462,7 @@ def apply_image_adjustments(selected_entries, settings, callbacks=None, skip_his
                 if raise_errors:
                     raise ValueError(entry.get('orig_name', ''))
                 continue
-            settings_for_entry = dict(settings)
-            original_ext = entry.get('extension', '').lower()
-            settings_for_entry['original_ext'] = original_ext
-
-            img = open_page_image(entry['bytes'])
-            img = apply_adjustments(img, settings_for_entry)
-
-            # JPEG (et ses synonymes JFIF/PJPEG/PJP) ne supporte pas RGBA, LA,
-            # P ni le mode 1 bit → force PNG
-            save_ext = original_ext
-            if img.mode in ('RGBA', 'LA', 'P', '1') and original_ext in ('.jpg', '.jpeg', '.jfif', '.pjpeg', '.pjp'):
-                save_ext = '.png'
-
-            encoded = img.info.pop(ENCODED_BYTES_KEY, None)
-            entry['img'] = img
-            entry['extension'] = save_ext
-            if encoded is not None and save_ext == original_ext:
-                entry['bytes'] = encoded
-                entry['img_width'], entry['img_height'] = img.size
-                entry['is_animated_image'] = False
-                entry['is_multipage_tiff'] = False
-            else:
-                entry['bytes'] = save_image_to_bytes(entry)
-            entry['img'] = None
-            if save_ext != original_ext:
-                base_name = os.path.splitext(entry.get('orig_name', ''))[0]
-                entry['orig_name'] = base_name + save_ext
-            entry['_thumbnail'] = None
-            entry['large_thumb_pil'] = None
-            entry['qt_pixmap_large'] = None
-            entry['qt_qimage_large'] = None
-            entry['_hash'] = None
+            adjust_entry(entry, settings)
         except Exception:
             if raise_errors:
                 raise

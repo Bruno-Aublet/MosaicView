@@ -25,6 +25,7 @@ from modules.qt.entries import (
 )
 from modules.qt.dialogs_qt import MsgDialog, ConfirmYNDialog
 from modules.qt.page_detection import compute_reference_ratio
+from modules.qt.viewer_zoom import stepped_zoom, zoomed_start
 # Outils de la barre d'outils flottante — code dans leur propre module,
 # jamais dans ce fichier (CLAUDE.md, fusion progressive des visionneuses).
 from modules.qt.crop_tool_qt import CropCanvasMixin, CropViewerMixin
@@ -50,6 +51,7 @@ from modules.qt.color_depth_tool_qt import ColorDepthCanvasMixin, ColorDepthView
 from modules.qt.effects_tool_qt import EffectsCanvasMixin, EffectsViewerMixin
 from modules.qt.image_mode_tool_qt import ImageModeCanvasMixin, ImageModeViewerMixin
 from modules.qt.macro_tool_qt import MacroCanvasMixin, MacroViewerMixin
+from modules.qt.viewer_compare_qt import COMPARE_TOOLS, CompareCanvasMixin, CompareViewerMixin
 # La barre d'outils elle-même (composant transversal, pas un outil) — même
 # principe de séparation, voir viewer_toolbar_qt.py.
 from modules.qt.viewer_toolbar_qt import _ViewerToolbar
@@ -77,6 +79,15 @@ def _compose_on_checkerboard(img: Image.Image, tile: int = 16) -> Image.Image:
     img_rgba = to_screen_mode(img).convert("RGBA")
     bg.paste(img_rgba, (0, 0), img_rgba)
     return bg
+
+
+def pil_to_page_qimage(img: Image.Image) -> QImage:
+    """Image de page telle que la visionneuse la montre, damier sous la
+    transparence. Une QImage, qu'un worker peut créer."""
+    from modules.qt.mosaic_canvas import _pil_to_qimage
+    if img.mode in ('RGBA', 'LA') or 'transparency' in img.info:
+        img = _compose_on_checkerboard(img)
+    return _pil_to_qimage(img)
 
 
 class _ValidateButton(QPushButton):
@@ -165,7 +176,7 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
                      RemoveColorsCanvasMixin, CompressionCanvasMixin, LevelsCanvasMixin,
                      ShapeCanvasMixin, TransparencyCanvasMixin, ColorDepthCanvasMixin,
                      EffectsCanvasMixin, ImageModeCanvasMixin, PasteImageCanvasMixin,
-                     MacroCanvasMixin, QLabel):
+                     MacroCanvasMixin, CompareCanvasMixin, QLabel):
     """
     QLabel utilisé comme zone d'affichage de l'image.
     Gère :
@@ -206,6 +217,15 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
         self.display_offset_y = 0
         self.display_width    = 0
         self.display_height   = 0
+
+        # Image affichée, à sa résolution source, et sa version réduite avec
+        # soin à l'échelle du moment (None : pas encore faite)
+        self._current_pixmap: QPixmap | None = None
+        self._reduced_pixmap: QPixmap | None = None
+        self._reduce_timer = QTimer(self)
+        self._reduce_timer.setSingleShot(True)
+        self._reduce_timer.setInterval(self._REDUCE_DELAY_MS)
+        self._reduce_timer.timeout.connect(self.reduce_page)
 
         # Pan clic-droit
         self._pan_start: QPoint | None = None
@@ -256,6 +276,7 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
         self._init_image_mode_state()
         self._init_paste_image_state()
         self._init_macro_state()
+        self._init_compare_state()
 
     # Méthodes de l'outil "crop" (has_crop, clear_crop, _get_resize_mode...)
     # fournies par CropCanvasMixin (crop_tool_qt.py), de l'outil "straighten"
@@ -274,8 +295,8 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
         "straighten": "buttons.validate_straighten",
         "text": "buttons.validate_text",
         "shapes": "buttons.validate_shapes",
-        "transparency": "buttons.validate_transparency",
         "paste_image": "buttons.validate_paste_image",
+        **{tool: "buttons.apply" for tool in COMPARE_TOOLS},
     }
 
     # Bouton "Annuler" partagé : même liste d'outils que le bouton "Valider"
@@ -287,18 +308,17 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
         "straighten": "buttons.cancel_straighten",
         "text": "buttons.cancel_text",
         "shapes": "buttons.cancel_shapes",
-        "transparency": "buttons.cancel_transparency",
         "paste_image": "buttons.cancel_paste_image",
+        **{tool: "buttons.cancel" for tool in COMPARE_TOOLS},
     }
     _CANCEL_BTN_GAP = 10
 
     # Outils dont le bouton "Valider" reste TOUJOURS VISIBLE tant qu'ils sont
     # actifs (grisé/inactif tant que rien à valider, vert/actif sinon) : ceux
     # qui accumulent un travail non validé sur plusieurs gestes avant
-    # validation, comme crop/straighten/text/shapes/transparency —
-    # contrairement à levels, qui commite immédiatement à chaque pipette
-    # (voir transparency_tool_qt.py).
-    _ALWAYS_VISIBLE_VALIDATE_TOOLS = {"crop", "straighten", "text", "shapes", "transparency", "paste_image"}
+    # validation, et les outils à comparaison avant / après.
+    _ALWAYS_VISIBLE_VALIDATE_TOOLS = {"crop", "straighten", "text", "shapes",
+                                      "paste_image", *COMPARE_TOOLS}
 
     def _validate_tool_has_work(self, tool: str) -> bool:
         """True s'il y a quelque chose à valider pour cet outil sur la page
@@ -312,10 +332,10 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
             return self.has_text_blocks
         if tool == "shapes":
             return self.has_shapes
-        if tool == "transparency":
-            return self._viewer.current_idx in self._viewer._transp_work_img_by_page
         if tool == "paste_image":
             return self.has_pasted_images
+        if tool in COMPARE_TOOLS:
+            return self._viewer._compare_has_work()
         return True
 
     def _ensure_validate_btn(self):
@@ -324,6 +344,8 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
             font = _get_current_font(12, bold=True)
             self._validate_btn = _ValidateButton(self._viewer, self)
             self._validate_btn.setFont(font)
+            # Sans cela, Entrée dans un champ de réglage cliquerait ce bouton
+            self._validate_btn.setAutoDefault(False)
             self._validate_btn_style_normal = (
                 f"QPushButton {{ background: {theme['toolbar_bg']}; color: {theme['text']}; "
                 f"border: 1px solid #aaaaaa; padding: 6px 12px; }}"
@@ -391,10 +413,10 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
                 w.clicked.connect(self._viewer.validate_text)
             elif tool == "shapes":
                 w.clicked.connect(self._viewer.validate_shapes)
-            elif tool == "transparency":
-                w.clicked.connect(self._viewer.validate_transparency)
             elif tool == "paste_image":
                 w.clicked.connect(self._viewer.validate_paste_image)
+            elif tool in COMPARE_TOOLS:
+                w.clicked.connect(self._viewer.validate_compare)
             else:
                 w.clicked.connect(self._viewer.validate_straighten)
             self._validate_btn_connected_tool = tool
@@ -447,8 +469,8 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
             "straighten": toolbar._angle_panel,
             "text": toolbar._text_panel,
             "shapes": toolbar._shapes_panel,
-            "transparency": toolbar._transparency_panel,
             "paste_image": None,
+            **{name: getattr(toolbar, compared.panel) for name, compared in COMPARE_TOOLS.items()},
         }.get(tool)
         if panel is not None and panel.isVisible():
             panel_bottom = panel.y() + panel.height()
@@ -525,6 +547,7 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
             font = _get_current_font(12, bold=True)
             self._cancel_btn = _CancelButton(self._viewer, self)
             self._cancel_btn.setFont(font)
+            self._cancel_btn.setAutoDefault(False)   # comme le bouton "Valider"
             self._cancel_btn_style_red = (
                 f"QPushButton {{ background: #c62828; color: #ffffff; "
                 f"border: 1px solid #8e0000; padding: 6px 12px; }}"
@@ -631,32 +654,83 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
                                 disp_w: int, disp_h: int):
         # Stocke sans appeler setPixmap() pour ne pas déclencher updateGeometry()
         self._current_pixmap  = pixmap
+        self._reduced_pixmap  = None
+        self.set_geometry_only(offset_x, offset_y, disp_w, disp_h)
+
+    def set_geometry_only(self, offset_x: int, offset_y: int, disp_w: int, disp_h: int):
+        """Change la place et la taille de l'image affichée, sans la refaire."""
         self.display_offset_x = offset_x
         self.display_offset_y = offset_y
         self.display_width    = disp_w
         self.display_height   = disp_h
+        self._reduce_timer.start()
         self.update()
+
+    # Attente après le dernier changement d'échelle ou d'image avant la
+    # réduction soignée, trop coûteuse pour chaque cran de molette
+    _REDUCE_DELAY_MS = 120
+
+    def _reduced_size(self) -> tuple[int, int] | None:
+        """Taille en pixels d'écran de l'image affichée, None si elle n'est pas
+        réduite."""
+        pm = self._current_pixmap
+        if pm is None or pm.isNull():
+            return None
+        ratio = self.devicePixelRatioF()
+        w = max(1, round(self.display_width * ratio))
+        h = max(1, round(self.display_height * ratio))
+        return (w, h) if w < pm.width() and h < pm.height() else None
+
+    def reduce_page(self):
+        """Réduit l'image avec soin à l'échelle du moment : le lissage de
+        QPainter seul crénelle les traits d'une forte réduction."""
+        self._reduce_timer.stop()
+        if self._viewer.gif_is_playing:
+            # Chaque image remplace la précédente : réduite une fois la
+            # lecture arrêtée
+            self._reduce_timer.start()
+            return
+        size = self._reduced_size()
+        if size is None:
+            return
+        reduced = self._reduced_pixmap
+        if reduced is None or (reduced.width(), reduced.height()) != size:
+            self._reduced_pixmap = self._current_pixmap.scaled(
+                *size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            self.update()
+        self._reduce_before(size)
 
     # ── Dessin (image + rubber-band) ─────────────────────────────────────────
 
+    def _paint_page(self, painter, pm, reduced, shift_x=0):
+        """Dessine l'image à sa place, décalée de shift_x. Le pixmap est stocké
+        à sa résolution source (jamais redimensionné en PIL pour le zoom) :
+        c'est Qt qui l'étire, beaucoup plus vite qu'un resize() PIL répété à
+        chaque cran de molette. Une fois l'échelle stable, la version réduite
+        avec soin (reduce_page) prend le relais."""
+        from PySide6.QtGui import QPainter
+        from PySide6.QtCore import QRectF
+        if not pm or pm.isNull():
+            return
+        if reduced is not None and (reduced.width(), reduced.height()) == self._reduced_size():
+            pm = reduced
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        target = QRectF(self.display_offset_x + shift_x, self.display_offset_y,
+                        self.display_width, self.display_height)
+        painter.drawPixmap(target, pm, QRectF(pm.rect()))
+
     def paintEvent(self, event):
         from PySide6.QtGui import QPainter, QPen, QColor
-        from PySide6.QtCore import QRectF
         painter = QPainter(self)
 
         # Fond suivant le thème (identique au canvas de la mosaïque)
         painter.fillRect(self.rect(), QColor(get_current_theme()['canvas_bg']))
 
-        # Image centrée : le pixmap est stocké à sa résolution source (jamais
-        # redimensionné en PIL pour le zoom) — c'est Qt qui l'étire à l'affichage
-        # via drawPixmap(rect cible), beaucoup plus rapide qu'un resize() PIL
-        # répété à chaque cran de molette.
-        pm = getattr(self, '_current_pixmap', None)
-        if pm and not pm.isNull():
-            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            target = QRectF(self.display_offset_x, self.display_offset_y,
-                             self.display_width, self.display_height)
-            painter.drawPixmap(target, pm, QRectF(pm.rect()))
+        # Comparaison avant / après : tout ce qui suit est limité au côté « Après »
+        if self._comparing:
+            self.paint_before_side(painter)
+        if not self._comparing or self._viewer._compare_message() is None:
+            self._paint_page(painter, self._current_pixmap, self._reduced_pixmap)
 
         # Rubber-band de recadrage (outil "crop", voir crop_tool_qt.py::
         # CropCanvasMixin.paint_crop_rect).
@@ -700,6 +774,8 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
             thumb_y = int((track_h - thumb_h) * progress)
             painter.fillRect(track_x, thumb_y, track_w, thumb_h, QColor(255, 255, 255, 160))
 
+        if self._comparing:
+            self.paint_compare_captions(painter)
         painter.end()
 
     # ── Gestion resize mode ──────────────────────────────────────────────────
@@ -809,12 +885,8 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
                 self.pan_offset_x += delta.x()
                 self.pan_offset_y += delta.y()
                 self._pan_start = event.position().toPoint()
-                if self.has_crop or self.has_text_blocks or self.has_shapes or self.has_pasted_images:
-                    self._viewer.display_image(keep_crop_rect=True)
-                else:
-                    self.display_offset_x += delta.x()
-                    self.display_offset_y += delta.y()
-                    self.update()
+                if self._current_pixmap is not None:
+                    self._viewer._place_page()
             return
 
         active_tool = self._viewer._toolbar.active_tool
@@ -834,16 +906,9 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
             elif active_tool == "text":
                 self.text_update_cursor(event)
             elif active_tool == "levels":
-                # Curseur pipette déjà posé par _LevelsOptionsPanel au clic sur
-                # le bouton pipette (voir _on_black/white_pipette_clicked) —
-                # ne pas l'écraser ici, contrairement aux autres outils qui
-                # recalculent leur curseur à chaque mouvement.
-                pass
+                self.levels_update_cursor(event.position().toPoint())
             elif active_tool == "transparency":
-                # Même principe que levels ci-dessus : curseur pipette déjà
-                # posé par _TransparencyOptionsPanel au clic sur son bouton
-                # pipette (voir _on_pipette_clicked) — ne pas l'écraser ici.
-                pass
+                self.transparency_update_cursor(event.position().toPoint())
             elif active_tool == "shapes":
                 self.shape_update_cursor(event)
             elif active_tool == "paste_image":
@@ -897,28 +962,13 @@ class _ViewerCanvas(CropCanvasMixin, StraightenCanvasMixin, RotationCanvasMixin,
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.RightButton:
-            # Restaure le curseur pipette si l'outil "levels" est actif avec
-            # une pipette armée : sans ce cas, un pan (clic droit maintenu)
-            # pendant qu'une pipette est armée écraserait inconditionnellement
-            # le curseur avec ArrowCursor au relâchement, faisant "disparaître"
-            # visuellement la pipette alors que panel.active_pipette resterait
-            # bien armé côté état (le clic suivant sur l'image continuerait de
-            # fonctionner comme un clic pipette, seul le curseur affiché
-            # serait trompeur).
-            levels_panel = self._viewer._toolbar._levels_panel
-            if (self._viewer._toolbar.active_tool == "levels"
-                    and levels_panel.active_pipette == "black"):
-                self.setCursor(levels_panel._cursor_black or Qt.CrossCursor)
-            elif (self._viewer._toolbar.active_tool == "levels"
-                    and levels_panel.active_pipette == "white"):
-                self.setCursor(levels_panel._cursor_white or Qt.CrossCursor)
+            # Rend son curseur à l'outil "levels" : avec ArrowCursor après un
+            # déplacement de la page, une pipette encore armée paraîtrait
+            # désarmée.
+            if self._viewer._toolbar.active_tool == "levels":
+                self.levels_update_cursor(event.position().toPoint())
             elif self._viewer._toolbar.active_tool == "transparency":
-                # Même piège que la pipette de niveaux ci-dessus, même
-                # correctif — pas de notion d'"armement" ici (pas de bouton
-                # pipette, contrairement à levels) : le curseur pipette est
-                # simplement celui de l'outil actif.
-                panel = self._viewer._toolbar._transparency_panel
-                self.setCursor(panel._cursor_pipette or Qt.CrossCursor)
+                self.transparency_update_cursor(event.position().toPoint())
             else:
                 self.setCursor(Qt.ArrowCursor)
             # Pas de menu pendant un coup de pinceau : il capterait le
@@ -1223,7 +1273,7 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
                    RemoveColorsViewerMixin, CompressionViewerMixin, LevelsViewerMixin,
                    ShapeViewerMixin, TransparencyViewerMixin, ColorDepthViewerMixin,
                    EffectsViewerMixin, ImageModeViewerMixin, PasteImageViewerMixin,
-                   MacroViewerMixin, QDialog):
+                   MacroViewerMixin, CompareViewerMixin, QDialog):
     """
     Visionneuse d'images Qt.
     Fonctionnalités :
@@ -1347,21 +1397,12 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         # TransparencyViewerMixin._drop_transparency_work_if_page_changed.
         self._transp_base_bytes_by_page = _PageWorkStore(state)
 
-        # Preview PIL des outils "sharpness"/"unsharp" ET "brightness",
-        # PARTAGÉ entre les trois (un seul outil actif à la fois dans la
-        # barre, voir sharpness_tool_qt.py:: _update_unsharp_preview et
-        # brightness_tool_qt.py:: _update_brightness_preview) — PAS de dict
-        # par page comme crop/straighten/texte : contrairement à eux, un
-        # réglage non validé ne survit pas à un changement de page. Consommé
-        # par _display_single_page à la
-        # place de ensure_image_loaded(entry) quand non None. Voir
-        # sharpness_tool_qt.py::SharpnessViewerMixin et
-        # brightness_tool_qt.py::BrightnessViewerMixin. La correspondance
-        # valeur commitée <-> point d'historique vit sur state (pas ici), voir
-        # state.py::sharpness_value_by_history_index /
-        # brightness_value_by_history_index — elle doit survivre à la
-        # fermeture de cette fenêtre, contrairement au preview lui-même.
+        # Image de travail de la transparence pour la page affichée, montrée
+        # par _display_single_page à la place de la page (transparency_tool_qt.py)
         self._sharpness_preview_img = None
+
+        # Comparaison avant / après (viewer_compare_qt.py)
+        self._init_compare_viewer_state()
 
         # ── État ──────────────────────────────────────────────────────────────
         # zoom_level : échelle réelle par rapport à la taille native de l'image
@@ -1421,35 +1462,11 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
 
         from modules.qt.macro_tool_qt import _MacroReadLockOverlay
         self._macro_lock_overlay = _MacroReadLockOverlay(self._canvas)
-        # Synchronise le slider/spinbox de netteté sur la valeur déjà commitée
-        # pour cette page à ce point d'historique, si applicable (ex. fermer
-        # la visionneuse après un ajustement puis la rouvrir sur la même page
-        # doit réafficher la valeur, pas repartir de 0 — voir state.py::
-        # sharpness_value_by_history_index et _reset_sharpness_preview).
-        self._reset_sharpness_preview()
-        # Idem pour la luminosité/contraste (voir state.py::
-        # brightness_value_by_history_index et _reset_brightness_preview).
-        self._reset_brightness_preview()
-        # Idem pour la saturation (voir saturation_tool_qt.py::
-        # _reset_saturation_preview) — remet toujours le slider à 0, pas de
-        # resynchronisation sur une valeur commitée (voir sa docstring).
-        self._reset_saturation_preview()
-        # Idem pour la suppression des couleurs (voir remove_colors_tool_qt.py::
-        # _reset_remove_colors_preview) — remet toujours le slider à 0, même
-        # principe que saturation.
-        self._reset_remove_colors_preview()
-        # Idem pour la compression (voir compression_tool_qt.py::
-        # _reset_compression_preview) — resynchronise sur la qualité JPEG
-        # RÉELLE de la page affichée (detect_jpeg_quality), pas une valeur
-        # fixe. Grise aussi l'icône si la page n'est pas JPEG/WEBP/AVIF (voir
-        # _refresh_compression_button_state, propre à cet outil).
-        self._reset_compression_preview()
+        self._reset_compare_tools()
+        # Icônes grisées selon la page : compression (JPEG/WEBP/AVIF
+        # seulement), puis outils refusés sur une image animée
         self._refresh_compression_button_state()
         self._refresh_animated_gif_tools_state()
-        # Idem pour les niveaux (voir levels_tool_qt.py::
-        # _reset_levels_preview) — resynchronise sur les 4 valeurs commitées
-        # pour cette page à ce point d'historique, ou les valeurs neutres.
-        self._reset_levels_preview()
         # Idem pour la transparence (voir
         # transparency_tool_qt.py::TransparencyViewerMixin) — resynchronise
         # sur l'image de travail déjà en cours pour cette page, s'il y en a
@@ -1458,19 +1475,6 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         # compression).
         self._restore_transparency_for_page(self.current_idx)
         self._refresh_transparency_button_state()
-        # Idem pour la profondeur de couleur (voir
-        # color_depth_tool_qt.py::ColorDepthViewerMixin) — resynchronise le
-        # panneau (radio verrouillé + activation de "Restaurer l'original")
-        # sur l'état déjà accumulé pour cette page, s'il y en a un.
-        self._sync_color_depth_panel()
-        # Idem pour les effets (voir effects_tool_qt.py::
-        # EffectsViewerMixin) — même principe, sauf que le radio verrouillé
-        # est mémorisé par page plutôt que dérivé du mode PIL réel.
-        self._sync_effects_panel()
-        # Idem pour le mode d'image (voir
-        # image_mode_tool_qt.py::ImageModeViewerMixin) — même principe que
-        # color_depth (radio verrouillé dérivé du mode PIL réel).
-        self._sync_image_mode_panel()
 
         # Label du nom en bas
         self._name_label = QLabel()
@@ -1541,9 +1545,9 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         sc_redo2 = QShortcut(QKeySequence("Ctrl+Y"), self)
         sc_redo2.activated.connect(self._redo_and_refresh)
         sc_zoom_in = QShortcut(QKeySequence("Ctrl++"), self)
-        sc_zoom_in.activated.connect(lambda: self.adjust_zoom(0.1))
+        sc_zoom_in.activated.connect(lambda: self.adjust_zoom(1))
         sc_zoom_out = QShortcut(QKeySequence("Ctrl+-"), self)
-        sc_zoom_out.activated.connect(lambda: self.adjust_zoom(-0.1))
+        sc_zoom_out.activated.connect(lambda: self.adjust_zoom(-1))
         sc_zoom_fit = QShortcut(QKeySequence("Ctrl+0"), self)
         sc_zoom_fit.activated.connect(self.fit_zoom_to_window)
         sc_zoom_reset = QShortcut(QKeySequence("Ctrl+1"), self)
@@ -1620,6 +1624,9 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
 
         self._toolbar._apply_theme()
         self._toolbar.retranslate()
+        if self._compare_tool is not None:
+            # La place des cadres suit la police des commandes et des titres
+            self.display_image(keep_crop_rect=True)
 
     # ── Redisplay avec pan ────────────────────────────────────────────────────
 
@@ -1636,9 +1643,8 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
             return
         self._zoom_initialized = False
         self.display_image(keep_crop_rect=True)
-        self._zoom_label.setText(f"{int(self.zoom_level * 100)}%")
-        self._zoom_label.adjustSize()
-        self._zoom_label.move(self.width() - self._zoom_label.width() - 10, self._overlay_top())
+        self._settle_new_page()
+        self._show_zoom_level()
 
     # ── Resize de la fenêtre ─────────────────────────────────────────────────
 
@@ -1648,11 +1654,11 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         etc.) : on force le recalcul du zoom avant de redessiner."""
         if not self._manual_zoom:
             self._zoom_initialized = False
-        self.display_image(keep_crop_rect=True)
-        self._zoom_label.setText(f"{int(self.zoom_level * 100)}%")
-        self._zoom_label.adjustSize()
-        self._zoom_label.move(self.width() - self._zoom_label.width() - 10, self._overlay_top())
+        # Avant la page : en comparaison, elle est placée sous la barre, dont la
+        # hauteur dépend de la largeur de la fenêtre
         self._toolbar.update_layout_for_width(self._canvas.width())
+        self.display_image(keep_crop_rect=True)
+        self._show_zoom_level()
         self._canvas.reposition_all_tool_panels()
         self._canvas._update_validate_btn_state()
         self._canvas._update_cancel_btn_state()
@@ -1782,6 +1788,8 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
             return True
         if self._pasted_images_by_page:
             return True
+        if self._compare_has_work():
+            return True
         # Contrairement au crop/straighten/texte/formes (état vivant dans le
         # canvas de la page COURANTE, pas encore transféré dans son dict par
         # page), l'image de travail de transparency est déjà indexée par
@@ -1797,6 +1805,8 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
             return True
         self._forget_outdated_transparency_work()
         wanted = {id(entry) for entry in entries}
+        if self._compare_has_work() and id(self._compare_entry()) in wanted:
+            return True
         return any(idx in self._transp_work_img_by_page
                    for idx, entry in enumerate(self._doc_state.images_data) if id(entry) in wanted)
 
@@ -1856,6 +1866,7 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         self._gif_timer.stop()
         self._name_hide_timer.stop()
         self._resize_timer.stop()
+        self._stop_compare_worker()
         # Déconnexion du QClipboard.dataChanged global câblé pour griser/
         # dégriser l'icône "Coller une image" en direct —
         # même précaution que language_signal.changed (CLAUDE.md règle UI
@@ -2119,27 +2130,13 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         self._canvas._blur_last_point_img = None
         self._canvas._blur_line_mode = False
         self._canvas._blur_line_end = None
-        # Idem pour la netteté et la
-        # luminosité/contraste : pas de persistance par
-        # page — le relâchement du slider commit déjà tout, donc changer
-        # de page ne peut qu'annuler un preview visuel abandonné en plein
-        # drag (avant relâchement).
-        self._reset_sharpness_preview()
-        self._reset_brightness_preview()
-        self._reset_saturation_preview()
-        self._reset_remove_colors_preview()
-        self._reset_compression_preview()
+        self._reset_compare_tools()
         self._refresh_compression_button_state()
         self._refresh_animated_gif_tools_state()
-        self._reset_levels_preview()
-        # Après les remises à zéro ci-dessus, qui videraient son aperçu
-        # (champ partagé avec les outils à réglette).
         self._restore_transparency_for_page(self.current_idx)
         self._refresh_transparency_button_state()
-        self._sync_color_depth_panel()
-        self._sync_effects_panel()
-        self._sync_image_mode_panel()
         self.display_image(keep_crop_rect=True)
+        self._settle_new_page()
 
     def bring_to_front(self):
         """Ramène cette fenêtre au premier plan (réduite ou non), sans quitter
@@ -2170,17 +2167,9 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         return state.operation_running()
 
     def _after_refused_commit(self):
-        """Remet les réglages de l'outil sur la valeur réelle de la page : ils
-        afficheraient sinon un réglage qui n'a pas été appliqué."""
-        self._reset_sharpness_preview()
-        self._reset_brightness_preview()
-        self._reset_saturation_preview()
-        self._reset_remove_colors_preview()
-        self._reset_compression_preview()
-        self._reset_levels_preview()
-        self._sync_color_depth_panel()
-        self._sync_effects_panel()
-        self._sync_image_mode_panel()
+        """Réaffiche la page telle qu'elle est, l'outil n'ayant rien écrit. Un
+        outil à comparaison garde son réglage ou son choix, qui attend toujours
+        « Appliquer »."""
         self.display_image(keep_crop_rect=True)
 
     # ── Coup de pinceau en cours (clonage, flou) ──────────────────────────────
@@ -2243,7 +2232,8 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         mods = event.modifiers()
         delta = event.angleDelta().y()
         if mods & Qt.ControlModifier:
-            self.adjust_zoom(0.1 if delta > 0 else -0.1)
+            # 120 : un cran d'une molette ordinaire
+            self.adjust_zoom(delta / 120, event.position())
         elif self.page_mode == "webtoon":
             self._on_webtoon_wheel(delta)
         else:
@@ -2293,33 +2283,105 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
 
     # ── Zoom ──────────────────────────────────────────────────────────────────
 
-    def adjust_zoom(self, delta: float):
-        self._manual_zoom = True
-        self.zoom_level = max(0.1, min(10.0, self.zoom_level + delta))
-        self._zoom_label.setText(f"{int(self.zoom_level * 100)}%")
+    def _show_zoom_level(self):
+        self._zoom_label.setText(f"{round(self.zoom_level * 100)}%")
         self._zoom_label.adjustSize()
         self._zoom_label.move(self.width() - self._zoom_label.width() - 10, self._overlay_top())
-        self.display_image(keep_crop_rect=True)
+
+    def _fit_level(self, w: int, h: int, viewer_w: int, viewer_h: int) -> float:
+        """Échelle qui ajuste une image de w × h à la fenêtre."""
+        if self.page_mode == "webtoon":
+            return min(self.WEBTOON_MAX_WIDTH_PX, viewer_w) / w
+        return min(viewer_w / w, viewer_h / h)
+
+    def _page_geometry(self, w: int, h: int, cw: int, ch: int) -> tuple[int, int, int, int]:
+        """(x, y, largeur, hauteur) à l'écran d'une image de w × h, d'après le
+        zoom et le déplacement, dans une zone de cw × ch (page_area)."""
+        final_w = max(1, int(w * self.zoom_level))
+        final_h = max(1, int(h * self.zoom_level))
+        left, top = self._canvas.page_area()[:2]
+        offset_x = left + (cw - final_w) // 2 + self._canvas.pan_offset_x
+        offset_y = top + self._canvas.pan_offset_y
+        if self.page_mode != "webtoon":
+            offset_y += (ch - final_h) // 2
+        return offset_x, offset_y, final_w, final_h
+
+    def _place_page(self):
+        """Replace l'image affichée d'après le zoom et le déplacement, sans la
+        refaire : la convertir de nouveau à chaque cran de molette ou à chaque
+        mouvement de souris est lent, et arrête la lecture d'une image animée."""
+        c = self._canvas
+        pm = c._current_pixmap
+        c.set_geometry_only(*self._page_geometry(pm.width(), pm.height(), *c.page_area()[2:]))
+        if self.displayed_left_idx is None:
+            self._sync_tool_overlays()
+
+    def _zoom_to(self, level: float, pos=None):
+        """Passe à l'échelle `level`, le point de la page sous `pos` (position
+        sur le canvas, None pour son centre) restant en place."""
+        c = self._canvas
+        self.zoom_level = level
+        pm = c._current_pixmap
+        if pm is not None and c.display_width > 0 and c.display_height > 0:
+            left, top, cw, ch = c.page_area()
+            if pos is None:
+                x, y = cw / 2, ch / 2
+            else:
+                x, y = pos.x() - left, pos.y() - top
+                if pos.x() < c.before_shift():
+                    # Comparaison, curseur sur « Avant » : même point d'« Après »
+                    x += c.before_shift()
+            _x, _y, new_w, new_h = self._page_geometry(pm.width(), pm.height(), cw, ch)
+            webtoon = self.page_mode == "webtoon"
+            c.pan_offset_x = (zoomed_start(cw, c.display_offset_x - left, c.display_width, new_w, x)
+                              - (cw - new_w) // 2)
+            c.pan_offset_y = zoomed_start(ch, c.display_offset_y - top, c.display_height, new_h,
+                                          y, from_edge=webtoon)
+            if not webtoon:
+                c.pan_offset_y -= (ch - new_h) // 2
+            self._place_page()
+        self._show_zoom_level()
+
+    def adjust_zoom(self, steps: float, pos=None):
+        """Zoome de `steps` crans (négatifs pour réduire) autour de `pos`,
+        position sur le canvas, ou du centre de la fenêtre."""
+        if not steps:
+            return
+        self._manual_zoom = True
+        self._zoom_to(stepped_zoom(self.zoom_level, steps), pos)
 
     def reset_zoom(self):
         """Ctrl+1 : zoom à 100% (taille réelle des pixels de l'image)."""
         self._manual_zoom = True
-        self.zoom_level = 1.0
-        self._zoom_label.setText("100%")
-        self._zoom_label.adjustSize()
-        self._zoom_label.move(self.width() - self._zoom_label.width() - 10, self._overlay_top())
-        self.display_image(keep_crop_rect=True)
+        self._zoom_to(1.0)
 
     def fit_zoom_to_window(self):
-        """Ctrl+0 : recalcule le zoom pour ajuster la page actuelle à la fenêtre.
+        """Ctrl+0 : ajuste la page actuelle à la fenêtre, et la recentre.
         Repasse en mode auto-fit (contrairement aux vrais zooms manuels) : un
         redimensionnement ultérieur de la fenêtre continuera à réajuster le zoom."""
         self._manual_zoom = False
-        self._zoom_initialized = False
-        self.display_image(keep_crop_rect=True)
-        self._zoom_label.setText(f"{int(self.zoom_level * 100)}%")
-        self._zoom_label.adjustSize()
-        self._zoom_label.move(self.width() - self._zoom_label.width() - 10, self._overlay_top())
+        c = self._canvas
+        pm = c._current_pixmap
+        if pm is not None:
+            width, height = c.page_area()[2:]
+            self._zoom_to(self._fit_level(pm.width(), pm.height(),
+                                          max(1, width - 20), max(1, height - 20)))
+
+    def _settle_new_page(self):
+        """Après un changement de page : le déplacement gardé d'une page à
+        l'autre ne décale pas une page qui tient dans la fenêtre, et la
+        réduction soignée est faite tout de suite, sans page d'abord moins
+        nette."""
+        c = self._canvas
+        if c._current_pixmap is None:
+            return
+        width, height = c.page_area()[2:]
+        pan = (0 if c.display_width <= width else c.pan_offset_x,
+               0 if c.display_height <= height else c.pan_offset_y)
+        if pan != (c.pan_offset_x, c.pan_offset_y):
+            c.pan_offset_x, c.pan_offset_y = pan
+            self._place_page()
+        c.reduce_page()
 
     # ── Plein écran ───────────────────────────────────────────────────────────
 
@@ -2392,9 +2454,7 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
                 self._zoom_initialized = False
         self._update_mode_label()
         self.display_image(keep_crop_rect=True)
-        self._zoom_label.setText(f"{int(self.zoom_level * 100)}%")
-        self._zoom_label.adjustSize()
-        self._zoom_label.move(self.width() - self._zoom_label.width() - 10, self._overlay_top())
+        self._show_zoom_level()
 
     def _can_change_reading_mode(self) -> bool:
         """Faux tant qu'un outil est sélectionné : il travaille sur une seule
@@ -2493,48 +2553,18 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         if 0 <= self.current_idx < len(state.images_data):
             entry = state.images_data[self.current_idx]
             entry["img"] = None
-        # Le slider/spinbox de netteté reste sur la dernière valeur appliquée
-        # après un commit (voir perform_sharpness), donc un undo/redo doit le
-        # resynchroniser explicitement sur (page courante, point d'historique
-        # courant) — voir _reset_sharpness_preview, qui retrouve la valeur
-        # dans state.sharpness_value_by_history_index (survit même à une
-        # fermeture/réouverture de la visionneuse, voir state.py) ou remet à
-        # 0 si aucun commit sharpness ne correspond à ce point précis. Même
-        # principe pour la luminosité/contraste (state.
-        # brightness_value_by_history_index, _reset_brightness_preview).
-        self._reset_sharpness_preview()
-        self._reset_brightness_preview()
-        self._reset_saturation_preview()
-        self._reset_remove_colors_preview()
-        self._reset_compression_preview()
+        # Les originaux que « Restaurer l'original » rétablirait ne sont pas
+        # vidés par Annuler/Refaire : seuls les panneaux suivent la page
+        self._reset_compare_tools()
         self._refresh_compression_button_state()
         self._refresh_animated_gif_tools_state()
-        self._reset_levels_preview()
         # L'image de travail de transparency, elle, ne doit PAS être annulée
-        # par un undo/redo (contrairement aux previews des autres modes) :
-        # c'est un travail non validé, indépendant de l'historique undo/redo
-        # (même principe que _crop_by_page/_shapes_by_page, qui survivent
-        # eux aussi à un undo/redo) : son aperçu, vidé par les remises à zéro
-        # ci-dessus, est rétabli, et le bouton grisable rafraîchi, le format de
-        # la page ayant pu changer.
+        # par un undo/redo : c'est un travail non validé, indépendant de
+        # l'historique undo/redo (même principe que _crop_by_page/
+        # _shapes_by_page, qui survivent eux aussi à un undo/redo). Bouton
+        # grisable rafraîchi, le format de la page ayant pu changer.
         self._restore_transparency_for_page(self.current_idx)
         self._refresh_transparency_button_state()
-        # Le snapshot "avant premier changement" de color_depth (state.
-        # color_depth_original_bytes_by_page), lui, ne doit PAS être vidé par
-        # un undo/redo (sinon risque de confusion pour l'utilisateur) : seul
-        # le panneau (radio verrouillé/
-        # activation de "Restaurer l'original") est à resynchroniser ici,
-        # dérivé du mode PIL réel de l'image après le undo/redo.
-        self._sync_color_depth_panel()
-        # Même principe pour les effets (state.effect_original_bytes_by_page/
-        # effect_key_by_page) : ni l'un ni l'autre n'est vidé par un
-        # undo/redo, seul le panneau est resynchronisé ici.
-        self._sync_effects_panel()
-        # Même principe pour le mode d'image (state.
-        # image_mode_original_bytes_by_page) : pas vidé par un undo/redo,
-        # seul le panneau (radio verrouillé dérivé du mode PIL réel) est
-        # resynchronisé ici.
-        self._sync_image_mode_panel()
         # Enregistrement de macro en cours : la liste live des étapes suit
         # l'état réel de l'historique, que l'undo/redo vienne de cette
         # visionneuse ou de la mosaïque (refresh_image_viewers_after_
@@ -2735,6 +2765,8 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
             self._canvas.clear_pasted_images()
             self._pasted_images_by_page.pop(self.current_idx, None)
             self._on_paste_image_content_changed()
+        elif tool in COMPARE_TOOLS:
+            self._cancel_compare()
         self._canvas._update_validate_btn_state()
         self._canvas._update_cancel_btn_state()
 
@@ -2792,34 +2824,15 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
             self._on_paste_image_content_changed()
             self._canvas._update_cancel_btn_state()
         elif self.current_idx in self._transp_work_img_by_page:
-            # Travail de transparency en attente sur la page courante — testé
-            # AVANT le bloc self._sharpness_preview_img ci-dessous : ce champ
-            # de preview partagé est aussi utilisé par transparency (voir
-            # _update_transparency_preview), donc sans cette priorité le
-            # travail accumulé serait ignoré par le reset générique (qui ne
-            # touche pas à _transp_work_img_by_page) au lieu d'être
-            # entièrement annulé (Échap/Suppr annule TOUT le travail en
-            # attente d'un coup, pas un undo clic par clic — voir
-            # _clear_transparency_work).
+            # Échap/Suppr annule TOUT le travail de transparency en attente
+            # d'un coup, pas un undo clic par clic.
             self._clear_transparency_work()
             self._canvas._update_cancel_btn_state()
-        elif self._sharpness_preview_img is not None:
-            # Champ de preview PARTAGÉ entre sharpness/unsharp/brightness/
-            # saturation/remove_colors/compression/levels (un seul outil actif
-            # à la fois) — un seul des reset a un effet réel selon l'outil
-            # actuellement actif dans la barre, les autres sont des no-op
-            # silencieux (retrouvent (0,0)/0/valeur détectée et redéfinissent
-            # déjà self._sharpness_preview_img à None, sans dégât).
-            self._reset_sharpness_preview()
-            self._reset_brightness_preview()
-            self._reset_saturation_preview()
-            self._reset_remove_colors_preview()
-            self._reset_compression_preview()
-            self._reset_levels_preview()
+        elif self._compare_has_work():
+            self._cancel_compare()
         elif self._toolbar._levels_panel.active_pipette is not None:
-            # Pipette armée mais aucun clic effectué (pas de preview en cours
-            # au sens des sliders) — Échap la désarme simplement, comme les
-            # autres outils annulent leur geste en cours.
+            # Pipette armée mais aucun réglage en attente : Échap la désarme,
+            # comme les autres outils annulent leur geste en cours.
             self._toolbar._levels_panel._deactivate_pipettes()
         elif self.is_fullscreen:
             self.toggle_fullscreen()
@@ -2900,8 +2913,8 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         menu.addAction(_("context_menu.viewer.prev_page"),  lambda: self.navigate(-1))
         menu.addAction(_("context_menu.viewer.next_page"),  lambda: self.navigate(1))
         menu.addSeparator()
-        menu.addAction(_("context_menu.viewer.zoom_in"),    lambda: self.adjust_zoom(0.1))
-        menu.addAction(_("context_menu.viewer.zoom_out"),   lambda: self.adjust_zoom(-0.1))
+        menu.addAction(_("context_menu.viewer.zoom_in"),    lambda: self.adjust_zoom(1))
+        menu.addAction(_("context_menu.viewer.zoom_out"),   lambda: self.adjust_zoom(-1))
         menu.addAction(_("context_menu.viewer.zoom_reset"), self.fit_zoom_to_window)
         menu.addAction(_("context_menu.viewer.zoom_100"),   self.reset_zoom)
         menu.addSeparator()
@@ -3003,24 +3016,18 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         if frame is None:
             return
         cw = self._canvas.width()
-        ch = self._canvas.height() - 40
+        # Même zone que _display_single_page et _place_page : une autre hauteur
+        # ferait sauter l'image au lancement de la lecture et à chaque zoom
+        ch = self._canvas.height()
         if cw <= 1: cw = 800
         if ch <= 1: ch = 540
-        fw, fh = frame.size
-        final_w = max(1, int(fw * self.zoom_level))
-        final_h = max(1, int(fh * self.zoom_level))
         # Pixmap stocké à la résolution native de la frame, étiré par Qt à l'affichage.
         frame_has_alpha = (frame.mode in ('RGBA', 'LA') or
                            (frame.mode == 'P' and 'transparency' in frame.info))
         if frame_has_alpha:
             frame = _compose_on_checkerboard(frame)
         pixmap = _pil_to_qpixmap(frame)
-        offset_x = (cw - final_w) // 2 + self._canvas.pan_offset_x
-        if self.page_mode == "webtoon":
-            offset_y = self._canvas.pan_offset_y
-        else:
-            offset_y = (ch - final_h) // 2 + self._canvas.pan_offset_y
-        self._canvas.set_pixmap_and_geometry(pixmap, offset_x, offset_y, final_w, final_h)
+        self._canvas.set_pixmap_and_geometry(pixmap, *self._page_geometry(*frame.size, cw, ch))
         if self.gif_current_frame == frame_count - 1:
             self._gif_plays_done += 1
             if self._gif_play_count is not None and self._gif_plays_done >= self._gif_play_count:
@@ -3084,8 +3091,7 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         except ValueError:
             return
 
-        cw = self._canvas.width()
-        ch = self._canvas.height()
+        cw, ch = self._canvas.page_area()[2:]
         if cw <= 1: cw = 780
         if ch <= 1: ch = 540
         viewer_w = cw - 20
@@ -3138,17 +3144,12 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         if not entry["is_image"]:
             return
 
-        # Preview live des outils "sharpness"/"unsharp"/"brightness"/
-        # "saturation"/"remove_colors"/"compression"/"levels" (non appliqué à
-        # entry['bytes'], champ partagé — un seul actif à la fois) :
-        # uniquement pour la page réellement affichée, voir
-        # sharpness_tool_qt.py::SharpnessViewerMixin._update_sharpness_preview,
-        # brightness_tool_qt.py::BrightnessViewerMixin._update_brightness_preview,
-        # saturation_tool_qt.py::SaturationViewerMixin._update_saturation_preview,
-        # remove_colors_tool_qt.py::RemoveColorsViewerMixin._update_remove_colors_preview,
-        # compression_tool_qt.py::CompressionViewerMixin._update_compression_preview
-        # et levels_tool_qt.py::LevelsViewerMixin._update_levels_preview.
-        if self._sharpness_preview_img is not None and idx == self.current_idx:
+        # Travail de transparence en attente, uniquement pour la page
+        # réellement affichée. Un outil à comparaison part toujours de la page
+        # elle-même (viewer_compare_qt.py).
+        comparing = self._compare_tool is not None
+        if (self._sharpness_preview_img is not None and idx == self.current_idx
+                and not comparing):
             img = self._sharpness_preview_img
         else:
             img = ensure_image_loaded(entry)
@@ -3160,8 +3161,10 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         self._stop_gif()
 
         # Lecture animée : GIF animés et WebP/PNG/AVIF à plusieurs frames
-        # (entries.set_animated_image_info).
-        self.is_animated_gif = bool(entry.get("is_animated_gif") or entry.get("is_animated_image"))
+        # (entries.set_animated_image_info). Pas de lecture pendant une
+        # comparaison : ses images prendraient la place d'« Après ».
+        self.is_animated_gif = not comparing and bool(
+            entry.get("is_animated_gif") or entry.get("is_animated_image"))
         if self.is_animated_gif:
             self.gif_durations = entry.get("gif_durations", [])
             self.gif_current_frame = 0
@@ -3194,30 +3197,32 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
                      (img.mode == 'P' and 'transparency' in img.info))
         img_w, img_h = img.size
         if not self._zoom_initialized:
-            if self.page_mode == "webtoon":
-                self.zoom_level = min(self.WEBTOON_MAX_WIDTH_PX, viewer_w) / img_w
-            else:
-                self.zoom_level = min(viewer_w / img_w, viewer_h / img_h)
+            self.zoom_level = self._fit_level(img_w, img_h, viewer_w, viewer_h)
             self._zoom_initialized = True
-        final_w = max(1, int(img_w * self.zoom_level))
-        final_h = max(1, int(img_h * self.zoom_level))
         # Le pixmap est stocké à la résolution source : c'est Qt qui l'étire à
         # l'affichage (voir _ViewerCanvas.paintEvent), pas un resize() PIL ici.
         if has_alpha:
             img = _compose_on_checkerboard(img)
         pixmap = _pil_to_qpixmap(img)
+        if comparing:
+            pixmap = self._compare_page_pixmap(entry, pixmap, (img_w, img_h))
 
-        cw = self._canvas.width()
-        ch = self._canvas.height()
+        cw, ch = self._canvas.page_area()[2:]
         if cw <= 1: cw = viewer_w
         if ch <= 1: ch = viewer_h
-        offset_x = (cw - final_w) // 2 + self._canvas.pan_offset_x
-        if self.page_mode == "webtoon":
-            offset_y = self._canvas.pan_offset_y
-        else:
-            offset_y = (ch - final_h) // 2 + self._canvas.pan_offset_y
+        self._canvas.set_pixmap_and_geometry(pixmap, *self._page_geometry(img_w, img_h, cw, ch))
+        self._sync_tool_overlays()
 
-        self._canvas.set_pixmap_and_geometry(pixmap, offset_x, offset_y, final_w, final_h)
+        self._set_name_label_pages(entry)
+
+        self._schedule_name_hide()
+
+    def _sync_tool_overlays(self):
+        """Remet le cadre, le trait et les textes en place sur la page, après
+        un changement de sa position ou de son échelle. Les formes et les
+        images collées la suivent d'elles-mêmes, au dessin."""
+        offset_x, offset_y = self._canvas.display_offset_x, self._canvas.display_offset_y
+        final_w, final_h = self._canvas.display_width, self._canvas.display_height
 
         # Redessine le rubber-band si coordonnées relatives disponibles
         if self._canvas.crop_rel_x1 is not None:
@@ -3254,10 +3259,6 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
             self._canvas.reposition_text_blocks()
             self._canvas._update_validate_btn_state()
             self._canvas._update_cancel_btn_state()
-
-        self._set_name_label_pages(entry)
-
-        self._schedule_name_hide()
 
     def _display_double_page(self, left_idx, right_idx, viewer_w: int, viewer_h: int):
         state = self.callbacks.get('state') or _state_module.state
@@ -3316,10 +3317,8 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
             combined.paste(right_img, (lw, 0))
 
         if not self._zoom_initialized:
-            self.zoom_level = min(viewer_w / combined_w, viewer_h / max_h)
+            self.zoom_level = self._fit_level(combined_w, max_h, viewer_w, viewer_h)
             self._zoom_initialized = True
-        final_w = max(1, int(combined_w * self.zoom_level))
-        final_h = max(1, int(max_h     * self.zoom_level))
 
         # Pixmap stocké à la résolution combinée native, étiré par Qt à l'affichage.
         if has_alpha:
@@ -3330,10 +3329,8 @@ class ImageViewer(AppWindowMixin, CropViewerMixin, StraightenViewerMixin, Rotati
         ch = self._canvas.height()
         if cw <= 1: cw = viewer_w
         if ch <= 1: ch = viewer_h
-        offset_x = (cw - final_w) // 2 + self._canvas.pan_offset_x
-        offset_y = (ch - final_h) // 2 + self._canvas.pan_offset_y
-
-        self._canvas.set_pixmap_and_geometry(pixmap, offset_x, offset_y, final_w, final_h)
+        self._canvas.set_pixmap_and_geometry(
+            pixmap, *self._page_geometry(combined_w, max_h, cw, ch))
 
         self._set_name_label_pages(state.images_data[left_idx],
                                    state.images_data[right_idx] if right_idx else None)

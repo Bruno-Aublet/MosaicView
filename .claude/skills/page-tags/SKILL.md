@@ -1,6 +1,6 @@
 ---
 name: page-tags
-description: Tags à supprimer (pages ajoutées par les scanneurs), fichiers .mvtags, recherche dans la BD, lot (TagRemoval, TAGS_EXT). Utiliser pour page_tags.py, page_tags_qt.py, page_tag_removal.py, batch_page_tags_qt.py. Pas la balise Tags du ComicInfo.xml.
+description: Tags à supprimer (pages ajoutées par les scanneurs), fichiers .mvtags, recherche dans la BD, lot, tags retirés à revoir ou réintégrer. Utiliser pour page_tags*.py, page_tag_removal.py, batch_page_tags_qt.py, removed_tags*.py, tag_restore*.py. Pas la balise Tags du ComicInfo.xml.
 ---
 
 # Tags à supprimer — MosaicView
@@ -24,7 +24,11 @@ Un **tag** est une page que des scanneurs ajoutent à une BD pour signer leur tr
 | `modules/qt/page_tags_qt.py` | Fenêtre « Tags à supprimer », son worker, la visionneuse des tags, `tags_signal` ; recherche dans la BD ouverte (`find_tags_in_comic`) |
 | `modules/qt/page_tag_removal.py` | Sans Qt : retire les tags d'une BD (`remove_tags`) |
 | `modules/qt/batch_page_tags_qt.py` | Le lot : confirmation, boucle, journal, résumé |
-| `comic_info.comic_info_without_pages` | ComicInfo.xml d'une BD dont des pages sont retirées |
+| `modules/qt/removed_tags.py` | Sans Qt : ce qu'un lot a retiré, gardé pour le montrer et le remettre |
+| `modules/qt/removed_tags_qt.py` | Fenêtre « Tags supprimés » |
+| `modules/qt/tag_restore.py` | Sans Qt : remet un tag dans une BD, ou refait une BD supprimée entièrement |
+| `modules/qt/tag_restore_qt.py` | Fenêtre « Réintégrer ce tag dans des BD » et son worker |
+| `comic_info.comic_info_without_pages`, `comic_info_with_pages_back` | ComicInfo.xml d'une BD dont des pages sont retirées, ou reviennent |
 
 ## Stockage — `page_tags.py`
 
@@ -80,7 +84,7 @@ ZIP des fichiers de tags, écrit par `converted_cbz.write_cbz` (`export_tags`) e
 - **Export** : `_exporting` reste posé jusqu'à l'arrêt réel du worker. La confirmation (`_on_exported`) est une `InfoDialog` en HTML, tout son texte échappé, où le chemin est un lien vers `_open_file_location` (skill `explorer-select`). **Piège** : le menu du clic droit d'`InfoDialog` est débranché avant de poser celui d'un chemin (`setup_path_label_context_menu`), sinon les deux s'ouvriraient, et le premier copierait la cible interne du lien.
 - **Piège** : avec des milliers de pages, rien de proportionnel à la liste ne se fait à chaque page. D'où `_TagList.items_by_digest`, un dictionnaire tenu à jour (une vignette s'ajoute et se retire uniquement par `add` et `remove`), et `_refresh_summary` appelé seulement toutes les 20 pages.
 
-**Visionneuse** (`_TagViewer`, `_TagPane`) : ouverte par un double-clic sur une vignette (`_TagViewerOwner`, commun avec `_FoundTagsDialog`), sans aucun outil. **Mêmes gestes que la visionneuse principale** (exigence de l'utilisateur, skill `viewers`) : molette et ← → changent de page, Ctrl+molette et Ctrl+Plus/Moins agrandissent, Ctrl+0 et Ctrl+1, déplacement au bouton droit (ou gauche), F11 et double-clic pour le plein écran, Échap quitte le plein écran puis ferme. `_PageTagsWindow._turn_page` parcourt la liste d'où vient la page, sans boucler, saute les tags abîmés, et sélectionne la vignette correspondante. `_TagPane` hérite de `_ImagePane` (aperçu de la compression), où la molette agrandit : ne pas changer celle-ci pour les besoins des tags.
+**Visionneuse** (`_TagViewer`) : ouverte par un double-clic sur une vignette (`_TagViewerOwner`, commun avec `_FoundTagsDialog`), sans aucun outil. **Mêmes gestes que la visionneuse principale** (exigence de l'utilisateur, skill `viewers`) : molette et ← → changent de page, Ctrl+molette et Ctrl+Plus/Moins agrandissent, Ctrl+0 et Ctrl+1, déplacement au bouton droit seulement, F11 et double-clic pour le plein écran, Échap quitte le plein écran puis ferme. `_PageTagsWindow._turn_page` parcourt la liste d'où vient la page, sans boucler, saute les tags abîmés, et sélectionne la vignette correspondante. Image et gestes viennent de l'aperçu de la compression (`page_preview_qt._ImagePane`, `ReadingGestures`, skill `image-format-conversion`) : un geste changé là change dans les deux fenêtres.
 
 **`_TagWorker`** : un seul thread pour la fenêtre, qui prend son travail dans cet ordre :
 1. un agrandissement (`_to_open`, une seule place : une nouvelle demande remplace celle qui attend, sinon une molette tournée vite finirait sur une page dépassée) ;
@@ -114,11 +118,11 @@ Le worker n'émet que des `QImage`. Convention d'annulation : `_cancelled`, atte
 
 ## Lot — `batch_page_tags_qt.py` et `page_tag_removal.py`
 
-**Entrées** : `Fichier` → `Conversion de fichiers en lot` → `Supprimer les tags dans toutes les BD d'un dossier` (`batch_remove_tags`, juste avant « Réduire le poids des pages des BD », qui changerait les octets des pages de tag), et la fenêtre de dépôt d'un dossier (`drop_handler_qt._make_batch_page_tags`), toutes deux vers `remove_tags_in(parent, dirs, callbacks)`.
+**Entrées** : `Fichier` → `Conversion de fichiers en lot` → `Supprimer les tags dans toutes les BD d'un dossier` (`batch_remove_tags`, juste avant « Redimensionner les pages des BD » et « Réduire le poids des pages des BD », qui changeraient les octets des pages de tag), et la fenêtre de dépôt d'un dossier (`drop_handler_qt._make_batch_page_tags`), toutes deux vers `remove_tags_in(parent, dirs, callbacks)`. Dans cette fenêtre, c'est une case du groupe « Nettoyer et alléger les BD » : cochée avec une autre, les tags sont retirés par ce lot-là (skill `batch-processing`, `nettoyage.md`), d'après `delete_if_only_tags` et `tag_offsets`, avec les mêmes règles.
 
 **Aucun tag enregistré** :
 - menu : la commande reste active et `_refuse_without_tags` l'explique (`dialogs.batch_page_tags.no_tags`), une entrée de menu grisée n'ayant pas d'info-bulle ;
-- fenêtre de dépôt : ligne grisée avec l'info-bulle `dialogs.page_tags.no_tags` (`BatchDropDialog._update_tags_choice`), mise à jour par `tags_signal` même fenêtre ouverte. Si la ligne était choisie, le choix revient au groupe « Convertir les BD en CBZ ».
+- fenêtre de dépôt : case grisée et décochée, avec l'info-bulle `dialogs.page_tags.no_tags` (`BatchDropDialog._update_tags_choice`), mise à jour par `tags_signal` même fenêtre ouverte. Le choix de l'utilisateur est gardé, et repris dès qu'un tag est enregistré.
 
 **Formats** : CBZ, CBR, CB7, CBT, d'après leur format réel. Jamais PDF ni DjVu (pages recalculées), ni EPUB, MOBI, AZW3 (texte perdu) : un tel fichier sous l'extension d'une BD est laissé tel quel et noté au journal.
 
@@ -127,34 +131,73 @@ Le worker n'émet que des `QImage`. Convention d'annulation : `_cancelled`, atte
    - **CBZ** : par le CRC-32 inscrit dans le ZIP (`ZipInfo.CRC`), pas par le poids : une archive abîmée peut annoncer un faux poids pour une page qui se lit bien, et le tag resterait. Un CRC faux rend la page illisible, elle ne peut donc pas être retirée.
    - **CBR, CB7, CBT** : par le poids (un CBT n'a pas de CRC de ses pages). Le lecteur commun ne donne pas celui des membres d'un CB7 : il vient de `_list_7z_members(chemin, sizes)`. Poids inconnu : la page est lue.
    - **Autre version d'un tag JPEG** : le poids de la page doit dépasser celui de l'image du tag de `MAX_ANNEX_SIZE` au plus (`may_be_version`). Dans un CBZ ou un CBT, seul le début de la page est alors lu (`ArchiveReader.read_start`), et le reste si son en-tête et le poids de son image sont ceux d'un tag (`starts_like_version`). Un CBR ou un CB7 ne se lit qu'en entier, un programme étant lancé pour chaque page : le lot y est beaucoup plus lent. Une version aux informations annexes plus lourdes que `MAX_ANNEX_SIZE` n'est pas reconnue par le lot (elle l'est dans la BD ouverte) ; augmenter cette limite fait lire plus de pages ordinaires.
-2. Aucun tag : fichier intact, format gardé. Que des tags (les images de `__MACOSX` ne comptent pas) : pages gardées, `only_tags`, signalé dans le résumé et le journal. Dans les deux cas, la BD est quand même réécrite si elle contient un fichier système (skill `batch-processing`, `ecriture-cbz.md`).
+2. Aucun tag : fichier intact, format gardé, sauf s'il contient un fichier système : il est alors réécrit (skill `batch-processing`, `ecriture-cbz.md`).
+   **Que des tags** (les images de `__MACOSX` ne comptent pas) : **le fichier entier est supprimé** (`TagRemoval.deleted`), à la Corbeille ou définitivement selon la case, par `converted_cbz.delete_comic_without_pages`. Décision de l'utilisateur : laisser les tags en place est inacceptable. Annoncé avant le lancement (`note_only_tags`), compté dans le résumé, nommé dans le journal. `_only_tags` lit d'abord tout le contenu, et la BD n'est pas supprimée si :
+   - elle contient un autre fichier que ceux de `_ACCOMPANYING_EXTS` (un document, une image d'un format non reconnu) : ses tags sont retirés, le reste est gardé. Liste des types connus, jamais l'inverse ;
+   - un fichier est illisible, ou la BD pèse nettement plus que son contenu (`ContentMissingError`, des pages sont peut-être perdues) : intacte et en erreur.
 3. Sinon, CBZ écrit et relu par l'écrivain du lot. Un `.cbz` est remplacé sous son nom, l'ancien allant à la Corbeille (`trash_replaced`) ou supprimé définitivement ; une BD d'un autre format prend un nom libre réservé, et `delete_source` supprime l'original une fois le CBZ relu.
 4. Pages gardées copiées à l'octet près (`keep_bytes=True`). Un fichier illisible refuse toute la BD (`UnreadPagesError`), laissée intacte. La signature de la source est contrôlée avant et après l'écriture.
 5. ComicInfo.xml écrit en dernier, par `comic_info_without_pages` : `<Page>` retirées, suivantes renumérotées, `PageCount` déjà présent mis à jour. Recopié tel quel s'il n'est lisible que réparé, ou si un TIFF de plusieurs pages décale les numéros.
 
-**Le reste** (réservation des fichiers, annulation, disque plein, journal en latin, résumé) suit les briques communes : skill `batch-processing`. Journal `removetags` : pages retirées, BD laissées intactes et leur motif, erreurs. Les tags sont lus une fois au lancement : ceux ajoutés pendant le lot ne comptent pas.
+**Le reste** (réservation des fichiers, annulation, disque plein, journal en latin, résumé) suit les briques communes : skill `batch-processing`. Journal `removetags` : BD supprimées, pages retirées, BD laissées intactes et leur motif, BD non traitées d'un lot annulé ou arrêté, erreurs. Les BD sans tag sont seulement comptées, jamais listées (décision de l'utilisateur). Les tags sont lus une fois au lancement : ceux ajoutés pendant le lot ne comptent pas.
 
 **Poids et taux de compression ZIP** : au taux 0, une BD réécrite perd la compression ZIP qu'elle avait et peut devenir plus lourde, même avec des pages en moins. Le taux 0 sert à aller vite : ne jamais proposer de le changer, ni forcer un autre taux dans ce lot.
-- **Avant le lancement** : la fenêtre de confirmation l'annonce, au taux 0 seulement (`details` dans `remove_tags_in`, clé `dialogs.batch_page_tags.no_compression`).
+- **Avant le lancement** : la fenêtre de confirmation l'annonce, au taux 0 seulement (`_zip_warning`, passé en `warning_fn` par `remove_tags_in`, clé `dialogs.batch_page_tags.no_compression`). Présentation de cette fenêtre : skill `batch-processing`, `nettoyage.md`.
 - **Résumé** : `_PageTagsSummaryDialog._message` donne le poids des BD modifiées avant et après, par sa propre clé `dialogs.batch_page_tags.weight_line`. Ne pas reprendre celle du lot « Réduire le poids des pages des BD » (`dialogs.batch_page_weight.weight_line`), qui parle de fichiers allégés.
+
+## Tags retirés par un lot : les revoir, les remettre
+
+Commun au lot des tags et à « Nettoyer et alléger les BD ». Le résumé (`batch_page_tags_qt._TagsSummaryDialog`) montre le bouton « Voir les tags supprimés » si des tags ont été retirés. Possible seulement tant que le résumé **ou** la fenêtre « Tags supprimés » est ouvert (décision de l'utilisateur) : rien n'est gardé au-delà.
+
+### Ce qui est gardé — `removed_tags.py`
+
+- Le lot crée un `RemovedTags`, et un `RemovedComic` par BD (`comic(chemin)`, paramètre `record` de `remove_tags`, `delete_if_only_tags` et `clean_cbz_pages`) : noms de tous les fichiers, pages retirées avec nom, place et octets, ComicInfo.xml d'origine et, pour une BD supprimée entièrement, ses autres fichiers et son commentaire.
+- **Inscrit par `finish` seulement une fois le fichier de l'utilisateur changé** : une BD en erreur, mise de côté ou d'un lot annulé n'y figure pas.
+- Contenus copiés dans un dossier `removedtags_*` (skill `temp-files`), chacun une seule fois. Ni les tags enregistrés ni la Corbeille ne servent ensuite. Une copie impossible n'arrête jamais le lot : `read` donne alors la raison.
+- `hold()` retient les contenus et rend la fonction qui les lâche ; le dernier lâcher efface tout. Toute nouvelle fenêtre ou tout thread qui s'en sert doit les retenir. Un tag se repère par l'empreinte de son image (`RemovedTag.image`), commune à toutes ses versions.
+
+### Fenêtre « Tags supprimés » — `removed_tags_qt.py`
+
+`show_removed_tags(panneau, removed_tags, fenêtre)` : vignettes du tag le plus fréquent au moins fréquent, avec le nombre de BD. Liste et visionneuse reprises de `page_tags_qt`, sans ses outils. Rattachée au panneau, elle survit au résumé. Réintégrer par le bouton ou le clic droit ; un tag remis partout quitte la liste (`_on_restored`).
+
+- **Sélection multiple** : Ctrl+clic, Maj+clic, Maj+flèches et rectangle à la souris viennent de Qt (`ExtendedSelection` de `_TagList`) ; Ctrl+A et Ctrl+I sont des `QShortcut` de la fenêtre, valables même si le clavier est sur un bouton. `_TagList.invert_selection` sert aussi à la liste des tags enregistrés (Ctrl+I dans `keyPressEvent`) ; elle inverse d'un seul coup, sinon chaque vignette émettrait `itemSelectionChanged`.
+- **Aucun tag choisi d'avance** s'il y en a plusieurs : un Ctrl+clic emporterait aussi le premier, à l'insu de l'utilisateur. Sans sélection, le bouton est grisé et son info-bulle dit pourquoi (`_show_selection`, `tag_restore_qt._explain_button`).
+- **Clic droit** : sur un tag sélectionné, toute la sélection est gardée ; sur un autre, lui seul est sélectionné.
+
+### Réintégration — `tag_restore.py`, `tag_restore_qt.py`
+
+`restore_tags(store, comic, images, …)` remet tous les tags demandés que la BD avait perdus, **en une seule écriture** (un refus n'en remet aucun), et rend leur nombre. Ses règles :
+- **Rien n'est jamais écrasé** : nom déjà pris → `NameTakenError` ; BD modifiée, déplacée ou supprimée depuis le lot (signature différente), ou dossier disparu → `ComicChangedError`. Toute erreur laisse la BD intacte.
+- **Place et nom d'origine**. Dans un CBZ aux noms mis à plat (ancien CBR, CB7, CBT), la page reçoit un nom à plat choisi pour tomber à sa place (`_flat_name`). Chaque exemplaire du tag revient avec ses propres octets.
+- **BD supprimée entièrement** : refaite en CBZ avec **tous** ses tags, même si un seul est demandé.
+- Après l'écriture, la signature est relue : une autre réintégration dans la même BD reste possible.
+
+`RestoreTagWindow` : liste à cocher des BD d'où au moins un des tags choisis est parti, chacune une fois (`RemovedTags.comics_with`) ; Ctrl+A coche tout, Ctrl+I inverse les cases. Textes au pluriel : clés `*_many`, choisies par `_key`. Résultat ou raison du refus sous chaque BD ; une BD refusée peut être cochée de nouveau. Une BD ouverte dans un panneau est refusée avant le lancement, et les fichiers sont réservés par `BatchClaims`. Fermer la fenêtre arrête le travail à la prochaine écriture. Le tag reste enregistré, et la fenêtre le rappelle (`restore_note`).
+
+Couleur du résultat : `_show_row` pose dans `_RESULT_COLOR_ROLE` une clé de `THEMES`, `memory_green` (tag réintégré, BD recréée) ou `memory_red` (refus, reconnu à sa case restée cochable), `None` sans résultat (la note d'une BD qui sera recréée garde la couleur du texte). `_ResultDelegate` colore la mention seule, jamais le nom : Qt ne donne qu'une couleur par ligne de liste, la ligne est donc dessinée en deux fois, chaque fois limitée à sa partie.
+
+**Piège** : Qt retire la mention (le nom finit alors par « … ») s'il reste sous le nom moins que la hauteur du nom, même quand la mention est moins haute que lui, comme en pIqaD. `_ResultDelegate.sizeHint` ajoute la différence ; il est aussi appelé sur une ligne encore sans texte (`index.data()` vaut `None`).
+
+Clés `dialogs.removed_tags.*`. Tests : `tests/test_removed_tags.py`, `tests/test_tag_restore.py` ; fuzzing : `_check_tag_removal` de `fuzz/fuzz_files.py`.
 
 ## Modifier
 
 - **Nouveau format traité** : `_COMIC_EXTS` et `_COMIC_KINDS` (`batch_page_tags_qt.py`), puis la lecture dans `_tag_positions` et `_write_kept`. Vérifier d'abord que ses pages sont rendues à l'octet près.
 - **Nouvelle façon d'ajouter un tag** : construire des `TagSource` et appeler `show_page_tags_window`, jamais `add_tag` directement.
-- **Libellés** : le nom d'une commande est cité dans `help.batch_page_tags_content` ; changer les deux ensemble, dans toutes les langues. `menu.batch_page_tags` et `buttons.batch_page_tags` ont la même valeur, et `menu.page_tags` (« Gérer la liste des tags ») est aussi cité par `dialogs.batch_page_tags.no_tags`, qui nomme en plus le menu Système. Le titre de la fenêtre, `dialogs.page_tags.window_title` (« Tags à supprimer »), est aussi celui de la section du mode d'emploi, cité à la fin de `help.batch_extensions_content` (skill `user-guide`). Mots à employer en klingon, sindarin et quenya : lexiques de `conversion_tools/`.
-- **Tests** : `tests/test_page_tags.py`, `tests/test_page_tags_window.py` (ajout direct, ordre de travail du worker, import, ajout et leur annulation, changement de page, recherche dans la BD ouverte), `tests/test_page_tag_removal.py`, `tests/test_app_registration.py`, `tests/test_convert_all_batch.py` (fenêtre de dépôt), `tests/test_fuzz_files.py` et `fuzz/fuzz_files.py` (archives abîmées).
+- **Libellés** : le nom d'une commande est cité dans `help.batch_page_tags_content` ; changer les deux ensemble, dans toutes les langues. Dans la fenêtre de dépôt, la case du lot porte un nom plus court, `dialogs.batch_page_clean.step_tags`. `menu.page_tags` (« Gérer la liste des tags ») est aussi cité par `dialogs.batch_page_tags.no_tags`, qui nomme en plus le menu Système. Le titre de la fenêtre, `dialogs.page_tags.window_title` (« Tags à supprimer »), est aussi celui de la section du mode d'emploi, cité à la fin de `help.batch_extensions_content` (skill `user-guide`). Mots à employer en klingon, sindarin et quenya : lexiques de `conversion_tools/`.
+- **Tests** : `tests/test_page_tags.py`, `tests/test_page_tags_window.py` (ajout direct, ordre de travail du worker, import, ajout et leur annulation, changement de page, recherche dans la BD ouverte), `tests/test_page_tag_removal.py`, `tests/test_batch_clean.py` (tags retirés avec les deux autres étapes), `tests/test_app_registration.py`, `tests/test_convert_all_batch.py` (fenêtre de dépôt), `tests/test_fuzz_files.py` et `fuzz/fuzz_files.py` (archives abîmées).
 
 ## Pièges
 
-- **Un tag recompressé ou redimensionné est une autre image** : chaque version s'enregistre. Le lot se lance avant « Réduire le poids des pages des BD », qui changerait les octets des pages de tag.
+- **Un tag recompressé ou redimensionné est une autre image** : chaque version s'enregistre. Le lot se lance avant « Redimensionner les pages des BD » et « Réduire le poids des pages des BD », qui changeraient les octets des pages de tag ; une info-bulle le rappelle sur les cases de ces deux lots dans `BatchDropDialog` (`tooltip.batch_tags_first`), si celle des tags est décochée. Le lot « Nettoyer et alléger les BD » les retire de lui-même en premier.
 - **Extension jamais crue** : un tag prend celle de son vrai format, sinon la même page aurait deux fichiers.
 - **Une page banale enregistrée par erreur** (page blanche) serait supprimée partout où elle est identique : ne pas affaiblir l'avertissement des pages unies.
 
 ## Références croisées
 
 - `batch-processing` — briques communes des lots, `BatchDropDialog`.
-- `comicinfo-metadata-editor` — `comic_info_without_pages`, type de page.
+- `comicinfo-metadata-editor` — `comic_info_without_pages`, `comic_info_with_pages_back`, type de page.
+- `temp-files` — dossier `removedtags_*` et sa protection (`set_folder_in_use`).
 - `drag-and-drop` — dépôt d'un `.mvtags`, pages glissées depuis la mosaïque.
 - `menu-bar`, `qt-context-menus` — entrées des menus.
 - `app-registration`, `single-instance` — double-clic sur un `.mvtags`.
@@ -166,4 +209,4 @@ Le worker n'émet que des `QImage`. Convention d'annulation : `_cancelled`, atte
 - `undo-redo` — `entry_key`, historique de la suppression.
 - `user-guide` — section « Tags à supprimer » du mode d'emploi (`help.batch_page_tags_content`).
 - `viewers` — gestes de la visionneuse principale, repris par celle des tags.
-- `image-format-conversion` — `_ImagePane` et `_LinkedView` de l'aperçu de la compression, dont hérite la visionneuse des tags.
+- `image-format-conversion` — `_ImagePane`, `_LinkedView` et `ReadingGestures` de l'aperçu de la compression, employés par la visionneuse des tags.

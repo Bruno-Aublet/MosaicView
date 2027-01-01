@@ -390,7 +390,7 @@ def lot(tmp_path, trash, monkeypatch):
          "_BatchInterrupted", "_BatchCancelled", "_raise_if_batch_stopped",
          "_interruptible_zip_writer", "_start_batch_thread", "_claim_file", "log_line", "log_title",
          "_copy_pages_to_cbz", "_flat_names", "_unique_flat_name", "_normalized_page_bytes",
-         "_name_and_size", "_write_system_files",
+         "_name_and_size", "_write_system_files", "write_sections",
          "_system_files_details", "_SYSTEM_FILES_LISTED"},
         log_text=log_text, format_file_size=lambda n: f"{n} o", os=os, io=io, gc=gc, Image=Image, IMAGE_EXTS=IMAGE_EXTS, threading=threading,
         contextlib=contextlib, exception_text=exception_text, _=_tr, _wt=_tr)
@@ -407,7 +407,7 @@ def lot(tmp_path, trash, monkeypatch):
         walk_without_links=utils.walk_without_links,
         detect_archive_type=detect_archive_type,
         compress_cbz_pages=compress_cbz_pages, format_file_size=lambda n: f"{n} o",
-        zip_compression_kwargs=utils.zip_compression_kwargs, log_text=log_text,
+        zip_compression_kwargs=utils.zip_compression_kwargs,
         unique_log_path=unique_log_path, exception_text=exception_text,
         conversion_failure_text=lambda f, fmt: f"{f['name']} {f['kind']} {fmt}",
         get_config_manager=lambda: types.SimpleNamespace(get_zip_compression_level=lambda: 0),
@@ -421,7 +421,7 @@ def lot(tmp_path, trash, monkeypatch):
                                  "_batch_shutdown", "_raise_if_batch_stopped", "_claim_file",
                                  "_interruptible_zip_writer", "_start_batch_thread",
                                  "log_line", "log_title", "_copy_pages_to_cbz",
-                                 "_name_and_size",
+                                 "_name_and_size", "write_sections",
                                  "_write_system_files")},
         OnlySystemFilesError=OnlySystemFilesError, system_files_of=system_files_of)
 
@@ -475,7 +475,7 @@ def test_lot_lists_the_pages_still_above_the_maximum(tmp_path, lot):
 
 
 def test_lot_cancelled_keeps_the_current_file_and_still_shows_its_summary(tmp_path, lot, trash):
-    for name in ("a.cbz", "b.cbz"):
+    for name in ("a.cbz", "b.cbz", "c.cbz"):
         zip_file(tmp_path / name, [("01.jpg", HEAVY_JPG)])
     before = (tmp_path / "b.cbz").read_bytes()
 
@@ -483,9 +483,12 @@ def test_lot_cancelled_keeps_the_current_file_and_still_shows_its_summary(tmp_pa
         if name() == f"b.cbz ({len(before)} o)":    # nom suivi du poids de la BD
             lot.prog.cancel_event.set()
     lot.prog.set_filename = cancel_at_b
-    data, _log = lot.run()
+    data, log = lot.run()
     assert data["compressed_count"] == 1 and data["total"] == 1
     assert (tmp_path / "b.cbz").read_bytes() == before
+    # Le journal cite chaque BD non traitée
+    assert data["cancelled"] and data["not_done"] == ["b.cbz", "c.cbz"]
+    assert "cancelled_line" in log and "- b.cbz" in log and "- c.cbz" in log
 
 
 def test_lot_stops_when_the_disk_is_full(tmp_path, lot, trash, monkeypatch):

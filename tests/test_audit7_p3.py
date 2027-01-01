@@ -235,7 +235,7 @@ def _log_label_text():
 
 def test_log_label_is_a_link_when_the_log_was_written():
     text = _log_label_text()({"log_path": "C:/t/log.txt"}, "2 erreurs — Voir le journal", "2 erreurs")
-    assert text == '<a href="#">2 erreurs — Voir le journal</a>'
+    assert text == '<a href="#" style="color:#4A9EFF;">2 erreurs — Voir le journal</a>'
 
 
 def test_log_label_gives_the_reason_when_the_log_could_not_be_written():
@@ -257,7 +257,8 @@ def test_log_label_announces_a_batch_stopped_for_lack_of_disk_space():
     first = {"count": 3, "last_done": None}
     linked = _log_label_text()({"log_path": "C:/t/log.txt", "disk_full": first},
                                "1 erreur — journal", "1 erreur")
-    assert linked == f'<div>{stop}<br><a href="#">1 erreur — journal</a></div>'
+    assert linked == (f'<div>{stop}<br><a href="#" style="color:#4A9EFF;">1 erreur — journal</a>'
+                      '</div>')
     unlinked = _log_label_text()({"log_path": None, "disk_full": first}, "lien", "1 erreur")
     assert unlinked == f"<div>{stop}<br>1 erreur</div>"
     failed = _log_label_text()({"log_path": None, "log_error": "plein", "disk_full": first},

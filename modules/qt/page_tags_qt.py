@@ -18,9 +18,9 @@ import time
 from collections import deque, namedtuple
 from itertools import groupby
 
-from PySide6.QtCore import (QEvent, QItemSelectionModel, QObject, QPointF, QRect, QSize, Qt,
+from PySide6.QtCore import (QEvent, QItemSelection, QItemSelectionModel, QObject, QRect, QSize, Qt,
                             QThread, Signal)
-from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QFrame, QHBoxLayout, QLabel,
                                QListView, QListWidget, QListWidgetItem, QPushButton, QStyle,
                                QStyledItemDelegate, QVBoxLayout)
@@ -40,7 +40,7 @@ from modules.qt.font_loader import resource_path
 from modules.qt.font_manager_qt import get_current_font as _get_current_font
 from modules.qt.localization import _
 from modules.qt.mosaic_canvas import THUMB_SIZES, _get_pixmap_for_size, _pil_to_qimage
-from modules.qt.page_preview_qt import _ZOOM_STEP, _ImagePane, _LinkedView, _release
+from modules.qt.page_preview_qt import ReadingGestures, _ImagePane, _LinkedView, _release
 from modules.qt.page_tags import (DamagedTagError, ExportCancelled, TAGS_EXT,
                                   TagsFileChangedError, add_tag, delete_tag, delete_thumb,
                                   digest_of, entries_that_are_tags, examine_page, export_tags,
@@ -391,7 +391,17 @@ class _TagList(QListWidget):
         if event.key() == Qt.Key_Delete:
             self.delete_pressed.emit()
             return
+        if event.key() == Qt.Key_I and event.modifiers() == Qt.ControlModifier:
+            self.invert_selection()
+            return
         super().keyPressEvent(event)
+
+    def invert_selection(self):
+        if self.count() and self.selectionMode() == QAbstractItemView.ExtendedSelection:
+            # D'un seul coup : vignette par vignette, des milliers de tags
+            # émettraient chacun itemSelectionChanged
+            first, last = self.model().index(0, 0), self.model().index(self.count() - 1, 0)
+            self.selectionModel().select(QItemSelection(first, last), QItemSelectionModel.Toggle)
 
     def apply_theme(self, theme):
         self.setStyleSheet(
@@ -424,44 +434,7 @@ def _page_text(page, size):
              size=format_file_size(size))
 
 
-class _TagPane(_ImagePane):
-    """Image de la visionneuse, avec les gestes de la visionneuse principale."""
-
-    page_turned = Signal(int)       # -1 : page précédente, 1 : page suivante
-    double_clicked = Signal()
-
-    def zoom_by(self, steps):
-        """Agrandit (steps > 0) ou réduit autour du centre."""
-        if self._pixmap is not None:
-            self._zoom_to(self._view.zoom * _ZOOM_STEP ** steps, QPointF(self.rect().center()))
-
-    def show_real_size(self):
-        if self._pixmap is not None:
-            self._zoom_to(1 / self.devicePixelRatioF() / self._fit_scale(),
-                          QPointF(self.rect().center()))
-
-    def wheelEvent(self, event):
-        if event.modifiers() & Qt.ControlModifier:
-            super().wheelEvent(event)
-            return
-        delta = event.angleDelta().y()
-        if delta:
-            self.page_turned.emit(-1 if delta > 0 else 1)
-        event.accept()
-
-    def mousePressEvent(self, event):
-        # Déplacement au bouton droit, comme dans la visionneuse principale, ou
-        # au bouton gauche, qu'aucun outil n'utilise ici
-        if self._pixmap is not None and event.button() in (Qt.LeftButton, Qt.RightButton):
-            self._drag = event.position()
-            self.setCursor(Qt.ClosedHandCursor)
-
-    def mouseDoubleClickEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            self.double_clicked.emit()
-
-
-class _TagViewer(AppWindowMixin, QDialog):
+class _TagViewer(ReadingGestures, AppWindowMixin, QDialog):
     """Un tag en grand, sans aucun outil. Mêmes gestes et raccourcis de lecture
     que la visionneuse principale : molette et flèches pour changer de page."""
 
@@ -476,36 +449,14 @@ class _TagViewer(AppWindowMixin, QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self._view = _LinkedView()
-        self._pane = _TagPane(self._view)
-        self._pane.page_turned.connect(self.page_turned)
-        self._pane.double_clicked.connect(self._toggle_fullscreen)
+        self._pane = _ImagePane(self._view)
         layout.addWidget(self._pane, 1)
-        for keys, action in ((Qt.Key_Left, lambda: self.page_turned.emit(-1)),
-                             (Qt.Key_Right, lambda: self.page_turned.emit(1)),
-                             (Qt.Key_F11, self._toggle_fullscreen),
-                             ("Ctrl++", lambda: self._pane.zoom_by(1)),
-                             ("Ctrl+-", lambda: self._pane.zoom_by(-1)),
-                             ("Ctrl+0", self._view.reset),
-                             ("Ctrl+1", self._pane.show_real_size)):
-            QShortcut(QKeySequence(keys), self).activated.connect(action)
+        self._connect_gestures(self._view, lambda step: self.page_turned.emit(step))
         self._connect_language()
 
     def show_image(self, image):
         self._view.reset()
         self._pane.set_image(image)
-
-    def _toggle_fullscreen(self):
-        if self.isFullScreen():
-            self.showNormal()
-        else:
-            self.showFullScreen()
-
-    def keyPressEvent(self, event):
-        # Échap quitte d'abord le plein écran, puis ferme la fenêtre
-        if event.key() == Qt.Key_Escape and self.isFullScreen():
-            self._toggle_fullscreen()
-            return
-        super().keyPressEvent(event)
 
     def _apply_theme(self):
         self.setStyleSheet(f"QDialog {{ background: {get_current_theme()['bg']}; }}")
@@ -515,6 +466,7 @@ class _TagViewerOwner:
     """Fenêtre dont un double-clic agrandit une vignette dans un _TagViewer. Elle
     range dans _viewed la page demandée à son worker, et fournit _turn_page."""
 
+    _OPEN_ERROR_TITLE = "dialogs.page_tags.window_title"
     _viewer = None
     _viewed = None
 
@@ -542,7 +494,7 @@ class _TagViewerOwner:
     def _on_not_opened(self, reason):
         if not self.isVisible():
             return
-        ErrorDialog(self, "dialogs.page_tags.window_title",
+        ErrorDialog(self, self._OPEN_ERROR_TITLE,
                     lambda: _("dialogs.page_tags.open_failed", error=reason) if reason
                     else _("dialogs.page_tags.damaged_message")).show_nonmodal()
 

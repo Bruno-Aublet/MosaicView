@@ -25,19 +25,19 @@ import os
 import tempfile
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QApplication, QBoxLayout, QHBoxLayout, QLabel, QPushButton,
+                               QVBoxLayout, QWidget)
 
 from modules.qt.archive_members import _list_7z_members, open_archive
 from modules.qt.archive_names import natural_key
 from modules.qt.archive_type_detector import detect_archive_type
 from modules.qt.batch_dialogs_qt import (
     _ask_batch_directory, _batch_shutdown, _claim_file, _ConfirmDialog, _copy_pages_to_cbz,
-    _emit_first_page_thumbnail, _failure_text, _interruptible_zip_writer,
+    _emit_first_page_thumbnail, _failure_text, _files_explanation, _interruptible_zip_writer,
     _is_disk_full, _name_and_size, _ProgressDialog, _raise_if_batch_stopped, _RecompressSummaryDialog,
     _refuse_if_batch_running, _register_batch, _start_batch_claims, _start_batch_thread,
-    _stop_for_disk_full, _system_files_line, _system_files_note, _ThreadSignals, _unregister_batch,
-    _update_open_comics_compression, _write_system_files, log_line, log_title,
+    _stop_for_disk_full, _system_files_line, _ThreadSignals, _unregister_batch,
+    _update_open_comics_compression, _write_system_files, log_line, log_title, write_sections,
 )
 from modules.qt.batch_claims import free_name_candidates
 from modules.qt.config_manager import get_config_manager
@@ -50,9 +50,9 @@ from modules.qt.page_preview_qt import preview_comics
 from modules.qt.page_weight import CompressedCbz, Original, compress_cbz_pages
 from modules.qt.page_weight_field_qt import PageWeightField
 from modules.qt.system_files import OnlySystemFilesError, system_files_of
-from modules.qt.temp_files import exception_text, log_text, unique_log_path
+from modules.qt.temp_files import exception_text, unique_log_path
 from modules.qt.utils import (estimate_archive_copy_size, file_signature, format_file_size,
-                              walk_without_links, zip_compression_kwargs)
+                              walk_without_links, wrap_to_width, zip_compression_kwargs)
 
 # BD traitées, et fichiers laissés de côté : livres, et documents à convertir
 # d'abord en CBZ
@@ -67,37 +67,44 @@ _KEPT_TO_CONVERT = "dialogs.batch_page_weight.kept_to_convert"
 
 
 class _WeightChoice(QWidget):
-    """Réglage de la fenêtre de confirmation : poids maximum par page, aperçu
-    de son effet, et ce que le lot fera des pages."""
+    """Réglage de la fenêtre de confirmation : poids maximum par page, et aperçu
+    de son effet."""
 
-    def __init__(self, files):
+    def __init__(self, files, open_preview=None):
+        """open_preview() : ouvre l'aperçu, celui du lot du poids par défaut."""
         super().__init__()
+        if open_preview is None:
+            def open_preview():
+                preview_comics(self.window(), files, self.field)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        row = QHBoxLayout()
-        row.addStretch()
+        # Libellé à côté du champ, ou au-dessus si la largeur manque (retranslate)
+        self._row = QBoxLayout(QBoxLayout.LeftToRight)
+        self._row.addStretch()
         self._label = QLabel()
         self._label.setTextFormat(Qt.PlainText)
-        row.addWidget(self._label)
+        self._label.setAlignment(Qt.AlignCenter)
+        self._row.addWidget(self._label, 0, Qt.AlignCenter)
+        controls = QHBoxLayout()
         self.field = PageWeightField()
-        row.addWidget(self.field)
+        controls.addWidget(self.field)
         self._preview_btn = QPushButton()
         self._preview_btn.setAutoDefault(False)
-        self._preview_btn.clicked.connect(
-            lambda _checked=False: preview_comics(self.window(), files, self.field))
-        row.addWidget(self._preview_btn)
-        row.addStretch()
-        layout.addLayout(row)
-        self._note = QLabel()
-        self._note.setTextFormat(Qt.PlainText)
-        self._note.setAlignment(Qt.AlignCenter)
-        self._note.setWordWrap(True)
-        layout.addWidget(self._note)
+        self._preview_btn.clicked.connect(lambda _checked=False: open_preview())
+        controls.addWidget(self._preview_btn)
+        self._row.addLayout(controls)
+        self._row.setAlignment(controls, Qt.AlignCenter)
+        self._row.addStretch()
+        layout.addLayout(self._row)
+
+    def set_preview_enabled(self, enabled):
+        self._preview_btn.setEnabled(enabled)
 
     def retranslate(self, theme, width):
-        self._label.setText(_("dialogs.convert.mode_target_size"))
-        self._label.setFont(_get_current_font(10, bold=True))
+        self._label.setFont(_get_current_font(10))
+        self._label.setText(wrap_to_width(_("dialogs.convert.mode_target_size"),
+                                          self._label.fontMetrics(), width))
         self._label.setStyleSheet(f"color: {theme['text']};")
         self.field.retranslate(theme)
         self._preview_btn.setText(_("dialogs.page_preview.open_button"))
@@ -105,13 +112,11 @@ class _WeightChoice(QWidget):
         self._preview_btn.setStyleSheet(
             f"QPushButton {{ background: {theme['toolbar_bg']}; color: {theme['text']}; "
             f"border: 1px solid #aaaaaa; padding: 4px 10px; }} "
-            f"QPushButton:hover {{ background: {theme['separator']}; }}")
-        self._note.setText(_("dialogs.batch_page_weight.note"))
-        self._note.setFont(_get_current_font(9))
-        self._note.setStyleSheet(f"color: {theme['text']};")
-        # Largeur fixe : sizeHint d'un QLabel à retour à la ligne sous-estime
-        # sa hauteur, les dernières lignes seraient coupées
-        self._note.setMinimumHeight(self._note.heightForWidth(width))
+            f"QPushButton:hover {{ background: {theme['separator']}; }} "
+            f"QPushButton:disabled {{ color: {theme['disabled']}; }}")
+        row = (self._label, self.field, self._preview_btn)
+        needed = sum(w.sizeHint().width() for w in row) + 2 * self._row.spacing()
+        self._row.setDirection(QBoxLayout.TopToBottom if needed > width else QBoxLayout.LeftToRight)
 
 
 def batch_compress_pages(parent, callbacks):
@@ -133,11 +138,16 @@ def compress_pages_in(parent, dirs, callbacks):
         return
     if _refuse_if_batch_running(parent, files):
         return
+
+    def explanations():
+        return [(_("dialogs.batch_settings.weight"), [_("dialogs.batch_page_weight.note")]),
+                _files_explanation(dirs, _("dialogs.batch_page_weight.files_note"))]
+
     choice = _WeightChoice(files)
     dlg = _ConfirmDialog(
         parent,
         title_key    = "menu.batch_page_weight",
-        msg_key      = "dialogs.batch_page_weight.confirm_message",
+        msg_key      = "dialogs.batch_settings.summary",
         count        = len(files),
         directory    = ", ".join(dirs),
         total_size   = sum(os.path.getsize(f) for f in files),
@@ -146,8 +156,9 @@ def compress_pages_in(parent, dirs, callbacks):
         start_key    = "dialogs.batch_recompress.start_button",
         callbacks    = callbacks,
         files        = files,
-        details_fn   = _system_files_note,
+        details_fn   = lambda: [_("dialogs.batch_settings.saved_as_cbz")],
         choice       = choice,
+        explain_fn   = explanations,
     )
 
     def _on_confirm_done():
@@ -202,7 +213,8 @@ def _copy_archive(path, kind, work, on_page, target_bytes):
     """Copie les pages de l'archive `path` dans le CBZ `work`, sans les modifier
     ni copier les fichiers système, dont elle rend les noms. Une page qui ne se lit pas refuse la BD. Rend None, sans rien
     copier, si aucune page n'est trop lourde (_all_light) et qu'il n'y a aucun
-    fichier système à retirer."""
+    fichier système à retirer. target_bytes None : poids sans objet
+    (batch_page_size_qt), toujours copiée."""
     with open_archive(path, kind) as archive:
         system = system_files_of(archive)
         if system.nothing_left:
@@ -210,7 +222,8 @@ def _copy_archive(path, kind, work, on_page, target_bytes):
         members = [m for m in archive.files() if system.keeps(m)]
         if not members:
             raise _ComicNotRead(_("messages.errors.batch_empty_archive"))
-        if not system.names and _all_light(path, kind, members, target_bytes):
+        if (target_bytes is not None and not system.names
+                and _all_light(path, kind, members, target_bytes)):
             return None
         with _interruptible_zip_writer(
                 work, verify=False, needed=estimate_archive_copy_size(members, path)) as cbz:
@@ -273,6 +286,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
                    for f in left_aside]
     disk_full   = []        # lot arrêté faute de place (_stop_for_disk_full)
     last_done   = [None]    # dernier fichier fini sans erreur
+    not_done    = []        # BD que le lot annulé ou arrêté n'a pas traitées
 
     signals.update_filename.connect(prog.set_filename)
     signals.update_progress.connect(prog.set_progress)
@@ -309,6 +323,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
     def _compress_all():
         total = len(files)
         for idx, path in enumerate(files):
+            not_done[:] = files[idx:]
             basename = os.path.basename(path)
             signals.update_filename.emit(_name_and_size(path))
             signals.update_progress.emit(
@@ -340,7 +355,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
                 if _is_disk_full(e):
                     _stop_for_disk_full(e, basename, total - idx, errors, disk_full,
                                         last_done[0])
-                    break
+                    return
                 log_if_unexpected(e)
                 counts["failed"] += 1
                 errors.append(f"{basename}: {exception_text(e)}")
@@ -372,6 +387,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
             above.extend(f"{basename}: {name}" for name in result.above)
             errors.extend(f"{basename}: {conversion_failure_text(f, f['format'])}"
                           for f in result.failures)
+        not_done.clear()
 
     def on_done():
         prog.mark_done()
@@ -391,6 +407,8 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
             "after":            counts["after"],
             "above_count":      len(above),
             "not_lighter_count": sum(reason == _KEPT_NOT_LIGHTER for _name, reason in kept),
+            "not_done":         [os.path.basename(f) for f in not_done],
+            "cancelled":        prog.cancel_event.is_set() and bool(not_done),
             "ignored_count":    0,
             "errors_count":     len(errors),
             "has_errors":       bool(errors),
@@ -400,7 +418,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
             "log_path":         None,
             "log_error":        None,
         }
-        if errors or above or kept or system_removed:
+        if errors or above or kept or system_removed or not_done:
             try:
                 data["log_path"] = _write_log(callbacks, data, target_bytes, above, kept,
                                               errors)
@@ -416,7 +434,7 @@ def _run_compress_pages(parent, files, dirs, callbacks, target_bytes, is_permane
 
 def _write_log(callbacks, data, target_bytes, above, kept, errors):
     """Journal du lot : pages encore trop lourdes, originaux gardés et leur motif,
-    puis erreurs. Rend son chemin."""
+    BD non traitées, puis erreurs. Rend son chemin."""
     from datetime import datetime
     from modules.qt.localization import latin_texts
     now = datetime.now()
@@ -428,27 +446,28 @@ def _write_log(callbacks, data, target_bytes, above, kept, errors):
         for directory in data["directories"]:
             lf.write(log_line("directory", path=directory))
         lf.write(log_line("page_weight", size=format_file_size(target_bytes)))
+        if data["cancelled"]:
+            lf.write(_("dialogs.batch_page_size.cancelled_line") + "\n")
         lf.write(log_line("files_handled", count=data["total"]))
         lf.write(log_line("compressed", count=data["compressed_count"],
                           pages=data["pages_count"]))
         lf.write(log_line("passed_unchanged", count=data["unchanged_count"]))
         lf.write(log_line("errors", count=len(errors)))
         kept_lines = [f"{name}: {_(reason)}" for name, reason in kept]
-        for title_key, lines in (("above_pages", above), ("kept_comics", kept_lines),
-                                 ("error_details", errors)):
-            if lines:
-                lf.write(f"\n{'='*60}\n")
-                lf.write(log_line(title_key))
-                lf.write(f"{'='*60}\n\n")
-                for line in lines:
-                    lf.write(f"  - {log_text(line)}\n")
+        write_sections(lf, (
+            (log_line("above_pages"), above),
+            (log_line("kept_comics"), kept_lines),
+            (_("dialogs.batch_page_size.not_done", count=len(data["not_done"])) + "\n",
+             data["not_done"]),
+            (log_line("error_details"), errors)))
         _write_system_files(lf, data["system_files"])
     return path
 
 
 class _PageWeightSummaryDialog(_RecompressSummaryDialog):
     """Résumé du lot : BD allégées et poids gagné, BD laissées telles quelles,
-    pages encore au-dessus du poids maximum."""
+    pages encore au-dessus du poids maximum, et BD non traitées si le lot a été
+    annulé ou arrêté."""
 
     _TITLE_KEY = "dialogs.batch_page_weight.complete_title"
 
@@ -457,6 +476,8 @@ class _PageWeightSummaryDialog(_RecompressSummaryDialog):
         message = _("dialogs.batch_page_weight.summary_message", total=data["total"],
                     compressed=data["compressed_count"], pages=data["pages_count"],
                     unchanged=data["unchanged_count"])
+        if data["cancelled"]:
+            message = _("dialogs.batch_page_size.cancelled_line") + "\n\n" + message
         if data["compressed_count"]:
             message += "\n" + _("dialogs.batch_page_weight.weight_line",
                                 before=format_file_size(data["before"]),
@@ -472,4 +493,7 @@ class _PageWeightSummaryDialog(_RecompressSummaryDialog):
         if data["above_count"]:
             message += "\n\n" + _("dialogs.batch_page_weight.above_line",
                                   count=data["above_count"])
+        if data["not_done"]:
+            message += "\n\n" + _("dialogs.batch_page_size.not_done",
+                                  count=len(data["not_done"]))
         return message
